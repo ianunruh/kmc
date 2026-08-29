@@ -32,6 +32,7 @@ import {
   IconHexagon,
   IconStack2,
   IconBucket,
+  IconAffiliate,
 } from "@tabler/icons-react";
 import { Form, Link, useLocation } from "react-router";
 import type { ReactNode } from "react";
@@ -150,6 +151,12 @@ const NAV_SECTIONS: NavSection[] = [
         label: "Routers",
         icon: IconRouter,
         match: (path: string) => path.startsWith("/routers"),
+      },
+      {
+        to: "/transit-gateways",
+        label: "Transit Gateways",
+        icon: IconAffiliate,
+        match: (path: string) => path.startsWith("/transit-gateways"),
       },
       {
         to: "/floating-ips",

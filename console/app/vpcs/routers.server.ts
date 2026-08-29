@@ -96,6 +96,9 @@ function mapRouterSummary(cluster: ClusterId, cr: RouterCr): RouterSummary {
     vpcNames: ifaces
       .map((i) => i.vpc)
       .filter((v): v is string => Boolean(v?.trim())),
+    transitGateways: (cr.status?.transit ?? [])
+      .map((t) => t.gateway?.trim())
+      .filter((v): v is string => Boolean(v)),
     hasExternal: Boolean(
       cr.status?.external?.multusNetwork?.trim() ||
         cr.spec?.external?.multusNetwork?.trim(),
@@ -113,6 +116,7 @@ function mapInterfaces(cr: RouterCr): RouterInterfaceInfo[] {
   if (statusIfaces.length > 0) {
     return statusIfaces.map((i) => ({
       vpc: i.vpc ?? "",
+      namespace: i.namespace,
       cidr: i.cidr ?? "",
       gateway: i.gateway ?? "",
       domain: i.domain ?? (i.vpc ? defaultRouterDomain(i.vpc) : ""),
@@ -121,6 +125,7 @@ function mapInterfaces(cr: RouterCr): RouterInterfaceInfo[] {
   }
   return (cr.spec?.vpcs ?? []).map((v) => ({
     vpc: v.name,
+    namespace: v.namespace,
     cidr: "",
     gateway: v.gateway ?? "",
     domain: defaultRouterDomain(v.name),
@@ -321,6 +326,18 @@ export async function getRouter(
     policyConfigMap:
       cr.status?.policyConfigMap || routerPolicyConfigMapName(name),
     interfaces,
+    transit: (cr.status?.transit ?? []).flatMap((t) => {
+      const gateway = t.gateway?.trim();
+      if (!gateway) return [];
+      return [
+        {
+          gateway,
+          network: t.network,
+          address: t.address,
+          mac: t.mac,
+        },
+      ];
+    }),
     external: cr.status?.external?.multusNetwork
       ? {
           multusNetwork: cr.status.external.multusNetwork,

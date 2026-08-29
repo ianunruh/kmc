@@ -41,6 +41,7 @@ import {
   portForwardCreatePath,
   portForwardDetailPath,
   routerPath,
+  transitGatewayPath,
   vmPath,
   vpcPath,
 } from "~/lib/format";
@@ -83,7 +84,8 @@ export default function RouterOverviewTab() {
     [attachableVpcs, router.vpcNames],
   );
 
-  const multusBudget = router.interfaces.length + (router.hasExternal ? 1 : 0);
+  const multusBudget =
+    router.interfaces.length + (router.hasExternal ? 1 : 0) + router.transit.length;
   const attachDisabled =
     busy || router.vmMissing || !attachVpc || multusBudget >= KMC_MAX_MULTUS_ATTACHMENTS;
 
@@ -237,50 +239,60 @@ export default function RouterOverviewTab() {
               isEmpty={false}
               headers={["VPC", "CIDR", "Gateway", "Domain", "Leases", ""]}
             >
-              {router.interfaces.map((iface) => (
-                <Table.Tr key={iface.vpc}>
-                  <Table.Td>
-                    <ResourceLink
-                      to={vpcPath({
-                        cluster: router.cluster,
-                        namespace: router.namespace,
-                        name: iface.vpc,
-                      })}
-                    >
-                      {iface.vpc}
-                    </ResourceLink>
-                  </Table.Td>
-                  <Table.Td>
-                    <Code>{iface.cidr}</Code>
-                  </Table.Td>
-                  <Table.Td>
-                    <Code>{iface.gateway}</Code>
-                  </Table.Td>
-                  <Table.Td>
-                    <Text size="sm" ff="monospace">
-                      {iface.domain ?? "—"}
-                    </Text>
-                  </Table.Td>
-                  <Table.Td>{iface.leaseCount ?? 0}</Table.Td>
-                  <Table.Td>
-                    <Button
-                      size="compact-xs"
-                      variant="subtle"
-                      color="red"
-                      leftSection={<IconUnlink size={12} />}
-                      disabled={busy || router.interfaces.length <= 1 || router.vmMissing}
-                      onClick={() =>
-                        setDetachTarget({
-                          vpc: iface.vpc,
-                          leaseCount: iface.leaseCount ?? 0,
-                        })
-                      }
-                    >
-                      Detach
-                    </Button>
-                  </Table.Td>
-                </Table.Tr>
-              ))}
+              {router.interfaces.map((iface) => {
+                const vpcNs = iface.namespace?.trim() || router.namespace;
+                return (
+                  <Table.Tr key={`${vpcNs}/${iface.vpc}`}>
+                    <Table.Td>
+                      <ResourceLink
+                        to={vpcPath({
+                          cluster: router.cluster,
+                          namespace: vpcNs,
+                          name: iface.vpc,
+                        })}
+                      >
+                        {iface.vpc}
+                      </ResourceLink>
+                      {vpcNs !== router.namespace && (
+                        <Text size="xs" c="dimmed">
+                          {vpcNs}
+                        </Text>
+                      )}
+                    </Table.Td>
+                    <Table.Td>
+                      <Code>{iface.cidr}</Code>
+                    </Table.Td>
+                    <Table.Td>
+                      <Code>{iface.gateway}</Code>
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="sm" ff="monospace">
+                        {iface.domain ?? "—"}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td>{iface.leaseCount ?? 0}</Table.Td>
+                    <Table.Td>
+                      <Button
+                        size="compact-xs"
+                        variant="subtle"
+                        color="red"
+                        leftSection={<IconUnlink size={12} />}
+                        disabled={
+                          busy || router.interfaces.length <= 1 || router.vmMissing
+                        }
+                        onClick={() =>
+                          setDetachTarget({
+                            vpc: iface.vpc,
+                            leaseCount: iface.leaseCount ?? 0,
+                          })
+                        }
+                      >
+                        Detach
+                      </Button>
+                    </Table.Td>
+                  </Table.Tr>
+                );
+              })}
             </ResourceTable>
           )}
           {!router.vmMissing && (
@@ -485,6 +497,45 @@ export default function RouterOverviewTab() {
               Enable external gateway
             </Button>
           </Stack>
+        )}
+      </DetailSection>
+
+      <DetailSection title={`Transit gateways (${router.transit.length})`}>
+        {router.transit.length === 0 ? (
+          <Text size="sm" c="dimmed">
+            This router is not attached to a TransitGateway.
+          </Text>
+        ) : (
+          <ResourceTable
+            isEmpty={false}
+            headers={["Gateway", "Address", "Network", "MAC"]}
+          >
+            {router.transit.map((t) => (
+              <Table.Tr key={t.gateway}>
+                <Table.Td>
+                  <ResourceLink
+                    to={transitGatewayPath({
+                      cluster: router.cluster,
+                      name: t.gateway,
+                    })}
+                  >
+                    {t.gateway}
+                  </ResourceLink>
+                </Table.Td>
+                <Table.Td>{t.address ? <Code>{t.address}</Code> : "—"}</Table.Td>
+                <Table.Td>{t.network ? <Code>{t.network}</Code> : "—"}</Table.Td>
+                <Table.Td>
+                  {t.mac ? (
+                    <Text size="sm" ff="monospace">
+                      {t.mac}
+                    </Text>
+                  ) : (
+                    "—"
+                  )}
+                </Table.Td>
+              </Table.Tr>
+            ))}
+          </ResourceTable>
         )}
       </DetailSection>
 

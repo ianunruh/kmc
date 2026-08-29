@@ -18,6 +18,7 @@ export const PLURAL_PORT_FORWARDS = "portforwards";
 export const PLURAL_IP_ADDRESSES = "ipaddresses";
 export const PLURAL_VLAN_POOLS = "vlanpools";
 export const PLURAL_IP_POOLS = "ippools";
+export const PLURAL_TRANSIT_GATEWAYS = "transitgateways";
 
 export type LocalObjectRef = { name: string };
 
@@ -89,6 +90,8 @@ export type VpcCr = {
 
 export type RouterVpcAttachment = {
   name: string;
+  /** Empty means the router's namespace. */
+  namespace?: string;
   gateway?: string;
 };
 
@@ -130,6 +133,7 @@ export type RouterCr = {
     policyGeneration?: number;
     interfaces?: Array<{
       vpc?: string;
+      namespace?: string;
       cidr?: string;
       gateway?: string;
       mac?: string;
@@ -142,6 +146,12 @@ export type RouterCr = {
       mac?: string;
       snat?: boolean;
     };
+    transit?: Array<{
+      gateway?: string;
+      network?: string;
+      address?: string;
+      mac?: string;
+    }>;
     vmName?: string;
     vmStatus?: string;
     vmReady?: boolean;
@@ -249,6 +259,48 @@ export type IpPoolCr = {
   };
   status?: {
     phase?: string;
+  };
+};
+
+// --- TransitGateway (cluster-scoped) ---
+
+export type TransitGatewayAttachmentCr = {
+  name: string;
+  routerRef: { namespace?: string; name?: string };
+  address?: string;
+  prefixes?: string[];
+};
+
+export type TransitGatewayAttachmentStatusCr = {
+  name?: string;
+  routerNamespace?: string;
+  routerName?: string;
+  address?: string;
+  prefixLength?: number;
+  network?: string;
+  prefixes?: string[];
+  ready?: boolean;
+  message?: string;
+};
+
+export type TransitGatewayCr = {
+  apiVersion?: string;
+  kind?: string;
+  metadata?: ObjectMeta;
+  spec?: {
+    cidr?: string;
+    vlanPoolRef?: LocalObjectRef;
+    vlan?: number;
+    attachments?: TransitGatewayAttachmentCr[];
+  };
+  status?: {
+    phase?: string;
+    vlan?: number;
+    bridge?: string;
+    network?: string;
+    attachments?: TransitGatewayAttachmentStatusCr[];
+    observedGeneration?: number;
+    conditions?: Condition[];
   };
 };
 

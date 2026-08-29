@@ -1112,12 +1112,24 @@ export interface RouterLease {
 /** One VPC (subnet) interface on a shared router. */
 export interface RouterInterfaceInfo {
   vpc: string;
+  /** VPC namespace when attached cross-namespace; omit means the router's. */
+  namespace?: string;
   cidr: string;
   gateway: string;
   mac?: string;
   domain?: string;
   dhcpEnabled?: boolean;
   leaseCount?: number;
+}
+
+/** Observed TransitGateway NIC on a router appliance. */
+export interface RouterTransitInfo {
+  /** TransitGateway object name (cluster-scoped). */
+  gateway: string;
+  network?: string;
+  /** Assigned address/prefix on the transit CIDR (e.g. 10.70.0.1/24). */
+  address?: string;
+  mac?: string;
 }
 
 /** Optional public Multus external gateway (Phase 2+). */
@@ -1134,6 +1146,8 @@ export interface RouterSummary {
   name: string;
   /** VPC names this router attaches to. */
   vpcNames: string[];
+  /** TransitGateway names this router is attached to. */
+  transitGateways: string[];
   /** True when an external (public) Multus gateway is configured. */
   hasExternal: boolean;
   agentStatus?: RouterAgentStatus;
@@ -1148,6 +1162,7 @@ export interface RouterDetail extends RouterSummary {
   policyConfigMap: string;
   interfaces: RouterInterfaceInfo[];
   external?: RouterExternalInfo;
+  transit: RouterTransitInfo[];
   leases: RouterLease[];
   floatingIps: FloatingIpAssociation[];
   /** Port-level DNAT rules (share public IPs; alternative to full FIPs). */
@@ -1181,6 +1196,51 @@ export interface RouterDetail extends RouterSummary {
     cpuCores?: number;
     memory?: string;
   };
+}
+
+// --- TransitGateway (kmc.ianunruh.com cluster-scoped hub) ---
+
+export interface TransitGatewayAttachmentInfo {
+  name: string;
+  routerNamespace: string;
+  routerName: string;
+  /** Assigned or requested transit IPv4 (no prefix). */
+  address?: string;
+  prefixLength?: number;
+  /** Multus NAD name in the router namespace. */
+  network?: string;
+  /** Advertised CIDRs (VPC CIDRs + spec.prefixes). */
+  prefixes: string[];
+  ready: boolean;
+  message?: string;
+}
+
+export interface TransitGatewaySummary {
+  cluster: ClusterId;
+  name: string;
+  phase: string;
+  cidr: string;
+  vlan?: number;
+  vlanPool?: string;
+  attachmentCount: number;
+  readyCount: number;
+  /** ISO creation timestamp. */
+  age: string;
+}
+
+export interface TransitGatewayDetail extends TransitGatewaySummary {
+  uid?: string;
+  labels: Record<string, string>;
+  annotations: Record<string, string>;
+  /** Pinned VLAN from spec when set. */
+  specVlan?: number;
+  bridge?: string;
+  /** Multus NAD name cloned into attachment namespaces (tgw-<name>). */
+  network?: string;
+  attachments: TransitGatewayAttachmentInfo[];
+  conditions: VmCondition[];
+  /** Ready condition message when not ready. */
+  message?: string;
 }
 
 /**

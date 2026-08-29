@@ -38,7 +38,7 @@ import {
   runBulkAction,
 } from "~/lib/bulk-action";
 import { actionFailure } from "~/lib/errors";
-import { routerPath, routersListPath, vpcPath } from "~/lib/format";
+import { routerPath, routersListPath, transitGatewayPath, vpcPath } from "~/lib/format";
 import { clusterFromRequest } from "~/lib/search-params";
 import { matchesQuery, useListFilters } from "~/lib/use-list-filters";
 import { useRefresh } from "~/lib/refresh";
@@ -117,7 +117,13 @@ export default function RoutersPage({ loaderData }: Route.ComponentProps) {
     return items.filter((r) => {
       if (filters.cluster && r.cluster !== filters.cluster) return false;
       if (filters.namespace && r.namespace !== filters.namespace) return false;
-      return matchesQuery(qDraft, [r.name, r.namespace, r.cluster, ...r.vpcNames]);
+      return matchesQuery(qDraft, [
+        r.name,
+        r.namespace,
+        r.cluster,
+        ...r.vpcNames,
+        ...r.transitGateways,
+      ]);
     });
   }, [items, filters.cluster, filters.namespace, qDraft]);
 
@@ -242,6 +248,7 @@ export default function RoutersPage({ loaderData }: Route.ComponentProps) {
             "Namespace",
             "Cluster",
             "VPCs",
+            "Transit",
             "Agent",
             "Age",
             "",
@@ -289,6 +296,24 @@ export default function RoutersPage({ loaderData }: Route.ComponentProps) {
                           })}
                         >
                           {vpc}
+                        </ResourceLink>
+                      ))}
+                    </Group>
+                  )}
+                </Table.Td>
+                <Table.Td>
+                  {r.transitGateways.length === 0 ? (
+                    <Text size="sm" c="dimmed">
+                      —
+                    </Text>
+                  ) : (
+                    <Group gap={4} wrap="wrap">
+                      {r.transitGateways.map((gw) => (
+                        <ResourceLink
+                          key={gw}
+                          to={transitGatewayPath({ cluster: r.cluster, name: gw })}
+                        >
+                          {gw}
                         </ResourceLink>
                       ))}
                     </Group>

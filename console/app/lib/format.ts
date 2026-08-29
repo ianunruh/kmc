@@ -591,6 +591,22 @@ export function routersListPath(
   return withSearch("/routers", filters);
 }
 
+export function transitGatewayPath(
+  tgw: Pick<{ cluster: string; name: string }, "cluster" | "name">,
+): string {
+  return `/transit-gateways/${encodeURIComponent(tgw.cluster)}/${encodeURIComponent(tgw.name)}`;
+}
+
+export function transitGatewaysListPath(
+  filters: {
+    q?: string | null;
+    cluster?: string | null;
+    phase?: string | null;
+  } = {},
+): string {
+  return withSearch("/transit-gateways", filters);
+}
+
 export function vpcsListPath(
   filters: {
     q?: string | null;

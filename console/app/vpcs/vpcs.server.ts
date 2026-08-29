@@ -218,6 +218,9 @@ function routerSummaryFromCr(
     namespace,
     name,
     vpcNames: ifaces.map((i) => i.vpc).filter((v): v is string => Boolean(v)),
+    transitGateways: (cr.status?.transit ?? [])
+      .map((t) => t.gateway?.trim())
+      .filter((v): v is string => Boolean(v)),
     hasExternal: Boolean(
       cr.status?.external?.multusNetwork?.trim() ||
         cr.spec?.external?.multusNetwork?.trim(),
@@ -537,6 +540,7 @@ export async function getVpc(
           namespace,
           name: routerName,
           vpcNames: [name],
+          transitGateways: [],
           hasExternal: false,
           age: "—",
         };
@@ -547,6 +551,7 @@ export async function getVpc(
         namespace,
         name: routerName,
         vpcNames: [name],
+        transitGateways: [],
         hasExternal: false,
         age: "—",
       };
