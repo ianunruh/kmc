@@ -313,6 +313,7 @@ export default function VpcDetailLayout({ loaderData }: Route.ComponentProps) {
       <DetailTabs
         items={[
           { label: "Overview", to: detailTabPath(base, "overview"), end: true },
+          { label: "IP addresses", to: detailTabPath(base, "addresses") },
           { label: "Attached VMs", to: detailTabPath(base, "vms") },
           { label: "Events", to: detailTabPath(base, "events") },
           { label: "YAML", to: detailTabPath(base, "yaml") },

@@ -33,6 +33,7 @@ import {
   floatingIpCreatePath,
   floatingIpDetailPath,
   floatingIpsListPath,
+  detailTabPath,
   formatAge,
   formatDateTime,
   portForwardCreatePath,
@@ -188,12 +189,20 @@ export default function VpcOverviewTab() {
                 }
               />
               {vpc.ipPool && (
-                <>
-                  <DetailField
-                    label="Addresses free"
-                    value={`${vpc.ipPool.free} / ${vpc.ipPool.total}`}
-                  />
-                </>
+                <DetailField
+                  label="Addresses free"
+                  value={
+                    <Group gap="xs" wrap="nowrap">
+                      {vpc.ipPool.free} / {vpc.ipPool.total}
+                      <ResourceLink
+                        to={detailTabPath(vpcPath(vpc), "addresses")}
+                        size="xs"
+                      >
+                        View all
+                      </ResourceLink>
+                    </Group>
+                  }
+                />
               )}
             </SimpleGrid>
           ) : (

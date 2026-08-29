@@ -137,6 +137,7 @@ export default [
   ),
   route("vpcs/:cluster/:namespace/:name", "routes/vpcs.$cluster.$namespace.$name.tsx", [
     index("routes/vpcs.$cluster.$namespace.$name._index.tsx"),
+    route("addresses", "routes/vpcs.$cluster.$namespace.$name.addresses.tsx"),
     route("vms", "routes/vpcs.$cluster.$namespace.$name.vms.tsx"),
     route("events", "routes/vpcs.$cluster.$namespace.$name.events.tsx"),
     route("yaml", "routes/vpcs.$cluster.$namespace.$name.yaml.tsx"),

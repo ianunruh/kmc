@@ -1009,6 +1009,25 @@ export interface VpcAttachedVm {
   isRouter?: boolean;
 }
 
+/** One IPAddress CR allocated from a VPC pool. */
+export interface VpcIpAddress {
+  cluster: ClusterId;
+  namespace: string;
+  /** IPAddress object name (dots → dashes). */
+  name: string;
+  address: string;
+  prefixLength?: number;
+  /** Pending, Bound, or Released. */
+  phase: string;
+  claimKind?: string;
+  claimName?: string;
+  claimNamespace?: string;
+  mac?: string;
+  hostname?: string;
+  /** ISO creation timestamp. */
+  age: string;
+}
+
 /**
  * Agent status from Router.status.agent (projected from the policy ConfigMap).
  * `Stale` may be reported by the controller when heartbeat is too old.

@@ -22,6 +22,7 @@ import type {
   UpdateVpcRequest,
   VpcAttachedVm,
   VpcDetail,
+  VpcIpAddress,
   VpcSummary,
 } from "~/lib/types";
 import {
@@ -67,12 +68,14 @@ import {
   mapCrConditions,
   ownerAnnotation,
   PLURAL_FLOATING_IPS,
+  PLURAL_IP_ADDRESSES,
   PLURAL_PORT_FORWARDS,
   PLURAL_ROUTERS,
   PLURAL_VPCS,
   portForwardObjectName,
   replaceNamespacedCustomObject,
   type FloatingIpCr,
+  type IpAddressCr,
   type PortForwardCr,
   type RouterCr,
   type VpcCr,
@@ -582,6 +585,58 @@ export async function getVpc(
     floatingIps,
     portForwards,
   };
+}
+
+function compareIpv4(a: string, b: string): number {
+  try {
+    return parseIpv4(a) - parseIpv4(b);
+  } catch {
+    return a.localeCompare(b);
+  }
+}
+
+/**
+ * IPAddress CRs claimed from this VPC's private pool (VM NICs, router gateway).
+ */
+export async function listVpcIpAddresses(
+  cluster: ClusterId,
+  namespace: string,
+  vpcName: string,
+): Promise<VpcIpAddress[]> {
+  const crs = await listNamespacedCustomObjects<IpAddressCr>(
+    cluster,
+    namespace,
+    PLURAL_IP_ADDRESSES,
+  ).catch(() => [] as IpAddressCr[]);
+
+  const items: VpcIpAddress[] = [];
+  for (const cr of crs) {
+    if (cr.spec?.poolRef?.kind !== "VPC") continue;
+    if ((cr.spec.poolRef.name ?? "").trim() !== vpcName) continue;
+    const address = cr.spec.address?.trim() ?? "";
+    if (!address) continue;
+    const prefix = cr.spec.prefixLength;
+    items.push({
+      cluster,
+      namespace: cr.metadata?.namespace ?? namespace,
+      name: cr.metadata?.name ?? "",
+      address,
+      prefixLength:
+        typeof prefix === "number" && Number.isFinite(prefix)
+          ? prefix
+          : undefined,
+      phase: cr.status?.phase?.trim() || "Pending",
+      claimKind: cr.spec.claimRef?.kind?.trim() || undefined,
+      claimName: cr.spec.claimRef?.name?.trim() || undefined,
+      claimNamespace: cr.spec.claimRef?.namespace?.trim() || undefined,
+      mac: cr.spec.interface?.mac?.trim() || undefined,
+      hostname: cr.spec.interface?.hostname?.trim() || undefined,
+      age: cr.metadata?.creationTimestamp ?? "",
+    });
+  }
+
+  items.sort((a, b) => compareIpv4(a.address, b.address));
+  return items;
 }
 
 /**
