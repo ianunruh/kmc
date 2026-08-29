@@ -12,6 +12,18 @@ export default [
   route("dev-boxes", "routes/dev-boxes._index.tsx"),
   route("dev-boxes/create", "routes/dev-boxes.create.tsx"),
 
+  route("clusters", "routes/clusters._index.tsx"),
+  route(
+    "clusters/:cluster/:namespace/:name",
+    "routes/clusters.$cluster.$namespace.$name.tsx",
+    [
+      index("routes/clusters.$cluster.$namespace.$name._index.tsx"),
+      route("machines", "routes/clusters.$cluster.$namespace.$name.machines.tsx"),
+      route("events", "routes/clusters.$cluster.$namespace.$name.events.tsx"),
+      route("yaml", "routes/clusters.$cluster.$namespace.$name.yaml.tsx"),
+    ],
+  ),
+
   route("vms/create", "routes/vms.create.tsx"),
   route(
     "vms/:cluster/:namespace/:name/edit",

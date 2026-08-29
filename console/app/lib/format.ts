@@ -240,6 +240,38 @@ export function canOpenDatabaseTerminal(
   return db.status === "Ready";
 }
 
+export function kubeClusterPath(
+  c: Pick<
+    { cluster: string; namespace: string; name: string },
+    "cluster" | "namespace" | "name"
+  >,
+): string {
+  return `/clusters/${encodeURIComponent(c.cluster)}/${encodeURIComponent(c.namespace)}/${encodeURIComponent(c.name)}`;
+}
+
+export function kubeClustersListPath(
+  filters: {
+    q?: string | null;
+    cluster?: string | null;
+    namespace?: string | null;
+    status?: string | null;
+  } = {},
+): string {
+  return withSearch("/clusters", filters);
+}
+
+/** `available / desired` replica counts (em dash when both are missing). */
+export function formatReplicaCounts(counts?: {
+  available?: number;
+  desired?: number;
+}): string {
+  if (!counts) return "—";
+  const desired = counts.desired ?? 0;
+  const available = counts.available ?? 0;
+  if (desired === 0 && available === 0) return "0 / 0";
+  return `${available} / ${desired}`;
+}
+
 export function databasesListPath(
   filters: {
     q?: string | null;

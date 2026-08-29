@@ -1624,6 +1624,126 @@ export interface CreateObjectBucketRequest {
   bucketName?: string;
 }
 
+// --- Cluster API (CAPI + CAPK / KubeVirt) ---
+
+/** Derived short status for CAPI Cluster list badges. */
+export type KubeClusterStatus =
+  | "Ready"
+  | "Provisioning"
+  | "NotReady"
+  | "Paused"
+  | "Deleting"
+  | "Failed"
+  | "Unknown"
+  | string;
+
+export interface KubeClusterReplicaCounts {
+  desired: number;
+  replicas: number;
+  ready: number;
+  available: number;
+  upToDate: number;
+}
+
+export interface KubeClusterSummary {
+  cluster: ClusterId;
+  namespace: string;
+  name: string;
+  /** Derived short status for list badges. */
+  status: KubeClusterStatus;
+  /** Raw CAPI `status.phase` (Pending, Provisioning, Provisioned, …). */
+  phase: string;
+  version?: string;
+  controlPlaneReady: boolean;
+  infrastructureReady: boolean;
+  controlPlane: KubeClusterReplicaCounts;
+  workers: KubeClusterReplicaCounts;
+  /** `host:port` when a control plane endpoint is set. */
+  endpoint?: string;
+  paused: boolean;
+  age: string;
+}
+
+export interface KubeClusterMachine {
+  cluster: ClusterId;
+  namespace: string;
+  name: string;
+  role: "control-plane" | "worker";
+  /** MachineDeployment name for workers. */
+  deploymentName?: string;
+  phase: string;
+  version?: string;
+  ready: boolean;
+  nodeName?: string;
+  /** Internal IP from Machine / KubevirtMachine status.addresses. */
+  internalIp?: string;
+  /** KubeVirt VirtualMachine backing this machine (same cluster). */
+  vmName?: string;
+  vmNamespace?: string;
+  vmStatus?: string;
+  /** Guest size from the KubevirtMachine VM template, e.g. `2c / 6Gi`. */
+  size?: string;
+  message?: string;
+  age: string;
+}
+
+export interface KubeClusterMachineDeployment {
+  name: string;
+  phase: string;
+  version?: string;
+  replicas: KubeClusterReplicaCounts;
+  age: string;
+}
+
+export interface KubeClusterControlPlane {
+  kind: string;
+  name: string;
+  version?: string;
+  initialized?: boolean;
+  replicas: KubeClusterReplicaCounts;
+}
+
+export interface KubeClusterInfrastructure {
+  kind: string;
+  name: string;
+  ready: boolean;
+  /** CAPK control plane Service type (ClusterIP / NodePort / LoadBalancer). */
+  controlPlaneServiceType?: string;
+  /** Hostname annotation on the CAPK control plane Service template. */
+  controlPlaneHostname?: string;
+  /** CAPK `{cluster}-lb` Service ClusterIP / EXTERNAL-IP when present. */
+  loadBalancerIp?: string;
+}
+
+export interface KubeClusterNetwork {
+  podCidrs: string[];
+  serviceCidrs: string[];
+  serviceDomain?: string;
+  /**
+   * Multus networks on the machine VM templates (typically a kmc VPC).
+   */
+  attachments: Array<{
+    name: string;
+    namespace: string;
+    /** True when this NAD is a kmc-managed VPC in the console. */
+    vpc?: boolean;
+  }>;
+}
+
+export interface KubeClusterDetail extends KubeClusterSummary {
+  uid?: string;
+  labels: Record<string, string>;
+  annotations: Record<string, string>;
+  conditions: VmCondition[];
+  clusterClass?: string;
+  failureMessage?: string;
+  controlPlaneRef?: KubeClusterControlPlane;
+  infrastructure?: KubeClusterInfrastructure;
+  network?: KubeClusterNetwork;
+  machineDeployments: KubeClusterMachineDeployment[];
+  machines: KubeClusterMachine[];
+}
+
 // --- Network topology (VPCs / Multus NADs ↔ VMs) ---
 
 export type TopologyNetworkKind = "vpc" | "multus" | "pod" | "httproute" | "loadbalancer";

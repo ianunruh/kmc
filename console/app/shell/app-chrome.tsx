@@ -29,6 +29,7 @@ import {
   IconArrowsRightLeft,
   IconWorldWww,
   IconCloudComputing,
+  IconHexagon,
   IconStack2,
   IconBucket,
 } from "@tabler/icons-react";
@@ -68,6 +69,12 @@ const NAV_SECTIONS: NavSection[] = [
         label: "Virtual Machines",
         icon: IconServer,
         match: (path: string) => path === "/" || path.startsWith("/vms"),
+      },
+      {
+        to: "/clusters",
+        label: "Clusters",
+        icon: IconHexagon,
+        match: (path: string) => path.startsWith("/clusters"),
       },
       {
         to: "/datavolumes",

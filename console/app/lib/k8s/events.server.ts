@@ -91,6 +91,45 @@ export async function listResourceEvents(
   }
 }
 
+export interface EventMatch {
+  name: string;
+  kind?: string;
+}
+
+/**
+ * List events in a namespace whose involved object matches any of `match`
+ * (name, and kind when set). Failures return an empty list.
+ */
+export async function listMatchingEvents(opts: {
+  cluster: ClusterId;
+  namespace: string;
+  match: EventMatch[];
+  limit?: number;
+}): Promise<ResourceEvent[]> {
+  const { cluster, namespace, match, limit = 50 } = opts;
+  if (!namespace?.trim() || match.length === 0) return [];
+
+  try {
+    const { core } = getClusterClients(cluster);
+    const res = await core.listNamespacedEvent({ namespace });
+    const items = (res.items ?? []) as KubeEvent[];
+
+    const mapped = items
+      .filter((ev) => {
+        const name = ev.involvedObject?.name;
+        if (!name) return false;
+        const kind = ev.involvedObject?.kind;
+        return match.some((m) => m.name === name && (m.kind == null || m.kind === kind));
+      })
+      .map(mapEvent);
+
+    mapped.sort((a, b) => eventSortTime(b) - eventSortTime(a));
+    return mapped.slice(0, limit);
+  } catch {
+    return [];
+  }
+}
+
 function mapEvent(ev: KubeEvent): ResourceEvent {
   const sourceParts = [
     ev.source?.component,

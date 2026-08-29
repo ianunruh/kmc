@@ -125,6 +125,31 @@ export const CNPG_GROUP = "postgresql.cnpg.io";
 export const CNPG_VERSION = "v1";
 export const CNPG_CLUSTER_PLURAL = "clusters";
 
+/** Cluster API core (cluster.x-k8s.io). Prefer v1beta2 (current storage). */
+export const CAPI_GROUP = "cluster.x-k8s.io";
+export const CAPI_VERSION = "v1beta2";
+export const CAPI_VERSION_FALLBACK = "v1beta1";
+export const CAPI_CLUSTER_PLURAL = "clusters";
+export const CAPI_MACHINE_PLURAL = "machines";
+export const CAPI_MACHINE_DEPLOYMENT_PLURAL = "machinedeployments";
+
+export const CAPI_LABEL_CLUSTER_NAME = "cluster.x-k8s.io/cluster-name";
+export const CAPI_LABEL_CONTROL_PLANE = "cluster.x-k8s.io/control-plane";
+export const CAPI_LABEL_MACHINE_DEPLOYMENT = "cluster.x-k8s.io/deployment-name";
+
+/** kubeadm control plane provider. */
+export const CAPI_CONTROLPLANE_GROUP = "controlplane.cluster.x-k8s.io";
+export const CAPI_KUBEADM_CONTROL_PLANE_PLURAL = "kubeadmcontrolplanes";
+export const CAPI_KUBEADM_CONTROL_PLANE_KIND = "KubeadmControlPlane";
+
+/** Cluster API Provider KubeVirt (infrastructure.cluster.x-k8s.io). */
+export const CAPK_GROUP = "infrastructure.cluster.x-k8s.io";
+export const CAPK_VERSION = "v1alpha1";
+export const CAPK_CLUSTER_PLURAL = "kubevirtclusters";
+export const CAPK_MACHINE_PLURAL = "kubevirtmachines";
+export const CAPK_CLUSTER_KIND = "KubevirtCluster";
+export const CAPK_MACHINE_KIND = "KubevirtMachine";
+
 /** Value of kmc.ianunruh.com/resource for ObjectBucketClaim (S3 via Ceph/Rook). */
 export const KMC_RESOURCE_OBJECT_BUCKET = "object-bucket";
 
