@@ -128,6 +128,8 @@ interface KubeVm {
         domain?: {
           cpu?: { cores?: number; threads?: number; sockets?: number };
           machine?: { type?: string };
+          /** Guest-visible RAM (KubeVirt preferred field; CAPK uses this). */
+          memory?: { guest?: string };
           resources?: {
             requests?: { memory?: string; cpu?: string };
             limits?: { memory?: string; cpu?: string };
@@ -261,7 +263,10 @@ function mapVm(
     vm.metadata?.labels?.["instancetype.kubevirt.io/instancetype-name"] ||
     undefined;
   let cores = vm.spec?.template?.spec?.domain?.cpu?.cores;
+  // Prefer memory.guest (what the guest sees). requests/limits are the
+  // Kubernetes resource fallback and are often empty on CAPK/CAPI VMs.
   let memory =
+    vm.spec?.template?.spec?.domain?.memory?.guest ??
     vm.spec?.template?.spec?.domain?.resources?.requests?.memory ??
     vm.spec?.template?.spec?.domain?.resources?.limits?.memory;
 
