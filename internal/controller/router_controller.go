@@ -54,6 +54,7 @@ type RouterReconciler struct {
 // +kubebuilder:rbac:groups=kmc.ianunruh.com,resources=ippools,verbs=get;list;watch
 // +kubebuilder:rbac:groups=kmc.ianunruh.com,resources=floatingips,verbs=get;list;watch
 // +kubebuilder:rbac:groups=kmc.ianunruh.com,resources=portforwards,verbs=get;list;watch
+// +kubebuilder:rbac:groups=kmc.ianunruh.com,resources=transitgateways,verbs=get;list;watch
 // +kubebuilder:rbac:groups=k8s.cni.cncf.io,resources=network-attachment-definitions,verbs=get;list;watch;update;patch
 // +kubebuilder:rbac:groups="",resources=configmaps,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups="",resources=serviceaccounts,verbs=get;list;watch;create;update;patch;delete
@@ -115,6 +116,21 @@ func (r *RouterReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctr
 		return r.fail(ctx, &obj, "ExternalError", err.Error())
 	}
 
+	transits, err := r.resolveTransitAttachments(ctx, &obj)
+	if err != nil {
+		return r.fail(ctx, &obj, "TransitError", err.Error())
+	}
+
+	budget := len(ifaces)
+	if ext != nil {
+		budget++
+	}
+	budget += len(transits)
+	if budget > kmcv1alpha1.MaxMultusAttachments {
+		return r.fail(ctx, &obj, "TooManyNICs",
+			fmt.Sprintf("at most %d Multus NICs (VPCs + external + transit) are supported", kmcv1alpha1.MaxMultusAttachments))
+	}
+
 	// Previous policy generation
 	prevGen := obj.Status.PolicyGeneration
 	var prevDoc *rt.PolicyDoc
@@ -127,7 +143,7 @@ func (r *RouterReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctr
 		}
 	}
 
-	doc, err := r.buildPolicyDoc(ctx, &obj, ifaces, ext, prevGen)
+	doc, err := r.buildPolicyDoc(ctx, &obj, ifaces, ext, transits, prevGen)
 	if err != nil {
 		return r.fail(ctx, &obj, "PolicyBuildError", err.Error())
 	}
@@ -152,7 +168,7 @@ func (r *RouterReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctr
 			return ctrl.Result{Requeue: true}, nil
 		}
 
-		vmReady, vmStatus, vmMissing, err = r.ensureRouterAppliance(ctx, &obj, ifaces, ext)
+		vmReady, vmStatus, vmMissing, err = r.ensureRouterAppliance(ctx, &obj, ifaces, ext, transits)
 		if err != nil {
 			// Control plane may still be useful; mark appliance error but keep requeue.
 			_ = r.patchStatus(ctx, &obj, func(o *kmcv1alpha1.Router) {
@@ -161,6 +177,7 @@ func (r *RouterReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctr
 				o.Status.PolicyGeneration = doc.Metadata.Generation
 				o.Status.Interfaces = statusInterfaces(ifaces)
 				o.Status.External = statusExternal(ext)
+				o.Status.Transit = statusTransit(transits)
 				o.Status.VMName = o.Name
 				o.Status.VMStatus = vmStatus
 				o.Status.VMReady = false
@@ -226,6 +243,7 @@ func (r *RouterReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctr
 		o.Status.PolicyGeneration = doc.Metadata.Generation
 		o.Status.Interfaces = statusInterfaces(ifaces)
 		o.Status.External = statusExternal(ext)
+		o.Status.Transit = statusTransit(transits)
 		o.Status.VMName = o.Name
 		o.Status.VMStatus = vmStatus
 		o.Status.VMReady = vmReady
@@ -380,6 +398,7 @@ func (r *RouterReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		Watches(&kmcv1alpha1.PortForward{}, handler.EnqueueRequestsFromMapFunc(r.mapPFToRouter)).
 		Watches(&kmcv1alpha1.IPAddress{}, handler.EnqueueRequestsFromMapFunc(r.mapIPAddressToRouter),
 			builder.WithPredicates()).
+		Watches(&kmcv1alpha1.TransitGateway{}, handler.EnqueueRequestsFromMapFunc(r.mapTGWToRouter)).
 		Complete(r)
 }
 
@@ -432,8 +451,12 @@ func (r *RouterReconciler) mapIPAddressToRouter(ctx context.Context, obj client.
 		return nil
 	}
 	if ip.Spec.ClaimRef != nil && ip.Spec.ClaimRef.Kind == "Router" && ip.Spec.ClaimRef.Name != "" {
+		ns := ip.Spec.ClaimRef.Namespace
+		if ns == "" {
+			ns = ip.Namespace
+		}
 		return []reconcile.Request{{
-			NamespacedName: types.NamespacedName{Namespace: ip.Namespace, Name: ip.Spec.ClaimRef.Name},
+			NamespacedName: types.NamespacedName{Namespace: ns, Name: ip.Spec.ClaimRef.Name},
 		}}
 	}
 	if ip.Spec.PoolRef.Kind == "VPC" && ip.Spec.Interface != nil {
@@ -442,22 +465,53 @@ func (r *RouterReconciler) mapIPAddressToRouter(ctx context.Context, obj client.
 	return nil
 }
 
+func (r *RouterReconciler) mapTGWToRouter(_ context.Context, obj client.Object) []reconcile.Request {
+	tgw, ok := obj.(*kmcv1alpha1.TransitGateway)
+	if !ok {
+		return nil
+	}
+	var reqs []reconcile.Request
+	seen := map[string]struct{}{}
+	add := func(ns, name string) {
+		ns = strings.TrimSpace(ns)
+		name = strings.TrimSpace(name)
+		if ns == "" || name == "" {
+			return
+		}
+		key := ns + "/" + name
+		if _, ok := seen[key]; ok {
+			return
+		}
+		seen[key] = struct{}{}
+		reqs = append(reqs, reconcile.Request{
+			NamespacedName: types.NamespacedName{Namespace: ns, Name: name},
+		})
+	}
+	for _, att := range tgw.Spec.Attachments {
+		add(att.RouterRef.Namespace, att.RouterRef.Name)
+	}
+	for _, st := range tgw.Status.Attachments {
+		add(st.RouterNamespace, st.RouterName)
+	}
+	return reqs
+}
+
 func (r *RouterReconciler) routersForVPC(ctx context.Context, namespace, vpcName string) []reconcile.Request {
 	vpcName = strings.TrimSpace(vpcName)
 	if vpcName == "" {
 		return nil
 	}
 	var list kmcv1alpha1.RouterList
-	if err := r.List(ctx, &list, client.InNamespace(namespace)); err != nil {
+	if err := r.List(ctx, &list); err != nil {
 		return nil
 	}
 	var reqs []reconcile.Request
 	for i := range list.Items {
 		rtObj := &list.Items[i]
 		for _, att := range rtObj.Spec.VPCs {
-			if strings.TrimSpace(att.Name) == vpcName {
+			if strings.TrimSpace(att.Name) == vpcName && vpcAttachmentNamespace(rtObj, att) == namespace {
 				reqs = append(reqs, reconcile.Request{
-					NamespacedName: types.NamespacedName{Namespace: namespace, Name: rtObj.Name},
+					NamespacedName: types.NamespacedName{Namespace: rtObj.Namespace, Name: rtObj.Name},
 				})
 				break
 			}

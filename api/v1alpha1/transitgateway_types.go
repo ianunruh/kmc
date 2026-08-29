@@ -1,0 +1,188 @@
+package v1alpha1
+
+import (
+	"strings"
+
+	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+)
+
+// TransitGateway phase values.
+const (
+	TransitGatewayPhasePending = "Pending"
+	TransitGatewayPhaseReady   = "Ready"
+	TransitGatewayPhaseError   = "Error"
+)
+
+// Condition types for TransitGateway.
+const (
+	TransitGatewayConditionReady = "Ready"
+)
+
+// Finalizer written by the TransitGateway controller.
+const (
+	TransitGatewayFinalizer = "kmc.ianunruh.com/transitgateway"
+)
+
+// Labels / annotations for transit NADs and IP claims.
+const (
+	LabelTransitGateway      = "kmc.ianunruh.com/transit-gateway"
+	ResourceTransitGateway   = "transit-gateway"
+	AnnotationTransitGateway = "kmc.ianunruh.com/transit-gateway"
+)
+
+// TransitGatewayNetworkName is the Multus NAD name cloned into each attached
+// router namespace (tgw-<name>).
+func TransitGatewayNetworkName(tgwName string) string {
+	return "tgw-" + strings.TrimSpace(tgwName)
+}
+
+// TransitGatewayAttachment is one router spoke on the transit fabric.
+type TransitGatewayAttachment struct {
+	// Unique name for this attachment (status key).
+	// +kubebuilder:validation:Required
+	// +kubebuilder:validation:MinLength=1
+	Name string `json:"name"`
+
+	// Router to attach. namespace and name are required.
+	// +kubebuilder:validation:Required
+	RouterRef corev1.ObjectReference `json:"routerRef"`
+
+	// Optional preferred IPv4 on the transit CIDR. Empty means allocate.
+	// +optional
+	Address string `json:"address,omitempty"`
+
+	// Extra CIDRs advertised to other attachments (e.g. a region aggregate).
+	// The router's attached VPC CIDRs are always advertised in addition.
+	// +optional
+	Prefixes []string `json:"prefixes,omitempty"`
+}
+
+// TransitGatewaySpec defines a cluster-scoped transit fabric (shared VLAN +
+// per-router IPs + propagated routes). AWS Transit Gateway analogue.
+type TransitGatewaySpec struct {
+	// Transit IPv4 CIDR (e.g. 10.70.0.0/24). Attachment addresses are taken
+	// from this range.
+	// +kubebuilder:validation:Required
+	// +kubebuilder:validation:MinLength=1
+	CIDR string `json:"cidr"`
+
+	// VLANPool to allocate (or pin) a VLAN from.
+	// +kubebuilder:validation:Required
+	VLANPoolRef corev1.LocalObjectReference `json:"vlanPoolRef"`
+
+	// Optional pinned VLAN id. Empty (0) means allocate the next free id.
+	// +optional
+	// +kubebuilder:validation:Minimum=1
+	// +kubebuilder:validation:Maximum=4094
+	VLAN int32 `json:"vlan,omitempty"`
+
+	// Router attachments. Each gets a Multus NIC on the transit VLAN.
+	// +optional
+	Attachments []TransitGatewayAttachment `json:"attachments,omitempty"`
+}
+
+// TransitGatewayAttachmentStatus is the observed state of one spoke.
+type TransitGatewayAttachmentStatus struct {
+	// Spec attachment name.
+	// +optional
+	Name string `json:"name,omitempty"`
+
+	// Router namespace.
+	// +optional
+	RouterNamespace string `json:"routerNamespace,omitempty"`
+
+	// Router name.
+	// +optional
+	RouterName string `json:"routerName,omitempty"`
+
+	// Assigned transit IPv4.
+	// +optional
+	Address string `json:"address,omitempty"`
+
+	// Prefix length of the transit CIDR.
+	// +optional
+	PrefixLength int32 `json:"prefixLength,omitempty"`
+
+	// Multus NAD name in the router namespace.
+	// +optional
+	Network string `json:"network,omitempty"`
+
+	// CIDRs advertised to other attachments (VPC CIDRs + spec.prefixes).
+	// +optional
+	Prefixes []string `json:"prefixes,omitempty"`
+
+	// True when NAD + address are ready for the router to program.
+	// +optional
+	Ready bool `json:"ready,omitempty"`
+
+	// Human-readable attachment error or pending reason.
+	// +optional
+	Message string `json:"message,omitempty"`
+}
+
+// TransitGatewayStatus defines the observed state of TransitGateway.
+type TransitGatewayStatus struct {
+	// Phase is a high-level summary: Pending, Ready, or Error.
+	// +optional
+	Phase string `json:"phase,omitempty"`
+
+	// VLAN assigned from the VLANPool (immutable once set).
+	// +optional
+	VLAN int32 `json:"vlan,omitempty"`
+
+	// Bridge copied from the VLANPool at assignment time.
+	// +optional
+	Bridge string `json:"bridge,omitempty"`
+
+	// Multus NAD name cloned into attachment namespaces.
+	// +optional
+	Network string `json:"network,omitempty"`
+
+	// Observed attachments.
+	// +optional
+	Attachments []TransitGatewayAttachmentStatus `json:"attachments,omitempty"`
+
+	// ObservedGeneration is the .metadata.generation last processed.
+	// +optional
+	ObservedGeneration int64 `json:"observedGeneration,omitempty"`
+
+	// Conditions represent the latest available observations.
+	// +optional
+	// +listType=map
+	// +listMapKey=type
+	Conditions []metav1.Condition `json:"conditions,omitempty"`
+}
+
+// +kubebuilder:object:root=true
+// +kubebuilder:subresource:status
+// +kubebuilder:resource:scope=Cluster,shortName=tgw
+// +kubebuilder:printcolumn:name="Phase",type=string,JSONPath=`.status.phase`
+// +kubebuilder:printcolumn:name="VLAN",type=integer,JSONPath=`.status.vlan`
+// +kubebuilder:printcolumn:name="CIDR",type=string,JSONPath=`.spec.cidr`
+// +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
+
+// TransitGateway is a cluster-scoped hub that interconnects Routers over a
+// dedicated VLAN. Each attachment is a NIC on that L2 plus routes for the
+// other attachments' advertised prefixes. Not a tenant VPC (no DHCP, no
+// single .1 gateway) and not spec.external (that remains IGW/NAT).
+type TransitGateway struct {
+	metav1.TypeMeta   `json:",inline"`
+	metav1.ObjectMeta `json:"metadata,omitempty"`
+
+	Spec   TransitGatewaySpec   `json:"spec,omitempty"`
+	Status TransitGatewayStatus `json:"status,omitempty"`
+}
+
+// +kubebuilder:object:root=true
+
+// TransitGatewayList contains a list of TransitGateway.
+type TransitGatewayList struct {
+	metav1.TypeMeta `json:",inline"`
+	metav1.ListMeta `json:"metadata,omitempty"`
+	Items           []TransitGateway `json:"items"`
+}
+
+func init() {
+	SchemeBuilder.Register(&TransitGateway{}, &TransitGatewayList{})
+}

@@ -31,6 +31,7 @@ type VLANPoolReconciler struct {
 // +kubebuilder:rbac:groups=kmc.ianunruh.com,resources=vlanpools/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups=kmc.ianunruh.com,resources=vlanpools/finalizers,verbs=update
 // +kubebuilder:rbac:groups=kmc.ianunruh.com,resources=vpcs,verbs=get;list;watch
+// +kubebuilder:rbac:groups=kmc.ianunruh.com,resources=transitgateways,verbs=get;list;watch
 // +kubebuilder:rbac:groups="",resources=events,verbs=create;patch
 
 func (r *VLANPoolReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
@@ -108,38 +109,30 @@ func (r *VLANPoolReconciler) Reconcile(ctx context.Context, req ctrl.Request) (c
 }
 
 func (r *VLANPoolReconciler) inventory(ctx context.Context, pool *kmcv1alpha1.VLANPool) (allocated, available int32, err error) {
-	var vpcs kmcv1alpha1.VPCList
-	if err := r.List(ctx, &vpcs); err != nil {
+	used, err := usedVLANsInPool(ctx, r.Client, pool.Name)
+	if err != nil {
 		return 0, 0, err
 	}
-	used := make(map[int32]struct{})
+	exclude := map[int32]struct{}{}
 	for _, ex := range pool.Spec.Exclude {
-		used[ex] = struct{}{}
+		exclude[ex] = struct{}{}
 	}
 	var count int32
-	for i := range vpcs.Items {
-		v := &vpcs.Items[i]
-		if v.Spec.VLANPoolRef.Name != pool.Name {
+	for vlan := range used {
+		if _, ex := exclude[vlan]; ex {
 			continue
 		}
-		if v.Status.VLAN == 0 {
+		if vlan < pool.Spec.Start || vlan > pool.Spec.End {
 			continue
 		}
-		if _, ok := used[v.Status.VLAN]; !ok {
-			// only count in-range for available math via used set size later
-		}
-		used[v.Status.VLAN] = struct{}{}
 		count++
 	}
-	total := pool.Spec.End - pool.Spec.Start + 1
-	// available = free slots in range not in used (exclude + allocated)
 	var free int32
 	for v := pool.Spec.Start; v <= pool.Spec.End; v++ {
 		if _, ok := used[v]; !ok {
 			free++
 		}
 	}
-	_ = total
 	return count, free, nil
 }
 

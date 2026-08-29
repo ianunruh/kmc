@@ -29,11 +29,12 @@ const (
 )
 
 // PoolReference points at a pool-like resource.
-// Allowed kinds today: "VPC" (namespaced), "IPPool" (cluster-scoped).
+// Allowed kinds: "VPC" (namespaced), "IPPool" (cluster-scoped),
+// "TransitGateway" (cluster-scoped).
 type PoolReference struct {
-	// Kind of pool. Allowed: "VPC", "IPPool".
+	// Kind of pool. Allowed: "VPC", "IPPool", "TransitGateway".
 	// +kubebuilder:validation:MinLength=1
-	// +kubebuilder:validation:Enum=VPC;IPPool
+	// +kubebuilder:validation:Enum=VPC;IPPool;TransitGateway
 	Kind string `json:"kind"`
 
 	// Name of the pool resource (namespaced for VPC; cluster-scoped for IPPool).

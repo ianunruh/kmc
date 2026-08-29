@@ -28,6 +28,28 @@ func TestValidateIPv4Address(t *testing.T) {
 	}
 }
 
+func TestCIDRsOverlap(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		a, b    string
+		overlap bool
+	}{
+		{"10.40.0.0/16", "10.41.0.0/16", false},
+		{"10.41.0.0/16", "10.41.1.0/24", true},
+		{"10.41.1.0/24", "10.41.0.0/16", true},
+		{"10.40.0.0/24", "10.40.0.0/24", true},
+	}
+	for _, tc := range cases {
+		got, err := CIDRsOverlap(tc.a, tc.b)
+		if err != nil {
+			t.Fatalf("CIDRsOverlap(%q,%q): %v", tc.a, tc.b, err)
+		}
+		if got != tc.overlap {
+			t.Errorf("CIDRsOverlap(%q,%q)=%v, want %v", tc.a, tc.b, got, tc.overlap)
+		}
+	}
+}
+
 func TestValidatePrefixLength(t *testing.T) {
 	t.Parallel()
 	if err := ValidatePrefixLength(24); err != nil {

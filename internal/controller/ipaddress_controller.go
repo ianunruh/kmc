@@ -32,6 +32,7 @@ type IPAddressReconciler struct {
 // +kubebuilder:rbac:groups=kmc.ianunruh.com,resources=ipaddresses/finalizers,verbs=update
 // +kubebuilder:rbac:groups=kmc.ianunruh.com,resources=ippools,verbs=get;list;watch
 // +kubebuilder:rbac:groups=kmc.ianunruh.com,resources=vpcs,verbs=get;list;watch
+// +kubebuilder:rbac:groups=kmc.ianunruh.com,resources=transitgateways,verbs=get;list;watch
 // +kubebuilder:rbac:groups="",resources=events,verbs=create;patch
 
 func (r *IPAddressReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
@@ -187,6 +188,23 @@ func (r *IPAddressReconciler) resolvePoolInfo(ctx context.Context, obj *kmcv1alp
 			return "", nil, fmt.Errorf("address %s is outside VPC %q cidr %s", obj.Spec.Address, name, cidr)
 		}
 		return strings.TrimSpace(vpc.Spec.Gateway), append([]string(nil), vpc.Spec.DNS...), nil
+
+	case "TransitGateway":
+		var tgw kmcv1alpha1.TransitGateway
+		if getErr := r.Get(ctx, client.ObjectKey{Name: name}, &tgw); getErr != nil {
+			if apierrors.IsNotFound(getErr) {
+				return "", nil, nil
+			}
+			return "", nil, getErr
+		}
+		window, werr := ipam.ParsePoolWindow(tgw.Spec.CIDR, "", "", "", nil)
+		if werr != nil {
+			return "", nil, fmt.Errorf("TransitGateway %q: %w", name, werr)
+		}
+		if !window.Contains(obj.Spec.Address) {
+			return "", nil, fmt.Errorf("address %s is outside TransitGateway %q cidr %s", obj.Spec.Address, name, tgw.Spec.CIDR)
+		}
+		return "", nil, nil
 
 	default:
 		return "", nil, nil

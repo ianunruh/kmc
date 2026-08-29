@@ -17,6 +17,7 @@ func (r *RouterReconciler) buildPolicyDoc(
 	obj *kmcv1alpha1.Router,
 	ifaces []resolvedInterface,
 	ext *resolvedExternal,
+	transits []resolvedTransit,
 	prevGen int64,
 ) (*rt.PolicyDoc, error) {
 	doc := rt.EmptyPolicyDoc(obj.Name, obj.Namespace)
@@ -25,17 +26,34 @@ func (r *RouterReconciler) buildPolicyDoc(
 	}
 
 	doc.Interfaces = make([]rt.PolicyInterface, 0, len(ifaces))
-	attached := map[string]struct{}{}
 	for _, iface := range ifaces {
-		attached[iface.VPC] = struct{}{}
-		doc.Interfaces = append(doc.Interfaces, rt.PolicyInterface{
+		pi := rt.PolicyInterface{
 			VPC:     iface.VPC,
 			CIDR:    iface.CIDR,
 			Gateway: iface.Gateway,
 			MAC:     iface.MAC,
 			Domain:  iface.Domain,
 			DHCP:    rt.DefaultDHCP(),
-		})
+		}
+		if iface.Namespace != "" && iface.Namespace != obj.Namespace {
+			pi.Namespace = iface.Namespace
+		}
+		doc.Interfaces = append(doc.Interfaces, pi)
+	}
+
+	doc.Transit = make([]rt.PolicyTransit, 0, len(transits))
+	for _, t := range transits {
+		pt := rt.PolicyTransit{
+			Gateway: t.Gateway,
+			MAC:     t.MAC,
+			Address: t.PrimaryCIDR,
+			Network: t.Network,
+			Routes:  make([]rt.PolicyRoute, 0, len(t.Routes)),
+		}
+		for _, rte := range t.Routes {
+			pt.Routes = append(pt.Routes, rt.PolicyRoute{Destination: rte.Destination, Via: rte.Via})
+		}
+		doc.Transit = append(doc.Transit, pt)
 	}
 
 	if ext != nil {
@@ -50,7 +68,7 @@ func (r *RouterReconciler) buildPolicyDoc(
 		doc.External = nil
 	}
 
-	leases, err := r.projectLeases(ctx, obj.Namespace, attached)
+	leases, err := r.projectLeases(ctx, ifaces)
 	if err != nil {
 		return nil, err
 	}
@@ -60,7 +78,7 @@ func (r *RouterReconciler) buildPolicyDoc(
 	sortPolicyLeases(leases)
 	doc.Leases = leases
 
-	fips, err := r.projectFloatingIPs(ctx, obj, attached)
+	fips, err := r.projectFloatingIPs(ctx, obj, ifaces)
 	if err != nil {
 		return nil, err
 	}
@@ -70,7 +88,7 @@ func (r *RouterReconciler) buildPolicyDoc(
 	sortPolicyFloatingIPs(fips)
 	doc.FloatingIPs = fips
 
-	pfs, err := r.projectPortForwards(ctx, obj, attached)
+	pfs, err := r.projectPortForwards(ctx, obj, ifaces)
 	if err != nil {
 		return nil, err
 	}
@@ -124,128 +142,160 @@ func sortPolicyPortForwards(in []rt.PolicyPortForward) {
 	})
 }
 
-func (r *RouterReconciler) projectLeases(ctx context.Context, namespace string, attached map[string]struct{}) ([]rt.PolicyLease, error) {
-	var list kmcv1alpha1.IPAddressList
-	if err := r.List(ctx, &list, client.InNamespace(namespace)); err != nil {
-		return nil, err
+func attachedVPCSet(ifaces []resolvedInterface) map[string]string {
+	// key namespace/name -> vpc name
+	out := map[string]string{}
+	for _, iface := range ifaces {
+		out[vpcKey(iface.Namespace, iface.VPC)] = iface.VPC
+	}
+	return out
+}
+
+func (r *RouterReconciler) projectLeases(ctx context.Context, ifaces []resolvedInterface) ([]rt.PolicyLease, error) {
+	attached := attachedVPCSet(ifaces)
+	seenNS := map[string]struct{}{}
+	for _, iface := range ifaces {
+		seenNS[iface.Namespace] = struct{}{}
 	}
 	var out []rt.PolicyLease
-	for i := range list.Items {
-		ip := &list.Items[i]
-		if ip.Spec.PoolRef.Kind != "VPC" {
-			continue
+	for ns := range seenNS {
+		var list kmcv1alpha1.IPAddressList
+		if err := r.List(ctx, &list, client.InNamespace(ns)); err != nil {
+			return nil, err
 		}
-		vpc := strings.TrimSpace(ip.Spec.PoolRef.Name)
-		if _, ok := attached[vpc]; !ok {
-			continue
+		for i := range list.Items {
+			ip := &list.Items[i]
+			if ip.Spec.PoolRef.Kind != "VPC" {
+				continue
+			}
+			vpc := strings.TrimSpace(ip.Spec.PoolRef.Name)
+			if _, ok := attached[vpcKey(ns, vpc)]; !ok {
+				continue
+			}
+			if ip.Spec.Interface == nil || strings.TrimSpace(ip.Spec.Interface.MAC) == "" {
+				continue
+			}
+			if ip.Spec.ClaimRef != nil && ip.Spec.ClaimRef.Kind == "Router" {
+				continue
+			}
+			hostname := strings.TrimSpace(ip.Spec.Interface.Hostname)
+			vm := ""
+			if ip.Spec.ClaimRef != nil && ip.Spec.ClaimRef.Kind == "VirtualMachine" {
+				vm = ip.Spec.ClaimRef.Name
+			}
+			if hostname == "" {
+				hostname = vm
+			}
+			if hostname == "" {
+				hostname = "host"
+			}
+			lease := rt.PolicyLease{
+				VPC:      vpc,
+				MAC:      strings.ToLower(strings.TrimSpace(ip.Spec.Interface.MAC)),
+				IP:       strings.TrimSpace(ip.Spec.Address),
+				Hostname: hostname,
+				VM:       vm,
+			}
+			if ns != "" {
+				lease.Namespace = ns
+			}
+			out = append(out, lease)
 		}
-		if ip.Spec.Interface == nil || strings.TrimSpace(ip.Spec.Interface.MAC) == "" {
-			continue
-		}
-		// Skip router gateway claims (claimRef Router, no guest interface typically —
-		// but if MAC is set only for guests we already require interface.mac).
-		if ip.Spec.ClaimRef != nil && ip.Spec.ClaimRef.Kind == "Router" {
-			continue
-		}
-		hostname := strings.TrimSpace(ip.Spec.Interface.Hostname)
-		vm := ""
-		if ip.Spec.ClaimRef != nil && ip.Spec.ClaimRef.Kind == "VirtualMachine" {
-			vm = ip.Spec.ClaimRef.Name
-		}
-		if hostname == "" {
-			hostname = vm
-		}
-		if hostname == "" {
-			hostname = "host"
-		}
-		out = append(out, rt.PolicyLease{
-			VPC:      vpc,
-			MAC:      strings.ToLower(strings.TrimSpace(ip.Spec.Interface.MAC)),
-			IP:       strings.TrimSpace(ip.Spec.Address),
-			Hostname: hostname,
-			VM:       vm,
-		})
 	}
 	return out, nil
 }
 
-func (r *RouterReconciler) projectFloatingIPs(ctx context.Context, obj *kmcv1alpha1.Router, attached map[string]struct{}) ([]rt.PolicyFloatingIP, error) {
-	var list kmcv1alpha1.FloatingIPList
-	if err := r.List(ctx, &list, client.InNamespace(obj.Namespace)); err != nil {
-		return nil, err
+func (r *RouterReconciler) projectFloatingIPs(ctx context.Context, obj *kmcv1alpha1.Router, ifaces []resolvedInterface) ([]rt.PolicyFloatingIP, error) {
+	attached := attachedVPCSet(ifaces)
+	seenNS := map[string]struct{}{}
+	for _, iface := range ifaces {
+		seenNS[iface.Namespace] = struct{}{}
 	}
 	var out []rt.PolicyFloatingIP
-	for i := range list.Items {
-		fip := &list.Items[i]
-		vpc := strings.TrimSpace(fip.Spec.VPCRef.Name)
-		if _, ok := attached[vpc]; !ok {
-			continue
+	for ns := range seenNS {
+		var list kmcv1alpha1.FloatingIPList
+		if err := r.List(ctx, &list, client.InNamespace(ns)); err != nil {
+			return nil, err
 		}
-		if fip.Spec.RouterRef != nil {
-			if n := strings.TrimSpace(fip.Spec.RouterRef.Name); n != "" && n != obj.Name {
+		for i := range list.Items {
+			fip := &list.Items[i]
+			vpc := strings.TrimSpace(fip.Spec.VPCRef.Name)
+			if _, ok := attached[vpcKey(ns, vpc)]; !ok {
 				continue
 			}
+			if fip.Spec.RouterRef != nil {
+				if n := strings.TrimSpace(fip.Spec.RouterRef.Name); n != "" && n != obj.Name {
+					continue
+				}
+			}
+			public := strings.TrimSpace(fip.Status.Address)
+			if public == "" {
+				public = strings.TrimSpace(fip.Spec.Address)
+			}
+			if public == "" {
+				continue
+			}
+			prefix := int(fip.Status.PrefixLength)
+			if prefix == 0 {
+				prefix = 32
+			}
+			entry := rt.PolicyFloatingIP{
+				ID:     rt.FloatingIPID(public),
+				Public: public,
+				Prefix: prefix,
+				VPC:    vpc,
+			}
+			if priv := strings.TrimSpace(fip.Spec.PrivateAddress); priv != "" {
+				entry.Private = priv
+			}
+			if fip.Spec.TargetVM != nil {
+				entry.TargetVM = strings.TrimSpace(fip.Spec.TargetVM.Name)
+			}
+			out = append(out, entry)
 		}
-		public := strings.TrimSpace(fip.Status.Address)
-		if public == "" {
-			public = strings.TrimSpace(fip.Spec.Address)
-		}
-		if public == "" {
-			continue
-		}
-		prefix := int(fip.Status.PrefixLength)
-		if prefix == 0 {
-			prefix = 32
-		}
-		entry := rt.PolicyFloatingIP{
-			ID:     rt.FloatingIPID(public),
-			Public: public,
-			Prefix: prefix,
-			VPC:    vpc,
-		}
-		if priv := strings.TrimSpace(fip.Spec.PrivateAddress); priv != "" {
-			entry.Private = priv
-		}
-		if fip.Spec.TargetVM != nil {
-			entry.TargetVM = strings.TrimSpace(fip.Spec.TargetVM.Name)
-		}
-		out = append(out, entry)
 	}
 	return out, nil
 }
 
-func (r *RouterReconciler) projectPortForwards(ctx context.Context, obj *kmcv1alpha1.Router, attached map[string]struct{}) ([]rt.PolicyPortForward, error) {
-	var list kmcv1alpha1.PortForwardList
-	if err := r.List(ctx, &list, client.InNamespace(obj.Namespace)); err != nil {
-		return nil, err
+func (r *RouterReconciler) projectPortForwards(ctx context.Context, obj *kmcv1alpha1.Router, ifaces []resolvedInterface) ([]rt.PolicyPortForward, error) {
+	attached := attachedVPCSet(ifaces)
+	seenNS := map[string]struct{}{}
+	for _, iface := range ifaces {
+		seenNS[iface.Namespace] = struct{}{}
 	}
 	var out []rt.PolicyPortForward
-	for i := range list.Items {
-		pf := &list.Items[i]
-		vpc := strings.TrimSpace(pf.Spec.VPCRef.Name)
-		if _, ok := attached[vpc]; !ok {
-			continue
+	for ns := range seenNS {
+		var list kmcv1alpha1.PortForwardList
+		if err := r.List(ctx, &list, client.InNamespace(ns)); err != nil {
+			return nil, err
 		}
-		if pf.Spec.RouterRef != nil {
-			if n := strings.TrimSpace(pf.Spec.RouterRef.Name); n != "" && n != obj.Name {
+		for i := range list.Items {
+			pf := &list.Items[i]
+			vpc := strings.TrimSpace(pf.Spec.VPCRef.Name)
+			if _, ok := attached[vpcKey(ns, vpc)]; !ok {
 				continue
 			}
+			if pf.Spec.RouterRef != nil {
+				if n := strings.TrimSpace(pf.Spec.RouterRef.Name); n != "" && n != obj.Name {
+					continue
+				}
+			}
+			public := strings.TrimSpace(pf.Spec.PublicAddress)
+			proto := strings.ToUpper(strings.TrimSpace(pf.Spec.Protocol))
+			entry := rt.PolicyPortForward{
+				ID:          rt.PortForwardID(public, proto, pf.Spec.PublicPort),
+				Public:      public,
+				PublicPort:  pf.Spec.PublicPort,
+				Private:     strings.TrimSpace(pf.Spec.PrivateAddress),
+				PrivatePort: pf.Spec.PrivatePort,
+				Protocol:    proto,
+				VPC:         vpc,
+			}
+			if pf.Spec.TargetVM != nil {
+				entry.TargetVM = strings.TrimSpace(pf.Spec.TargetVM.Name)
+			}
+			out = append(out, entry)
 		}
-		public := strings.TrimSpace(pf.Spec.PublicAddress)
-		proto := strings.ToUpper(strings.TrimSpace(pf.Spec.Protocol))
-		entry := rt.PolicyPortForward{
-			ID:          rt.PortForwardID(public, proto, pf.Spec.PublicPort),
-			Public:      public,
-			PublicPort:  pf.Spec.PublicPort,
-			Private:     strings.TrimSpace(pf.Spec.PrivateAddress),
-			PrivatePort: pf.Spec.PrivatePort,
-			Protocol:    proto,
-			VPC:         vpc,
-		}
-		if pf.Spec.TargetVM != nil {
-			entry.TargetVM = strings.TrimSpace(pf.Spec.TargetVM.Name)
-		}
-		out = append(out, entry)
 	}
 	return out, nil
 }
@@ -278,12 +328,32 @@ func nextPolicyGeneration(prev *rt.PolicyDoc, next *rt.PolicyDoc) int64 {
 func statusInterfaces(ifaces []resolvedInterface) []kmcv1alpha1.RouterInterfaceStatus {
 	out := make([]kmcv1alpha1.RouterInterfaceStatus, 0, len(ifaces))
 	for _, iface := range ifaces {
-		out = append(out, kmcv1alpha1.RouterInterfaceStatus{
+		st := kmcv1alpha1.RouterInterfaceStatus{
 			VPC:     iface.VPC,
 			CIDR:    iface.CIDR,
 			Gateway: iface.Gateway,
 			MAC:     iface.MAC,
 			Domain:  iface.Domain,
+		}
+		if iface.Namespace != "" {
+			st.Namespace = iface.Namespace
+		}
+		out = append(out, st)
+	}
+	return out
+}
+
+func statusTransit(transits []resolvedTransit) []kmcv1alpha1.RouterTransitStatus {
+	if len(transits) == 0 {
+		return nil
+	}
+	out := make([]kmcv1alpha1.RouterTransitStatus, 0, len(transits))
+	for _, t := range transits {
+		out = append(out, kmcv1alpha1.RouterTransitStatus{
+			Gateway: t.Gateway,
+			Network: t.Network,
+			Address: t.PrimaryCIDR,
+			MAC:     t.MAC,
 		})
 	}
 	return out

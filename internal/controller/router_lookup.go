@@ -11,8 +11,8 @@ import (
 
 // routerProgramming describes whether a Router is projecting and applying rules.
 type routerProgramming struct {
-	Name       string
-	Found      bool
+	Name  string
+	Found bool
 	// PolicyReady: control plane has rendered policy for attached VPC.
 	PolicyReady bool
 	// AgentReady: in-guest agent reports Ready.
@@ -35,7 +35,7 @@ func lookupRouterForVPC(
 		if err := c.Get(ctx, client.ObjectKey{Namespace: namespace, Name: routerRefName}, &rt); err != nil {
 			return routerProgramming{Name: routerRefName, Found: false}, client.IgnoreNotFound(err)
 		}
-		return programmingFromRouter(&rt, vpcName), nil
+		return programmingFromRouter(&rt, namespace, vpcName), nil
 	}
 
 	if vpcName == "" {
@@ -43,36 +43,39 @@ func lookupRouterForVPC(
 	}
 
 	var list kmcv1alpha1.RouterList
-	if err := c.List(ctx, &list, client.InNamespace(namespace)); err != nil {
+	if err := c.List(ctx, &list); err != nil {
 		return routerProgramming{}, err
 	}
 	for i := range list.Items {
 		rt := &list.Items[i]
-		if routerAttachesVPC(rt, vpcName) {
-			return programmingFromRouter(rt, vpcName), nil
+		if routerAttachesVPC(rt, namespace, vpcName) {
+			return programmingFromRouter(rt, namespace, vpcName), nil
 		}
 	}
 	return routerProgramming{}, nil
 }
 
-func routerAttachesVPC(rt *kmcv1alpha1.Router, vpcName string) bool {
+func routerAttachesVPC(rt *kmcv1alpha1.Router, vpcNamespace, vpcName string) bool {
 	for _, att := range rt.Spec.VPCs {
-		if strings.TrimSpace(att.Name) == vpcName {
+		if strings.TrimSpace(att.Name) == vpcName && vpcAttachmentNamespace(rt, att) == vpcNamespace {
 			return true
 		}
 	}
-	// Also accept status interfaces (observed).
 	for _, iface := range rt.Status.Interfaces {
-		if strings.TrimSpace(iface.VPC) == vpcName {
+		ns := strings.TrimSpace(iface.Namespace)
+		if ns == "" {
+			ns = rt.Namespace
+		}
+		if strings.TrimSpace(iface.VPC) == vpcName && ns == vpcNamespace {
 			return true
 		}
 	}
 	return false
 }
 
-func programmingFromRouter(rt *kmcv1alpha1.Router, vpcName string) routerProgramming {
+func programmingFromRouter(rt *kmcv1alpha1.Router, vpcNamespace, vpcName string) routerProgramming {
 	out := routerProgramming{Name: rt.Name, Found: true}
-	if !routerAttachesVPC(rt, vpcName) && vpcName != "" {
+	if !routerAttachesVPC(rt, vpcNamespace, vpcName) && vpcName != "" {
 		// Explicit ref but VPC not attached — treat as found but not policy-ready.
 		return out
 	}

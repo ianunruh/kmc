@@ -174,7 +174,7 @@ func TestRouterReconcile_PolicyGenerationStableOnRereconcile(t *testing.T) {
 		Spec: kmcv1alpha1.RouterSpec{
 			VPCs: []kmcv1alpha1.RouterVPCAttachment{{Name: "blue-net"}},
 			Appliance: kmcv1alpha1.RouterApplianceSpec{
-				Image: kmcv1alpha1.RouterImageRef{Namespace: "vm-images", Name: "ubuntu"},
+				Image:    kmcv1alpha1.RouterImageRef{Namespace: "vm-images", Name: "ubuntu"},
 				CPUCores: &cores, Memory: "1Gi", DiskSize: "10Gi",
 				SSHPublicKeys: []string{"ssh-ed25519 AAAA test"},
 			},

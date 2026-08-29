@@ -29,10 +29,14 @@ func validateRouterSpec(obj *kmcv1alpha1.Router) error {
 		if n == "" {
 			return fmt.Errorf("spec.vpcs[%d].name is required", i)
 		}
-		if _, ok := seen[n]; ok {
-			return fmt.Errorf("spec.vpcs: duplicate VPC %q", n)
+		if ns := strings.TrimSpace(att.Namespace); ns != "" && !dns1123Label.MatchString(ns) {
+			return fmt.Errorf("spec.vpcs[%d].namespace must be a DNS-1123 label", i)
 		}
-		seen[n] = struct{}{}
+		key := vpcKey(vpcAttachmentNamespace(obj, att), n)
+		if _, ok := seen[key]; ok {
+			return fmt.Errorf("spec.vpcs: duplicate VPC %q", key)
+		}
+		seen[key] = struct{}{}
 		if gw := strings.TrimSpace(att.Gateway); gw != "" {
 			if err := ipam.ValidateIPv4Address(gw); err != nil {
 				return fmt.Errorf("spec.vpcs[%d].gateway: %w", i, err)
@@ -103,4 +107,30 @@ func routerApplianceLabels(routerName string) map[string]string {
 // policyConfigMapName is an alias for package-local use.
 func policyConfigMapName(routerName string) string {
 	return rt.ConfigMapName(routerName)
+}
+
+func vpcAttachmentNamespace(obj *kmcv1alpha1.Router, att kmcv1alpha1.RouterVPCAttachment) string {
+	if ns := strings.TrimSpace(att.Namespace); ns != "" {
+		return ns
+	}
+	return strings.TrimSpace(obj.Namespace)
+}
+
+func vpcKey(namespace, name string) string {
+	return strings.TrimSpace(namespace) + "/" + strings.TrimSpace(name)
+}
+
+func routerOwnerAnnotation(obj *kmcv1alpha1.Router) string {
+	return obj.Namespace + "/" + obj.Name
+}
+
+func routerOwnsAnnotation(ann, routerNS, routerName string) bool {
+	existing := strings.TrimSpace(ann)
+	if existing == "" {
+		return false
+	}
+	if existing == routerName {
+		return true
+	}
+	return existing == routerNS+"/"+routerName
 }

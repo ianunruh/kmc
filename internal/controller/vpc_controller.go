@@ -33,6 +33,7 @@ type VPCReconciler struct {
 // +kubebuilder:rbac:groups=kmc.ianunruh.com,resources=vpcs/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups=kmc.ianunruh.com,resources=vpcs/finalizers,verbs=update
 // +kubebuilder:rbac:groups=kmc.ianunruh.com,resources=vlanpools,verbs=get;list;watch
+// +kubebuilder:rbac:groups=kmc.ianunruh.com,resources=transitgateways,verbs=get;list;watch
 // +kubebuilder:rbac:groups=k8s.cni.cncf.io,resources=network-attachment-definitions,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups="",resources=events,verbs=create;patch
 
@@ -181,25 +182,9 @@ func (r *VPCReconciler) reconcileDelete(ctx context.Context, obj *kmcv1alpha1.VP
 }
 
 func (r *VPCReconciler) allocateVLAN(ctx context.Context, obj *kmcv1alpha1.VPC, pool *kmcv1alpha1.VLANPool) (vlan int32, bridge string, err error) {
-	used := make(map[int32]struct{})
-	for _, ex := range pool.Spec.Exclude {
-		used[ex] = struct{}{}
-	}
-	var vpcs kmcv1alpha1.VPCList
-	if err := r.List(ctx, &vpcs); err != nil {
+	used, err := usedVLANsInPoolExcept(ctx, r.Client, pool.Name, obj.Namespace, obj.Name, "")
+	if err != nil {
 		return 0, "", err
-	}
-	for i := range vpcs.Items {
-		v := &vpcs.Items[i]
-		if v.Name == obj.Name && v.Namespace == obj.Namespace {
-			continue
-		}
-		if v.Spec.VLANPoolRef.Name != pool.Name {
-			continue
-		}
-		if v.Status.VLAN != 0 {
-			used[v.Status.VLAN] = struct{}{}
-		}
 	}
 	free, ok := ipam.FirstFreeVLAN(pool.Spec.Start, pool.Spec.End, used)
 	if !ok {

@@ -53,6 +53,22 @@ func TestValidateRouterSpec(t *testing.T) {
 	if err := validateRouterSpec(bad); err == nil {
 		t.Fatal("expected error for empty vpcs")
 	}
+	dup := base.DeepCopy()
+	dup.Spec.VPCs = []kmcv1alpha1.RouterVPCAttachment{
+		{Name: "app-net"},
+		{Name: "app-net", Namespace: "other"},
+	}
+	if err := validateRouterSpec(dup); err != nil {
+		t.Fatalf("same name different namespace should be ok: %v", err)
+	}
+	same := base.DeepCopy()
+	same.Spec.VPCs = []kmcv1alpha1.RouterVPCAttachment{
+		{Name: "app-net"},
+		{Name: "app-net", Namespace: "default"},
+	}
+	if err := validateRouterSpec(same); err == nil {
+		t.Fatal("expected duplicate VPC in router namespace")
+	}
 }
 
 func TestRouterReconcile_ControlPlaneAndGateway(t *testing.T) {
@@ -183,6 +199,122 @@ func TestRouterReconcile_ControlPlaneAndGateway(t *testing.T) {
 	}
 }
 
+func TestRouterReconcile_CrossNamespaceVPC(t *testing.T) {
+	scheme := routerTestScheme(t)
+	vpc := &kmcv1alpha1.VPC{
+		ObjectMeta: metav1.ObjectMeta{Name: "iad-b", Namespace: "k8s-iad-b"},
+		Spec: kmcv1alpha1.VPCSpec{
+			VLANPoolRef: corev1.LocalObjectReference{Name: "default"},
+			CIDR:        "10.41.2.0/24",
+			Gateway:     "10.41.2.1",
+		},
+		Status: kmcv1alpha1.VPCStatus{VLAN: 3003, Phase: kmcv1alpha1.VPCPhaseReady},
+	}
+	nad := newNADUnstructured("k8s-iad-b", "iad-b")
+	nad.SetAnnotations(map[string]string{
+		kmcv1alpha1.AnnotationCIDR:    "10.41.2.0/24",
+		kmcv1alpha1.AnnotationGateway: "10.41.2.1",
+	})
+	local := &kmcv1alpha1.VPC{
+		ObjectMeta: metav1.ObjectMeta{Name: "iad-a", Namespace: "k8s-iad-a"},
+		Spec: kmcv1alpha1.VPCSpec{
+			VLANPoolRef: corev1.LocalObjectReference{Name: "default"},
+			CIDR:        "10.41.1.0/24",
+			Gateway:     "10.41.1.1",
+		},
+		Status: kmcv1alpha1.VPCStatus{VLAN: 3002, Phase: kmcv1alpha1.VPCPhaseReady},
+	}
+	localNAD := newNADUnstructured("k8s-iad-a", "iad-a")
+	localNAD.SetAnnotations(map[string]string{kmcv1alpha1.AnnotationCIDR: "10.41.1.0/24"})
+
+	guest := &kmcv1alpha1.IPAddress{
+		ObjectMeta: metav1.ObjectMeta{Name: "10-41-2-10", Namespace: "k8s-iad-b"},
+		Spec: kmcv1alpha1.IPAddressSpec{
+			Address:      "10.41.2.10",
+			PrefixLength: 24,
+			PoolRef:      kmcv1alpha1.PoolReference{Kind: "VPC", Name: "iad-b"},
+			ClaimRef:     &corev1.ObjectReference{Kind: "VirtualMachine", Name: "w1"},
+			Interface:    &kmcv1alpha1.InterfaceBinding{MAC: "02:11:22:33:44:55", Hostname: "w1"},
+		},
+	}
+
+	cores := int32(1)
+	router := &kmcv1alpha1.Router{
+		ObjectMeta: metav1.ObjectMeta{
+			Name: "iad", Namespace: "k8s-iad-a", Generation: 1, UID: "router-uid-xns",
+		},
+		Spec: kmcv1alpha1.RouterSpec{
+			VPCs: []kmcv1alpha1.RouterVPCAttachment{
+				{Name: "iad-a"},
+				{Name: "iad-b", Namespace: "k8s-iad-b"},
+			},
+			Appliance: kmcv1alpha1.RouterApplianceSpec{
+				Image:    kmcv1alpha1.RouterImageRef{Namespace: "vm-images", Name: "ubuntu"},
+				CPUCores: &cores, Memory: "1Gi", DiskSize: "10Gi",
+				SSHPublicKeys: []string{"ssh-ed25519 AAAA"},
+			},
+		},
+	}
+	controllerutil.AddFinalizer(router, kmcv1alpha1.RouterFinalizer)
+
+	c := fake.NewClientBuilder().WithScheme(scheme).
+		WithStatusSubresource(&kmcv1alpha1.Router{}, &kmcv1alpha1.IPAddress{}, &kmcv1alpha1.VPC{}).
+		WithObjects(vpc, nad, local, localNAD, guest, router).
+		Build()
+
+	r := &RouterReconciler{Client: c, Scheme: scheme, SkipAppliance: true, Recorder: record.NewFakeRecorder(10)}
+	if _, err := r.Reconcile(context.Background(), ctrl.Request{
+		NamespacedName: types.NamespacedName{Name: "iad", Namespace: "k8s-iad-a"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	var gw kmcv1alpha1.IPAddress
+	if err := c.Get(context.Background(), client.ObjectKey{Namespace: "k8s-iad-b", Name: "10-41-2-1"}, &gw); err != nil {
+		t.Fatalf("expected gateway IPAddress in VPC namespace: %v", err)
+	}
+	if gw.Spec.ClaimRef == nil || gw.Spec.ClaimRef.Namespace != "k8s-iad-a" {
+		t.Fatalf("claimRef = %+v", gw.Spec.ClaimRef)
+	}
+
+	gotNAD := newNADUnstructured("k8s-iad-b", "iad-b")
+	if err := c.Get(context.Background(), client.ObjectKey{Namespace: "k8s-iad-b", Name: "iad-b"}, gotNAD); err != nil {
+		t.Fatal(err)
+	}
+	if gotNAD.GetAnnotations()[kmcv1alpha1.AnnotationRouter] != "k8s-iad-a/iad" {
+		t.Fatalf("router ann = %q", gotNAD.GetAnnotations()[kmcv1alpha1.AnnotationRouter])
+	}
+
+	var cm corev1.ConfigMap
+	if err := c.Get(context.Background(), client.ObjectKey{
+		Namespace: "k8s-iad-a", Name: rt.ConfigMapName("iad"),
+	}, &cm); err != nil {
+		t.Fatal(err)
+	}
+	doc, err := rt.ParsePolicyDoc(cm.Data[kmcv1alpha1.RouterPolicyDataKey])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.Interfaces) != 2 {
+		t.Fatalf("interfaces = %+v", doc.Interfaces)
+	}
+	var sawCross bool
+	for _, iface := range doc.Interfaces {
+		if iface.VPC == "iad-b" {
+			sawCross = true
+			if iface.Namespace != "k8s-iad-b" {
+				t.Fatalf("expected namespace on cross-ns interface: %+v", iface)
+			}
+		}
+	}
+	if !sawCross {
+		t.Fatalf("missing iad-b interface: %+v", doc.Interfaces)
+	}
+	if len(doc.Leases) != 1 || doc.Leases[0].IP != "10.41.2.10" {
+		t.Fatalf("leases = %+v", doc.Leases)
+	}
+}
+
 func TestRouterReconcile_ProjectsFloatingIPAndLease(t *testing.T) {
 	scheme := routerTestScheme(t)
 	vpc := &kmcv1alpha1.VPC{
@@ -234,7 +366,7 @@ func TestRouterReconcile_ProjectsFloatingIPAndLease(t *testing.T) {
 		Spec: kmcv1alpha1.RouterSpec{
 			VPCs: []kmcv1alpha1.RouterVPCAttachment{{Name: "app-net"}},
 			Appliance: kmcv1alpha1.RouterApplianceSpec{
-				Image: kmcv1alpha1.RouterImageRef{Namespace: "vm-images", Name: "ubuntu"},
+				Image:    kmcv1alpha1.RouterImageRef{Namespace: "vm-images", Name: "ubuntu"},
 				CPUCores: &cores, Memory: "1Gi", DiskSize: "10Gi",
 				SSHPublicKeys: []string{"ssh-ed25519 AAAA"},
 			},

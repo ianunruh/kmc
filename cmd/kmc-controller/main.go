@@ -143,6 +143,14 @@ func main() {
 		setupLog.Error(err, "unable to create controller", "controller", "PortForward")
 		os.Exit(1)
 	}
+	if err := (&controller.TransitGatewayReconciler{
+		Client:   mgr.GetClient(),
+		Scheme:   mgr.GetScheme(),
+		Recorder: mgr.GetEventRecorderFor("transitgateway-controller"),
+	}).SetupWithManager(mgr); err != nil {
+		setupLog.Error(err, "unable to create controller", "controller", "TransitGateway")
+		os.Exit(1)
+	}
 	if err := (&controller.RouterReconciler{
 		Client:              mgr.GetClient(),
 		Scheme:              mgr.GetScheme(),

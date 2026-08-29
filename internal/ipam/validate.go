@@ -107,6 +107,19 @@ func ValidateIPv4CIDR(s string) error {
 	return err
 }
 
+// CIDRsOverlap reports whether two IPv4 CIDRs overlap (including containment).
+func CIDRsOverlap(a, b string) (bool, error) {
+	na, err := ParseIPv4CIDR(a)
+	if err != nil {
+		return false, err
+	}
+	nb, err := ParseIPv4CIDR(b)
+	if err != nil {
+		return false, err
+	}
+	return na.Contains(nb.IP) || nb.Contains(na.IP), nil
+}
+
 // ContainsIPv4 reports whether address is inside network.
 func ContainsIPv4(network *net.IPNet, address string) bool {
 	ip := net.ParseIP(strings.TrimSpace(address))

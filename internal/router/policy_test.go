@@ -11,6 +11,13 @@ func TestPolicyRoundTrip(t *testing.T) {
 		VPC: "app-net", CIDR: "10.40.1.0/24", Gateway: "10.40.1.1",
 		MAC: "02:00:00:00:00:01", Domain: DefaultDomain("app-net"), DHCP: DefaultDHCP(),
 	}}
+	doc.Transit = []PolicyTransit{{
+		Gateway: "lab", MAC: "02:00:00:00:00:99", Address: "10.70.0.1/24",
+		Network: "tgw-lab",
+		Routes: []PolicyRoute{
+			{Destination: "10.41.0.0/16", Via: "10.70.0.2"},
+		},
+	}}
 	raw, err := MarshalPolicyDoc(&doc)
 	if err != nil {
 		t.Fatal(err)
@@ -21,6 +28,10 @@ func TestPolicyRoundTrip(t *testing.T) {
 	}
 	if len(parsed.Interfaces) != 1 || parsed.Interfaces[0].Gateway != "10.40.1.1" {
 		t.Fatalf("%+v", parsed.Interfaces)
+	}
+	if len(parsed.Transit) != 1 || parsed.Transit[0].Gateway != "lab" ||
+		len(parsed.Transit[0].Routes) != 1 || parsed.Transit[0].Routes[0].Via != "10.70.0.2" {
+		t.Fatalf("transit = %+v", parsed.Transit)
 	}
 }
 

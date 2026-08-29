@@ -27,13 +27,14 @@ const (
 // PolicyDoc is the JSON document stored in the router policy ConfigMap (policy.json).
 // Shape matches console RouterPolicyDoc so the same in-guest agent can apply it.
 type PolicyDoc struct {
-	APIVersion  string           `json:"apiVersion"`
-	Kind        string           `json:"kind"`
-	Metadata    PolicyMetadata   `json:"metadata"`
-	Interfaces  []PolicyInterface `json:"interfaces"`
-	External    *PolicyExternal  `json:"external"`
-	Leases      []PolicyLease    `json:"leases"`
-	FloatingIPs []PolicyFloatingIP `json:"floatingIPs"`
+	APIVersion   string              `json:"apiVersion"`
+	Kind         string              `json:"kind"`
+	Metadata     PolicyMetadata      `json:"metadata"`
+	Interfaces   []PolicyInterface   `json:"interfaces"`
+	External     *PolicyExternal     `json:"external"`
+	Transit      []PolicyTransit     `json:"transit"`
+	Leases       []PolicyLease       `json:"leases"`
+	FloatingIPs  []PolicyFloatingIP  `json:"floatingIPs"`
 	PortForwards []PolicyPortForward `json:"portForwards"`
 }
 
@@ -46,12 +47,28 @@ type PolicyMetadata struct {
 
 // PolicyInterface is one private VPC attachment.
 type PolicyInterface struct {
-	VPC     string     `json:"vpc"`
-	CIDR    string     `json:"cidr"`
-	Gateway string     `json:"gateway"`
-	MAC     string     `json:"mac"`
-	Domain  string     `json:"domain"`
-	DHCP    PolicyDHCP `json:"dhcp"`
+	VPC       string     `json:"vpc"`
+	Namespace string     `json:"namespace,omitempty"`
+	CIDR      string     `json:"cidr"`
+	Gateway   string     `json:"gateway"`
+	MAC       string     `json:"mac"`
+	Domain    string     `json:"domain"`
+	DHCP      PolicyDHCP `json:"dhcp"`
+}
+
+// PolicyTransit is one TransitGateway NIC plus routes via other attachments.
+type PolicyTransit struct {
+	Gateway string        `json:"gateway"`
+	MAC     string        `json:"mac"`
+	Address string        `json:"address"`
+	Network string        `json:"network,omitempty"`
+	Routes  []PolicyRoute `json:"routes"`
+}
+
+// PolicyRoute is a static IPv4 route programmed on a transit NIC.
+type PolicyRoute struct {
+	Destination string `json:"dst"`
+	Via         string `json:"via"`
 }
 
 // PolicyDHCP configures dnsmasq for an interface.
@@ -72,11 +89,12 @@ type PolicyExternal struct {
 
 // PolicyLease is a static DHCP lease (projected from IPAddress).
 type PolicyLease struct {
-	VPC      string `json:"vpc"`
-	MAC      string `json:"mac"`
-	IP       string `json:"ip"`
-	Hostname string `json:"hostname"`
-	VM       string `json:"vm,omitempty"`
+	VPC       string `json:"vpc"`
+	Namespace string `json:"namespace,omitempty"`
+	MAC       string `json:"mac"`
+	IP        string `json:"ip"`
+	Hostname  string `json:"hostname"`
+	VM        string `json:"vm,omitempty"`
 }
 
 // PolicyFloatingIP is a 1:1 public↔private mapping.
@@ -92,14 +110,14 @@ type PolicyFloatingIP struct {
 
 // PolicyPortForward is a port-level DNAT rule.
 type PolicyPortForward struct {
-	ID         string `json:"id"`
-	Public     string `json:"public"`
-	PublicPort int32  `json:"publicPort"`
-	Private    string `json:"private"`
-	PrivatePort int32 `json:"privatePort"`
-	Protocol   string `json:"protocol"`
-	TargetVM   string `json:"targetVm,omitempty"`
-	VPC        string `json:"vpc,omitempty"`
+	ID          string `json:"id"`
+	Public      string `json:"public"`
+	PublicPort  int32  `json:"publicPort"`
+	Private     string `json:"private"`
+	PrivatePort int32  `json:"privatePort"`
+	Protocol    string `json:"protocol"`
+	TargetVM    string `json:"targetVm,omitempty"`
+	VPC         string `json:"vpc,omitempty"`
 }
 
 // ConfigMapName returns the policy ConfigMap name for a router.
@@ -139,6 +157,7 @@ func EmptyPolicyDoc(routerName, namespace string) PolicyDoc {
 		},
 		Interfaces:   []PolicyInterface{},
 		External:     nil,
+		Transit:      []PolicyTransit{},
 		Leases:       []PolicyLease{},
 		FloatingIPs:  []PolicyFloatingIP{},
 		PortForwards: []PolicyPortForward{},
@@ -163,6 +182,9 @@ func ParsePolicyDoc(raw string) (*PolicyDoc, error) {
 	}
 	if doc.Interfaces == nil {
 		doc.Interfaces = []PolicyInterface{}
+	}
+	if doc.Transit == nil {
+		doc.Transit = []PolicyTransit{}
 	}
 	if doc.Leases == nil {
 		doc.Leases = []PolicyLease{}
@@ -199,6 +221,9 @@ func normalizePolicySlices(doc *PolicyDoc) {
 	}
 	if doc.Interfaces == nil {
 		doc.Interfaces = []PolicyInterface{}
+	}
+	if doc.Transit == nil {
+		doc.Transit = []PolicyTransit{}
 	}
 	if doc.Leases == nil {
 		doc.Leases = []PolicyLease{}
@@ -259,8 +284,29 @@ func sortPolicyLists(doc *PolicyDoc) {
 	if doc == nil {
 		return
 	}
+	if len(doc.Transit) > 1 {
+		sort.Slice(doc.Transit, func(i, j int) bool {
+			return doc.Transit[i].Gateway < doc.Transit[j].Gateway
+		})
+	}
+	for i := range doc.Transit {
+		if len(doc.Transit[i].Routes) > 1 {
+			sort.Slice(doc.Transit[i].Routes, func(a, b int) bool {
+				if doc.Transit[i].Routes[a].Destination != doc.Transit[i].Routes[b].Destination {
+					return doc.Transit[i].Routes[a].Destination < doc.Transit[i].Routes[b].Destination
+				}
+				return doc.Transit[i].Routes[a].Via < doc.Transit[i].Routes[b].Via
+			})
+		}
+		if doc.Transit[i].Routes == nil {
+			doc.Transit[i].Routes = []PolicyRoute{}
+		}
+	}
 	if len(doc.Leases) > 1 {
 		sort.Slice(doc.Leases, func(i, j int) bool {
+			if doc.Leases[i].Namespace != doc.Leases[j].Namespace {
+				return doc.Leases[i].Namespace < doc.Leases[j].Namespace
+			}
 			if doc.Leases[i].VPC != doc.Leases[j].VPC {
 				return doc.Leases[i].VPC < doc.Leases[j].VPC
 			}

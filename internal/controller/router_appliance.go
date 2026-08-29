@@ -106,6 +106,7 @@ func (r *RouterReconciler) ensureRouterAppliance(
 	obj *kmcv1alpha1.Router,
 	ifaces []resolvedInterface,
 	ext *resolvedExternal,
+	transits []resolvedTransit,
 ) (vmReady bool, vmStatus string, vmMissing bool, err error) {
 	if len(r.ClusterPodCIDRs) == 0 && len(r.ClusterServiceCIDRs) == 0 {
 		return false, "", false, fmt.Errorf("cluster pod/service CIDRs not configured (set --cluster-pod-cidrs / --cluster-service-cidrs)")
@@ -115,14 +116,14 @@ func (r *RouterReconciler) ensureRouterAppliance(
 	// Secret every reconcile owns the Secret and requeues the Router forever.
 	// Recreate (annotation) deletes the Secret so this path mints a new one.
 	secretName := rt.CloudInitSecretName(obj.Name)
-	if err := r.ensureCloudInitSecretOnce(ctx, obj, secretName, ifaces, ext); err != nil {
+	if err := r.ensureCloudInitSecretOnce(ctx, obj, secretName, ifaces, ext, transits); err != nil {
 		return false, "", false, err
 	}
 
 	vm := newVMUnstructured(obj.Namespace, obj.Name)
 	err = r.Get(ctx, client.ObjectKey{Namespace: obj.Namespace, Name: obj.Name}, vm)
 	if apierrors.IsNotFound(err) {
-		body, buildErr := r.buildRouterVM(obj, ifaces, ext, secretName)
+		body, buildErr := r.buildRouterVM(obj, ifaces, ext, transits, secretName)
 		if buildErr != nil {
 			return false, "", true, buildErr
 		}
@@ -139,7 +140,7 @@ func (r *RouterReconciler) ensureRouterAppliance(
 	}
 
 	// Update Multus interfaces for attach/detach (hotplug when possible).
-	if err := r.syncRouterVMNetworks(ctx, vm, obj, ifaces, ext); err != nil {
+	if err := r.syncRouterVMNetworks(ctx, vm, obj, ifaces, ext, transits); err != nil {
 		return false, vmPrintableStatus(vm), false, err
 	}
 
@@ -147,7 +148,7 @@ func (r *RouterReconciler) ensureRouterAppliance(
 	return ready, vmPrintableStatus(vm), false, nil
 }
 
-func collectMACs(ifaces []resolvedInterface, ext *resolvedExternal) []string {
+func collectMACs(ifaces []resolvedInterface, ext *resolvedExternal, transits []resolvedTransit) []string {
 	var macs []string
 	for _, iface := range ifaces {
 		if iface.MAC != "" {
@@ -156,6 +157,11 @@ func collectMACs(ifaces []resolvedInterface, ext *resolvedExternal) []string {
 	}
 	if ext != nil && ext.MAC != "" {
 		macs = append(macs, ext.MAC)
+	}
+	for _, t := range transits {
+		if t.MAC != "" {
+			macs = append(macs, t.MAC)
+		}
 	}
 	return macs
 }
@@ -217,6 +223,7 @@ func (r *RouterReconciler) ensureCloudInitSecretOnce(
 	secretName string,
 	ifaces []resolvedInterface,
 	ext *resolvedExternal,
+	transits []resolvedTransit,
 ) error {
 	sec := &corev1.Secret{}
 	err := r.Get(ctx, client.ObjectKey{Namespace: obj.Namespace, Name: secretName}, sec)
@@ -242,7 +249,7 @@ func (r *RouterReconciler) ensureCloudInitSecretOnce(
 
 	userData := buildRouterCloudInit(routerCloudInitInput{
 		SSHPublicKeys:   obj.Spec.Appliance.SSHPublicKeys,
-		KnownMultusMACs: collectMACs(ifaces, ext),
+		KnownMultusMACs: collectMACs(ifaces, ext, transits),
 		PodCIDRs:        r.ClusterPodCIDRs,
 		ServiceCIDRs:    r.ClusterServiceCIDRs,
 		Namespace:       obj.Namespace,
@@ -277,6 +284,7 @@ func (r *RouterReconciler) buildRouterVM(
 	obj *kmcv1alpha1.Router,
 	ifaces []resolvedInterface,
 	ext *resolvedExternal,
+	transits []resolvedTransit,
 	secretName string,
 ) (*unstructured.Unstructured, error) {
 	app := obj.Spec.Appliance
@@ -304,13 +312,27 @@ func (r *RouterReconciler) buildRouterVM(
 		networks = append(networks, map[string]interface{}{
 			"name": netName,
 			"multus": map[string]interface{}{
-				"networkName": iface.VPC,
+				"networkName": iface.multusNetworkName(obj.Namespace),
 			},
 		})
 		interfaces = append(interfaces, map[string]interface{}{
 			"name":       netName,
 			"bridge":     map[string]interface{}{},
 			"macAddress": iface.MAC,
+		})
+	}
+	for _, t := range transits {
+		netName := transitIfaceName(t.Gateway)
+		networks = append(networks, map[string]interface{}{
+			"name": netName,
+			"multus": map[string]interface{}{
+				"networkName": t.Network,
+			},
+		})
+		interfaces = append(interfaces, map[string]interface{}{
+			"name":       netName,
+			"bridge":     map[string]interface{}{},
+			"macAddress": t.MAC,
 		})
 	}
 	if ext != nil {
@@ -360,6 +382,9 @@ func (r *RouterReconciler) buildRouterVM(
 	}
 	if ext != nil {
 		ipv4Parts = append(ipv4Parts, ext.PrimaryCIDR)
+	}
+	for _, t := range transits {
+		ipv4Parts = append(ipv4Parts, t.PrimaryCIDR)
 	}
 	if len(ipv4Parts) > 0 {
 		ann["kmc.ianunruh.com/ipv4"] = strings.Join(ipv4Parts, ",")
@@ -451,16 +476,20 @@ func (r *RouterReconciler) syncRouterVMNetworks(
 	obj *kmcv1alpha1.Router,
 	ifaces []resolvedInterface,
 	ext *resolvedExternal,
+	transits []resolvedTransit,
 ) error {
 	// Desired Multus network names.
 	desired := map[string]string{} // netName -> multus NAD
 	desiredMAC := map[string]string{}
-	for i, iface := range ifaces {
-		netName := fmt.Sprintf("vpc%d", i)
-		// Prefer stable name by VPC for day-2 attach: use vpc name hashed into interface name.
-		netName = multusIfaceName(iface.VPC)
-		desired[netName] = iface.VPC
+	for _, iface := range ifaces {
+		netName := iface.kubevirtIfaceName(obj.Namespace)
+		desired[netName] = iface.multusNetworkName(obj.Namespace)
 		desiredMAC[netName] = iface.MAC
+	}
+	for _, t := range transits {
+		netName := transitIfaceName(t.Gateway)
+		desired[netName] = t.Network
+		desiredMAC[netName] = t.MAC
 	}
 	if ext != nil {
 		desired["external"] = ext.MultusNetwork
@@ -591,6 +620,9 @@ func (r *RouterReconciler) syncRouterVMNetworks(
 	if ext != nil {
 		ipv4Parts = append(ipv4Parts, ext.PrimaryCIDR)
 	}
+	for _, t := range transits {
+		ipv4Parts = append(ipv4Parts, t.PrimaryCIDR)
+	}
 	if len(ipv4Parts) > 0 {
 		ann["kmc.ianunruh.com/ipv4"] = strings.Join(ipv4Parts, ",")
 	}
@@ -633,6 +665,24 @@ func multusIfaceName(vpc string) string {
 		vpc = "vpc"
 	}
 	return "m" + vpc
+}
+
+func (iface resolvedInterface) multusNetworkName(routerNS string) string {
+	if iface.Namespace != "" && iface.Namespace != routerNS {
+		return iface.Namespace + "/" + iface.VPC
+	}
+	return iface.VPC
+}
+
+func (iface resolvedInterface) kubevirtIfaceName(routerNS string) string {
+	if iface.Namespace != "" && iface.Namespace != routerNS {
+		return multusIfaceName(iface.Namespace + iface.VPC)
+	}
+	return multusIfaceName(iface.VPC)
+}
+
+func transitIfaceName(tgw string) string {
+	return multusIfaceName("tgw" + tgw)
 }
 
 func (r *RouterReconciler) deleteRouterAppliance(ctx context.Context, obj *kmcv1alpha1.Router) error {

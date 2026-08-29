@@ -51,6 +51,7 @@ rules:
   - ippools
   - portforwards
   - routers
+  - transitgateways
   - vlanpools
   - vpcs
   verbs:
@@ -69,6 +70,7 @@ rules:
   - ippools/finalizers
   - portforwards/finalizers
   - routers/finalizers
+  - transitgateways/finalizers
   - vlanpools/finalizers
   - vpcs/finalizers
   verbs:
@@ -81,6 +83,7 @@ rules:
   - ippools/status
   - portforwards/status
   - routers/status
+  - transitgateways/status
   - vlanpools/status
   - vpcs/status
   verbs:

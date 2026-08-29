@@ -14,11 +14,11 @@ const (
 
 // Condition types for Router.
 const (
-	RouterConditionReady         = "Ready"
-	RouterConditionControlPlane  = "ControlPlaneReady"
-	RouterConditionPolicy        = "PolicyReady"
-	RouterConditionAppliance     = "ApplianceReady"
-	RouterConditionAgent         = "AgentReady"
+	RouterConditionReady        = "Ready"
+	RouterConditionControlPlane = "ControlPlaneReady"
+	RouterConditionPolicy       = "PolicyReady"
+	RouterConditionAppliance    = "ApplianceReady"
+	RouterConditionAgent        = "AgentReady"
 )
 
 // Finalizer written by the Router controller.
@@ -49,7 +49,7 @@ const (
 	// status.applianceRecreateNonce, then records the nonce.
 	AnnotationRecreateAppliance = "kmc.ianunruh.com/recreate-appliance"
 
-	// Max Multus NICs (VPCs + optional external) on a single router appliance.
+	// Max Multus NICs (VPCs + optional external + transit) on a single router appliance.
 	MaxMultusAttachments = 8
 
 	// Policy ConfigMap data keys.
@@ -59,10 +59,15 @@ const (
 
 // RouterVPCAttachment is a desired private interface on a shared router.
 type RouterVPCAttachment struct {
-	// Name of the VPC / Multus NAD in the same namespace.
+	// Name of the VPC / Multus NAD.
 	// +kubebuilder:validation:Required
 	// +kubebuilder:validation:MinLength=1
 	Name string `json:"name"`
+
+	// Namespace of the VPC. Empty means the router's namespace.
+	// Cross-namespace attach is how multiple AZ namespaces share one region router.
+	// +optional
+	Namespace string `json:"namespace,omitempty"`
 
 	// Optional gateway IPv4 inside the VPC CIDR. Empty means first usable host.
 	// +optional
@@ -163,6 +168,10 @@ type RouterInterfaceStatus struct {
 	// +optional
 	VPC string `json:"vpc,omitempty"`
 
+	// Namespace of the VPC. Empty means the router's namespace.
+	// +optional
+	Namespace string `json:"namespace,omitempty"`
+
 	// Private CIDR.
 	// +optional
 	CIDR string `json:"cidr,omitempty"`
@@ -201,6 +210,25 @@ type RouterExternalStatus struct {
 	// Whether SNAT is enabled.
 	// +optional
 	SNAT bool `json:"snat,omitempty"`
+}
+
+// RouterTransitStatus is an observed TransitGateway NIC on the appliance.
+type RouterTransitStatus struct {
+	// TransitGateway object name.
+	// +optional
+	Gateway string `json:"gateway,omitempty"`
+
+	// Multus NAD name in the router namespace (tgw-<gateway>).
+	// +optional
+	Network string `json:"network,omitempty"`
+
+	// Assigned address/prefix on the transit CIDR (e.g. 10.70.0.1/24).
+	// +optional
+	Address string `json:"address,omitempty"`
+
+	// MAC of the transit Multus NIC.
+	// +optional
+	MAC string `json:"mac,omitempty"`
 }
 
 // RouterAgentStatus mirrors agent annotations on the policy ConfigMap.
@@ -251,6 +279,10 @@ type RouterStatus struct {
 	// Observed external gateway.
 	// +optional
 	External *RouterExternalStatus `json:"external,omitempty"`
+
+	// Observed TransitGateway attachments programmed on this router.
+	// +optional
+	Transit []RouterTransitStatus `json:"transit,omitempty"`
 
 	// Appliance VirtualMachine name (same namespace).
 	// +optional

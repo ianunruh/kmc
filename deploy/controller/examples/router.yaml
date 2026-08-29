@@ -11,6 +11,7 @@ metadata:
 spec:
   vpcs:
     - name: app-net
+      # namespace: other-ns  # optional; default is the router namespace
       # gateway: 10.40.1.1  # optional; defaults to first usable host / VPC gateway
   # external:
   #   multusNetwork: bridge-external

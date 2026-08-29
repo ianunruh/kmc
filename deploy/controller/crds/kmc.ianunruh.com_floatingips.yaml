@@ -73,10 +73,11 @@ spec:
                   IPPool).
                 properties:
                   kind:
-                    description: 'Kind of pool. Allowed: "VPC", "IPPool".'
+                    description: 'Kind of pool. Allowed: "VPC", "IPPool", "TransitGateway".'
                     enum:
                     - VPC
                     - IPPool
+                    - TransitGateway
                     minLength: 1
                     type: string
                   name:

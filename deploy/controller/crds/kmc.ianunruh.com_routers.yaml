@@ -155,8 +155,13 @@ spec:
                         means first usable host.
                       type: string
                     name:
-                      description: Name of the VPC / Multus NAD in the same namespace.
+                      description: Name of the VPC / Multus NAD.
                       minLength: 1
+                      type: string
+                    namespace:
+                      description: |-
+                        Namespace of the VPC. Empty means the router's namespace.
+                        Cross-namespace attach is how multiple AZ namespaces share one region router.
                       type: string
                   required:
                   - name
@@ -295,6 +300,10 @@ spec:
                     mac:
                       description: MAC address assigned to the Multus NIC.
                       type: string
+                    namespace:
+                      description: Namespace of the VPC. Empty means the router's
+                        namespace.
+                      type: string
                     vpc:
                       description: VPC / NAD name.
                       type: string
@@ -315,6 +324,28 @@ spec:
                   metadata.
                 format: int64
                 type: integer
+              transit:
+                description: Observed TransitGateway attachments programmed on this
+                  router.
+                items:
+                  description: RouterTransitStatus is an observed TransitGateway NIC
+                    on the appliance.
+                  properties:
+                    address:
+                      description: Assigned address/prefix on the transit CIDR (e.g.
+                        10.70.0.1/24).
+                      type: string
+                    gateway:
+                      description: TransitGateway object name.
+                      type: string
+                    mac:
+                      description: MAC of the transit Multus NIC.
+                      type: string
+                    network:
+                      description: Multus NAD name in the router namespace (tgw-<gateway>).
+                      type: string
+                  type: object
+                type: array
               vmMissing:
                 description: VMMissing is true when the policy exists but the appliance
                   VM does not.

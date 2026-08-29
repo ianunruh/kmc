@@ -93,6 +93,7 @@ make controller-run   # --leader-elect=false
 | **FloatingIP** | Namespaced | `fip` | Public float hold/associate; owns companion `IPAddress` claim; Router projects SNAT/DNAT |
 | **PortForward** | Namespaced | `pf` | Port DNAT rule (Router projects into policy) |
 | **Router** | Namespaced | `rtr` | Shared router: policy ConfigMap, agent RBAC, gateway claims, KubeVirt appliance |
+| **TransitGateway** | Cluster | `tgw` | Shared VLAN + per-router IPs + propagated routes (AWS TGW analogue) |
 
 **Router CR** (`routers.kmc.ianunruh.com`, shortName `rtr`) is implemented in the Go controller. It owns:
 
@@ -106,8 +107,9 @@ Policy projection:
 
 | Source | Policy field |
 |--------|----------------|
-| `Router.spec.vpcs` + gateway claims | `interfaces[]` |
+| `Router.spec.vpcs` + gateway claims | `interfaces[]` (optional `namespace` for cross-ns VPC attach) |
 | `Router.spec.external` | `external` |
+| `TransitGateway` attachments | `transit[]` (NIC + routes; no DHCP) |
 | `IPAddress` on attached VPC with `spec.interface.mac` | `leases[]` |
 | `FloatingIP` for attached VPC | `floatingIPs[]` |
 | `PortForward` for attached VPC | `portForwards[]` |
@@ -134,8 +136,9 @@ kubectl apply -f deploy/controller/examples/ipaddress.yaml
 kubectl apply -f deploy/controller/examples/floatingip.yaml
 kubectl apply -f deploy/controller/examples/portforward.yaml
 kubectl apply -f deploy/controller/examples/router.yaml
+kubectl apply -f deploy/controller/examples/transitgateway.yaml
 
-kubectl get vlanpool,ippool
+kubectl get vlanpool,ippool,tgw
 kubectl get vpc,ipaddr,fip,pf,rtr -A
 ```
 

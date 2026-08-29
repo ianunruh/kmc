@@ -12,7 +12,7 @@ import (
 )
 
 // stampVPCRouterMetadata sets NAD annotations for router attachment (console parity).
-func (r *RouterReconciler) stampVPCRouterMetadata(ctx context.Context, namespace, vpcName, routerName, gateway, cidr string) error {
+func (r *RouterReconciler) stampVPCRouterMetadata(ctx context.Context, namespace, vpcName string, obj *kmcv1alpha1.Router, gateway, cidr string) error {
 	nad := newNADUnstructured(namespace, vpcName)
 	if err := r.Get(ctx, client.ObjectKey{Namespace: namespace, Name: vpcName}, nad); err != nil {
 		if apierrors.IsNotFound(err) {
@@ -25,13 +25,17 @@ func (r *RouterReconciler) stampVPCRouterMetadata(ctx context.Context, namespace
 	if ann == nil {
 		ann = map[string]string{}
 	}
-	// Refuse if another router owns this VPC.
-	if existing := strings.TrimSpace(ann[kmcv1alpha1.AnnotationRouter]); existing != "" && existing != routerName {
-		return fmt.Errorf("VPC %s is already attached to router %s", vpcName, existing)
+	existing := strings.TrimSpace(ann[kmcv1alpha1.AnnotationRouter])
+	if existing != "" && !routerOwnsAnnotation(existing, obj.Namespace, obj.Name) {
+		return fmt.Errorf("VPC %s/%s is already attached to router %s", namespace, vpcName, existing)
 	}
 
 	before := nad.DeepCopy()
-	ann[kmcv1alpha1.AnnotationRouter] = routerName
+	if namespace == obj.Namespace {
+		ann[kmcv1alpha1.AnnotationRouter] = obj.Name
+	} else {
+		ann[kmcv1alpha1.AnnotationRouter] = routerOwnerAnnotation(obj)
+	}
 	if cidr != "" {
 		ann[kmcv1alpha1.AnnotationCIDR] = cidr
 	}
@@ -43,7 +47,7 @@ func (r *RouterReconciler) stampVPCRouterMetadata(ctx context.Context, namespace
 	return r.Patch(ctx, nad, client.MergeFrom(before))
 }
 
-func (r *RouterReconciler) clearVPCRouterAnnotation(ctx context.Context, namespace, vpcName, routerName string) error {
+func (r *RouterReconciler) clearVPCRouterAnnotation(ctx context.Context, namespace, vpcName string, obj *kmcv1alpha1.Router) error {
 	nad := newNADUnstructured(namespace, vpcName)
 	if err := r.Get(ctx, client.ObjectKey{Namespace: namespace, Name: vpcName}, nad); err != nil {
 		if apierrors.IsNotFound(err) {
@@ -55,7 +59,7 @@ func (r *RouterReconciler) clearVPCRouterAnnotation(ctx context.Context, namespa
 	if ann == nil {
 		return nil
 	}
-	if strings.TrimSpace(ann[kmcv1alpha1.AnnotationRouter]) != routerName {
+	if !routerOwnsAnnotation(ann[kmcv1alpha1.AnnotationRouter], obj.Namespace, obj.Name) {
 		return nil
 	}
 	before := nad.DeepCopy()
@@ -69,14 +73,17 @@ func (r *RouterReconciler) clearAllVPCRouterAnnotations(ctx context.Context, obj
 		if iface.VPC == "" {
 			continue
 		}
-		if err := r.clearVPCRouterAnnotation(ctx, obj.Namespace, iface.VPC, obj.Name); err != nil {
+		ns := strings.TrimSpace(iface.Namespace)
+		if ns == "" {
+			ns = obj.Namespace
+		}
+		if err := r.clearVPCRouterAnnotation(ctx, ns, iface.VPC, obj); err != nil {
 			return err
 		}
 	}
-	// Also clear any still listed in spec (status may be empty on partial create).
 	for _, att := range obj.Spec.VPCs {
 		if n := strings.TrimSpace(att.Name); n != "" {
-			if err := r.clearVPCRouterAnnotation(ctx, obj.Namespace, n, obj.Name); err != nil {
+			if err := r.clearVPCRouterAnnotation(ctx, vpcAttachmentNamespace(obj, att), n, obj); err != nil {
 				return err
 			}
 		}

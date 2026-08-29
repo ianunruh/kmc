@@ -2,10 +2,11 @@
 """kmc-router-agent — reconcile DHCP/DNS/NAT/L3 from a policy ConfigMap.
 
 Stdlib only. Watches the router policy ConfigMap, owns Multus L3
-(``ip addr`` by MAC) for private VPC gateways **and** the external primary,
-renders dnsmasq static leases per VPC interface, applies FORWARD/SNAT/floating
-IPs/port forwards, reports status/heartbeat, and self-updates when the
-ConfigMap data key ``agent.py`` changes.
+(``ip addr`` by MAC) for private VPC gateways, transit NICs, **and** the
+external primary, renders dnsmasq static leases per VPC interface, applies
+FORWARD/SNAT/floating IPs/port forwards/transit routes, reports
+status/heartbeat, and self-updates when the ConfigMap data key ``agent.py``
+changes.
 
 Multus addresses are **not** configured by cloud-init netplan on the
 controller-owned appliance path; this agent is the L3 owner so FIPs/port
@@ -29,7 +30,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-AGENT_VERSION = "12"
+AGENT_VERSION = "13"
 
 ENV_FILE = os.environ.get("KMC_ENV_FILE", "/etc/kmc/router-agent.env")
 STATE_DIR = Path(os.environ.get("KMC_STATE_DIR", "/var/lib/kmc"))
@@ -47,6 +48,7 @@ LEGACY_DNSMASQ_LEASEFILES = (
 APPLIED_FILE = STATE_DIR / "applied-router-policy.json"
 LAST_RV_FILE = STATE_DIR / "last-resource-version"
 MANAGED_FLOATS_FILE = STATE_DIR / "managed-floats"
+MANAGED_ROUTES_FILE = STATE_DIR / "managed-routes"
 
 KMC_NAMESPACE = ""
 KMC_POLICY_CM = ""
@@ -641,6 +643,111 @@ def set_managed_floats(floats: list[str]) -> None:
     )
 
 
+def list_managed_routes() -> list[str]:
+    if not MANAGED_ROUTES_FILE.is_file():
+        return []
+    return [
+        ln.strip()
+        for ln in MANAGED_ROUTES_FILE.read_text(encoding="utf-8").splitlines()
+        if ln.strip()
+    ]
+
+
+def set_managed_routes(dests: list[str]) -> None:
+    MANAGED_ROUTES_FILE.write_text(
+        ("\n".join(dests) + ("\n" if dests else "")),
+        encoding="utf-8",
+    )
+
+
+def ensure_forward(i_if: str, o_if: str) -> None:
+    if (
+        iptables("-C", "FORWARD", "-i", i_if, "-o", o_if, "-j", "ACCEPT", check=False).returncode
+        != 0
+    ):
+        iptables("-A", "FORWARD", "-i", i_if, "-o", o_if, "-j", "ACCEPT")
+
+
+def iface_conf_stem(iface_doc: dict[str, Any]) -> str:
+    vpc = str(iface_doc.get("vpc", "")).strip()
+    ns = str(iface_doc.get("namespace", "")).strip()
+    if ns:
+        return f"{ns}_{vpc}"
+    return vpc
+
+
+def lease_matches(lease: dict[str, Any], vpc: str, ns: str) -> bool:
+    if str(lease.get("vpc", "")).strip() != vpc:
+        return False
+    lns = str(lease.get("namespace", "")).strip()
+    if ns and lns:
+        return lns == ns
+    return True
+
+
+def apply_transit(
+    doc: dict[str, Any], private_ifaces: list[str]
+) -> str | None:
+    """Program TransitGateway NICs, static routes, and FORWARD. None when done."""
+    transits = doc.get("transit") or []
+    desired: list[str] = []
+    transit_ifaces: list[str] = []
+    pending: list[str] = []
+
+    for t in transits:
+        if not isinstance(t, dict):
+            continue
+        mac = str(t.get("mac", "")).strip().lower()
+        address = str(t.get("address", "")).strip()
+        gateway = str(t.get("gateway", "")).strip() or "tgw"
+        if not mac or not address:
+            continue
+        host = address.split("/")[0].strip()
+        cidr = address if "/" in address else f"{host}/24"
+        iface = ensure_private_l3(mac, host, cidr)
+        if not iface:
+            pending.append(f"{gateway}({mac})")
+            continue
+        transit_ifaces.append(iface)
+        for rte in t.get("routes") or []:
+            if not isinstance(rte, dict):
+                continue
+            dst = str(rte.get("dst", "")).strip()
+            via = str(rte.get("via", "")).strip()
+            if not dst or not via:
+                continue
+            result = run(
+                ["ip", "route", "replace", dst, "via", via, "dev", iface],
+                check=False,
+            )
+            if result.returncode != 0:
+                err = (result.stderr or result.stdout or "").strip()
+                raise RuntimeError(f"ip route replace {dst} via {via} dev {iface}: {err}")
+            desired.append(dst)
+        for priv in private_ifaces:
+            ensure_forward(priv, iface)
+            ensure_forward(iface, priv)
+
+    for a in transit_ifaces:
+        for b in transit_ifaces:
+            if a == b:
+                continue
+            ensure_forward(a, b)
+
+    desired_set = set(desired)
+    for old in list_managed_routes():
+        if old in desired_set:
+            continue
+        run(["ip", "route", "del", old], check=False)
+    set_managed_routes(sorted(desired_set))
+
+    if pending:
+        return f"waiting for transit Multus NIC(s): {', '.join(pending)}"
+    if transit_ifaces:
+        log(f"transit ifaces={len(transit_ifaces)} routes={len(desired_set)}")
+    return None
+
+
 def iface_ipv4_cidrs(iface: str) -> list[str]:
     out = run(["ip", "-4", "-o", "addr", "show", "dev", iface], check=False)
     cidrs: list[str] = []
@@ -969,8 +1076,14 @@ def apply_policy(doc: dict[str, Any]) -> tuple[str, str, str]:
             log(f"pending private NIC for VPC {vpc} MAC {mac}")
             continue
         private_ifaces.append(iface)
-        active_vpcs.add(vpc)
-        vpc_leases = [L for L in leases_all if str(L.get("vpc", "")).strip() == vpc]
+        ns = str(iface_doc.get("namespace", "")).strip()
+        stem = iface_conf_stem(iface_doc)
+        active_vpcs.add(stem)
+        vpc_leases = [
+            L
+            for L in leases_all
+            if isinstance(L, dict) and lease_matches(L, vpc, ns)
+        ]
         conf = render_vpc_dnsmasq(
             vpc=vpc,
             iface=iface,
@@ -980,7 +1093,7 @@ def apply_policy(doc: dict[str, Any]) -> tuple[str, str, str]:
             lease_time=lease_time,
             leases=vpc_leases,
         )
-        path = DNSMASQ_D / f"{vpc}.conf"
+        path = DNSMASQ_D / f"{stem}.conf"
         path.write_text(conf, encoding="utf-8")
         log(f"wrote {path} ({len(vpc_leases)} leases) on {iface} addr={gateway_address(gateway)}")
 
@@ -996,13 +1109,10 @@ def apply_policy(doc: dict[str, Any]) -> tuple[str, str, str]:
         for b in private_ifaces:
             if a == b:
                 continue
-            if (
-                iptables("-C", "FORWARD", "-i", a, "-o", b, "-j", "ACCEPT", check=False).returncode
-                != 0
-            ):
-                iptables("-A", "FORWARD", "-i", a, "-o", b, "-j", "ACCEPT")
+            ensure_forward(a, b)
 
     ext_pending = apply_external_and_floats(doc, private_ifaces)
+    transit_pending = apply_transit(doc, private_ifaces)
     reload_dnsmasq(leases_all if isinstance(leases_all, list) else [])
 
     if pending_macs:
@@ -1010,6 +1120,8 @@ def apply_policy(doc: dict[str, Any]) -> tuple[str, str, str]:
         return "Pending", generation, msg
     if ext_pending:
         return "Pending", generation, ext_pending
+    if transit_pending:
+        return "Pending", generation, transit_pending
     if not private_ifaces and interfaces:
         return "Pending", generation, "no private interfaces ready"
     return "Ready", generation, ""

@@ -21,9 +21,9 @@ func TestVPCReconcile_AllocatesVLAN(t *testing.T) {
 	pool := &kmcv1alpha1.VLANPool{
 		ObjectMeta: metav1.ObjectMeta{Name: "default", Generation: 1},
 		Spec: kmcv1alpha1.VLANPoolSpec{
-			Start:  3000,
-			End:    3002,
-			Bridge: "br0",
+			Start:   3000,
+			End:     3002,
+			Bridge:  "br0",
 			Exclude: []int32{3000},
 		},
 	}

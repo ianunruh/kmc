@@ -17,12 +17,29 @@ import (
 
 // resolvedInterface is a fully resolved private attachment for policy + status.
 type resolvedInterface struct {
-	VPC     string
-	CIDR    string
-	Gateway string
-	MAC     string
-	Domain  string
-	Prefix  int32
+	VPC       string
+	Namespace string
+	CIDR      string
+	Gateway   string
+	MAC       string
+	Domain    string
+	Prefix    int32
+}
+
+// resolvedTransit is a TransitGateway NIC plus routes via other attachments.
+type resolvedTransit struct {
+	Gateway     string
+	Network     string
+	Address     string
+	Prefix      int32
+	PrimaryCIDR string
+	MAC         string
+	Routes      []resolvedRoute
+}
+
+type resolvedRoute struct {
+	Destination string
+	Via         string
 }
 
 // resolvedExternal is the optional public gateway.
@@ -37,12 +54,17 @@ type resolvedExternal struct {
 }
 
 func (r *RouterReconciler) resolveAndClaimInterfaces(ctx context.Context, obj *kmcv1alpha1.Router) ([]resolvedInterface, error) {
-	// Preserve MACs from status when VPC still attached.
+	// Preserve MACs from status when VPC still attached (key: namespace/name).
 	macByVPC := map[string]string{}
 	for _, iface := range obj.Status.Interfaces {
-		if iface.VPC != "" && iface.MAC != "" {
-			macByVPC[iface.VPC] = strings.ToLower(iface.MAC)
+		if iface.VPC == "" || iface.MAC == "" {
+			continue
 		}
+		ns := strings.TrimSpace(iface.Namespace)
+		if ns == "" {
+			ns = obj.Namespace
+		}
+		macByVPC[vpcKey(ns, iface.VPC)] = strings.ToLower(iface.MAC)
 	}
 
 	out := make([]resolvedInterface, 0, len(obj.Spec.VPCs))
@@ -50,12 +72,13 @@ func (r *RouterReconciler) resolveAndClaimInterfaces(ctx context.Context, obj *k
 
 	for _, att := range obj.Spec.VPCs {
 		vpcName := strings.TrimSpace(att.Name)
-		cidr, vpcGateway, err := r.loadVPCNetwork(ctx, obj.Namespace, vpcName)
+		vpcNS := vpcAttachmentNamespace(obj, att)
+		cidr, vpcGateway, err := r.loadVPCNetwork(ctx, vpcNS, vpcName)
 		if err != nil {
 			return nil, err
 		}
 		if cidr == "" {
-			return nil, fmt.Errorf("VPC %s/%s requires private IPAM (CIDR)", obj.Namespace, vpcName)
+			return nil, fmt.Errorf("VPC %s/%s requires private IPAM (CIDR)", vpcNS, vpcName)
 		}
 		if _, ok := seenCIDRs[cidr]; ok {
 			return nil, fmt.Errorf("attached VPCs must have distinct CIDRs (duplicate %s)", cidr)
@@ -69,12 +92,12 @@ func (r *RouterReconciler) resolveAndClaimInterfaces(ctx context.Context, obj *k
 		if gateway == "" {
 			gateway, err = ipam.FirstUsableHost(cidr)
 			if err != nil {
-				return nil, fmt.Errorf("VPC %s gateway: %w", vpcName, err)
+				return nil, fmt.Errorf("VPC %s/%s gateway: %w", vpcNS, vpcName, err)
 			}
 		}
 		network, err := ipam.ParseIPv4CIDR(cidr)
 		if err != nil {
-			return nil, fmt.Errorf("VPC %s cidr: %w", vpcName, err)
+			return nil, fmt.Errorf("VPC %s/%s cidr: %w", vpcNS, vpcName, err)
 		}
 		if !ipam.ContainsIPv4(network, gateway) {
 			return nil, fmt.Errorf("gateway %s is outside %s", gateway, cidr)
@@ -82,12 +105,11 @@ func (r *RouterReconciler) resolveAndClaimInterfaces(ctx context.Context, obj *k
 		ones, _ := network.Mask.Size()
 		prefix := int32(ones)
 
-		// Claim gateway IPAddress
-		if err := r.ensureGatewayIPAddress(ctx, obj, vpcName, gateway, prefix); err != nil {
+		if err := r.ensureGatewayIPAddress(ctx, obj, vpcNS, vpcName, gateway, prefix); err != nil {
 			return nil, err
 		}
 
-		mac := macByVPC[vpcName]
+		mac := macByVPC[vpcKey(vpcNS, vpcName)]
 		if mac == "" {
 			mac, err = ipam.GenerateLocalMAC()
 			if err != nil {
@@ -95,32 +117,38 @@ func (r *RouterReconciler) resolveAndClaimInterfaces(ctx context.Context, obj *k
 			}
 		}
 
-		// Stamp NAD router annotation + gateway/dns
-		if err := r.stampVPCRouterMetadata(ctx, obj.Namespace, vpcName, obj.Name, gateway, cidr); err != nil {
+		if err := r.stampVPCRouterMetadata(ctx, vpcNS, vpcName, obj, gateway, cidr); err != nil {
 			return nil, err
 		}
 
 		out = append(out, resolvedInterface{
-			VPC:     vpcName,
-			CIDR:    cidr,
-			Gateway: gateway,
-			MAC:     mac,
-			Domain:  defaultRouterDomain(vpcName),
-			Prefix:  prefix,
+			VPC:       vpcName,
+			Namespace: vpcNS,
+			CIDR:      cidr,
+			Gateway:   gateway,
+			MAC:       mac,
+			Domain:    defaultRouterDomain(vpcName),
+			Prefix:    prefix,
 		})
 	}
 
-	// Clear annotations on VPCs no longer in spec (that we previously owned).
 	for _, prev := range obj.Status.Interfaces {
+		if prev.VPC == "" {
+			continue
+		}
+		prevNS := strings.TrimSpace(prev.Namespace)
+		if prevNS == "" {
+			prevNS = obj.Namespace
+		}
 		still := false
 		for _, cur := range out {
-			if cur.VPC == prev.VPC {
+			if cur.VPC == prev.VPC && cur.Namespace == prevNS {
 				still = true
 				break
 			}
 		}
-		if !still && prev.VPC != "" {
-			_ = r.clearVPCRouterAnnotation(ctx, obj.Namespace, prev.VPC, obj.Name)
+		if !still {
+			_ = r.clearVPCRouterAnnotation(ctx, prevNS, prev.VPC, obj)
 		}
 	}
 
@@ -169,19 +197,22 @@ func (r *RouterReconciler) loadVPCFromNAD(ctx context.Context, namespace, vpcNam
 		nil
 }
 
-func (r *RouterReconciler) ensureGatewayIPAddress(ctx context.Context, obj *kmcv1alpha1.Router, vpcName, address string, prefix int32) error {
+func (r *RouterReconciler) ensureGatewayIPAddress(ctx context.Context, obj *kmcv1alpha1.Router, vpcNamespace, vpcName, address string, prefix int32) error {
 	name := ipam.AddressObjectName(address)
+	ns := strings.TrimSpace(vpcNamespace)
+	if ns == "" {
+		ns = obj.Namespace
+	}
 	ip := &kmcv1alpha1.IPAddress{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      name,
-			Namespace: obj.Namespace,
+			Namespace: ns,
 		},
 	}
 	_, err := controllerutil.CreateOrUpdate(ctx, r.Client, ip, func() error {
-		// If claimed by someone else, refuse.
 		if ip.UID != "" && ip.Spec.ClaimRef != nil {
 			ref := ip.Spec.ClaimRef
-			if ref.Kind != "Router" || ref.Name != obj.Name {
+			if !isClaimedByRouter(ip, obj) {
 				return fmt.Errorf("address %s already claimed by %s/%s", address, ref.Kind, ref.Name)
 			}
 		}
@@ -201,18 +232,19 @@ func (r *RouterReconciler) ensureGatewayIPAddress(ctx context.Context, obj *kmcv
 			Namespace:  obj.Namespace,
 			UID:        obj.UID,
 		}
-		return controllerutil.SetControllerReference(obj, ip, r.Scheme)
+		// Owner refs cannot cross namespaces.
+		if ns == obj.Namespace {
+			return controllerutil.SetControllerReference(obj, ip, r.Scheme)
+		}
+		return nil
 	})
 	if err != nil {
 		if apierrors.IsAlreadyExists(err) {
-			// Race: re-get and check ownership
 			var existing kmcv1alpha1.IPAddress
-			if getErr := r.Get(ctx, client.ObjectKey{Namespace: obj.Namespace, Name: name}, &existing); getErr != nil {
+			if getErr := r.Get(ctx, client.ObjectKey{Namespace: ns, Name: name}, &existing); getErr != nil {
 				return getErr
 			}
-			if existing.Spec.ClaimRef != nil &&
-				existing.Spec.ClaimRef.Kind == "Router" &&
-				existing.Spec.ClaimRef.Name == obj.Name {
+			if isClaimedByRouter(&existing, obj) {
 				return nil
 			}
 			return fmt.Errorf("address %s is already claimed", address)
@@ -415,7 +447,7 @@ func isClaimedByRouter(ip *kmcv1alpha1.IPAddress, router *kmcv1alpha1.Router) bo
 
 func (r *RouterReconciler) deleteOwnedIPAddresses(ctx context.Context, obj *kmcv1alpha1.Router) error {
 	var list kmcv1alpha1.IPAddressList
-	if err := r.List(ctx, &list, client.InNamespace(obj.Namespace)); err != nil {
+	if err := r.List(ctx, &list); err != nil {
 		return err
 	}
 	for i := range list.Items {

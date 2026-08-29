@@ -1,0 +1,30 @@
+# Cluster-scoped transit fabric interconnecting region routers.
+# Allocates a VLAN from the pool (or pins spec.vlan), clones NAD tgw-<name>
+# into each router namespace, and claims a transit IPv4 per attachment.
+#
+# Router appliances subscribe: extra Multus NIC + routes for the other
+# attachments' advertised prefixes (VPC CIDRs + spec.prefixes).
+apiVersion: kmc.ianunruh.com/v1alpha1
+kind: TransitGateway
+metadata:
+  name: lab
+spec:
+  cidr: 10.70.0.0/24
+  vlanPoolRef:
+    name: default
+  # vlan: 3099  # optional pin; excluded pool ids are allowed if unused
+  attachments:
+    - name: ord
+      routerRef:
+        namespace: k8s-ord
+        name: ord
+      address: 10.70.0.1
+      prefixes:
+        - 10.40.0.0/16
+    - name: iad
+      routerRef:
+        namespace: k8s-iad-a
+        name: iad
+      address: 10.70.0.2
+      prefixes:
+        - 10.41.0.0/16
