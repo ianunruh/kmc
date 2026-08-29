@@ -173,6 +173,12 @@ export const KMC_RESOURCE_VPC = "vpc";
 
 /** Value of kmc.ianunruh.com/resource for static/shared Multus NADs (from IPPool CRs). */
 export const KMC_RESOURCE_NETWORK = "network";
+
+/** Value of kmc.ianunruh.com/resource for TransitGateway NADs (cloned per attachment ns). */
+export const KMC_RESOURCE_TRANSIT_GATEWAY = "transit-gateway";
+/** TransitGateway object name stamped on cloned NADs and attachment IP claims. */
+export const KMC_LABEL_TRANSIT_GATEWAY = `${KMC_LABEL_NAMESPACE}/transit-gateway`;
+
 export const KMC_LABEL_VLAN = `${KMC_LABEL_NAMESPACE}/vlan`;
 export const KMC_LABEL_VLAN_POOL = `${KMC_LABEL_NAMESPACE}/vlan-pool`;
 /** Static IPPool id stamped on ensured shared Multus NADs. */

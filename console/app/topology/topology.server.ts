@@ -1,14 +1,7 @@
 import { formatError } from "~/lib/errors";
-import {
-  addressFromIpv4Annotation,
-  containsIpv4,
-  parseCidr,
-} from "~/lib/ipam/cidr";
+import { addressFromIpv4Annotation, containsIpv4, parseCidr } from "~/lib/ipam/cidr";
 import { IPAM_ANNOTATION_IPV4 } from "~/lib/ipam/constants";
-import {
-  listIpPools,
-  parseIpv4AnnotationList,
-} from "~/lib/ipam/pools.server";
+import { listIpPools, parseIpv4AnnotationList } from "~/lib/ipam/pools.server";
 import {
   KMC_ANN_CIDR,
   KMC_ANN_MEMBER_VMS,
@@ -19,18 +12,17 @@ import {
   KMC_HTTP_ROUTE_LABEL_SELECTOR,
   KMC_LABEL_BACKEND_GROUP,
   KMC_LABEL_RESOURCE,
+  KMC_LABEL_TRANSIT_GATEWAY,
   KMC_LABEL_VM,
   KMC_LABEL_VLAN,
   KMC_MANAGED_BY,
   KMC_RESOURCE_NETWORK,
+  KMC_RESOURCE_TRANSIT_GATEWAY,
   KMC_RESOURCE_VPC,
   MANAGED_BY_LABEL,
 } from "~/lib/k8s/constants";
 import { getClusterClients, getConfiguredContexts } from "~/lib/k8s/clients.server";
-import {
-  labelsMatchSelector,
-  membershipFromServiceMeta,
-} from "~/backends/membership";
+import { labelsMatchSelector, membershipFromServiceMeta } from "~/backends/membership";
 import type {
   ClusterId,
   NetworkTopology,
@@ -38,6 +30,13 @@ import type {
   TopologyNetworkNode,
   TopologyVmNode,
 } from "~/lib/types";
+import {
+  isForbiddenError,
+  isNotFoundError,
+  listClusterCustomObjects,
+  PLURAL_TRANSIT_GATEWAYS,
+  type TransitGatewayCr,
+} from "~/lib/k8s/networking-cr.server";
 import { listFloatingIps, listPortForwards } from "~/vpcs/vpcs.server";
 
 import { listClusters } from "~/vms/vms.server";
@@ -113,6 +112,19 @@ function nodeId(cluster: string, namespace: string, name: string): string {
   return `${cluster}/${namespace}/${name}`;
 }
 
+/** VM ids are prefixed so they never collide with a network of the same ns/name. */
+function vmNodeId(cluster: string, namespace: string, name: string): string {
+  return `vm:${nodeId(cluster, namespace, name)}`;
+}
+
+function networkKindOrder(k: TopologyNetworkNode["kind"]): number {
+  if (k === "pod") return 0;
+  if (k === "httproute") return 1;
+  if (k === "loadbalancer") return 2;
+  if (k === "transitgateway") return 3;
+  return 4;
+}
+
 function podNodeId(cluster: string, namespace: string): string {
   return nodeId(cluster, namespace, "__pod__");
 }
@@ -186,39 +198,97 @@ function targetVmsFromBackend(
 /**
  * kmc VPC NADs use resource=vpc. Static Multus NADs (e.g. external) use
  * resource=network and may still carry a VLAN label — do not treat those as VPCs.
+ * TransitGateway clones are resource=transit-gateway (deduped into one hub).
  * Legacy fallback: managed-by=kmc + vlan, excluding explicit network resources.
  */
 function isVpcNad(labels: Record<string, string>): boolean {
   const resource = labels[KMC_LABEL_RESOURCE];
   if (resource === KMC_RESOURCE_VPC) return true;
   if (resource === KMC_RESOURCE_NETWORK) return false;
+  if (resource === KMC_RESOURCE_TRANSIT_GATEWAY) return false;
+  return labels[MANAGED_BY_LABEL] === KMC_MANAGED_BY && labels[KMC_LABEL_VLAN] != null;
+}
+
+function isTransitGatewayNad(labels: Record<string, string>): boolean {
   return (
-    labels[MANAGED_BY_LABEL] === KMC_MANAGED_BY && labels[KMC_LABEL_VLAN] != null
+    labels[KMC_LABEL_RESOURCE] === KMC_RESOURCE_TRANSIT_GATEWAY ||
+    Boolean(labels[KMC_LABEL_TRANSIT_GATEWAY]?.trim())
   );
 }
 
-function mapNad(
+/** Cluster-scoped hub id for a TransitGateway (one node, not per-namespace NAD). */
+function tgwNodeId(cluster: string, tgwName: string): string {
+  return `${cluster}/__tgw__/${tgwName}`;
+}
+
+function tgwNameFromNadName(nadName: string): string | undefined {
+  if (nadName.startsWith("tgw-") && nadName.length > 4) {
+    return nadName.slice(4);
+  }
+  return undefined;
+}
+
+function parseVlanLabel(raw: string | undefined): number | undefined {
+  if (!raw) return undefined;
+  const n = Number(raw);
+  return Number.isInteger(n) && n > 0 ? n : undefined;
+}
+
+function ensureTgwHub(
+  networksById: Map<string, TopologyNetworkNode>,
   cluster: ClusterId,
-  nad: KubeNad,
-): TopologyNetworkNode | null {
+  tgwName: string,
+  extras?: { vlan?: number; cidr?: string; exists?: boolean },
+): TopologyNetworkNode {
+  const id = tgwNodeId(cluster, tgwName);
+  const existing = networksById.get(id);
+  if (existing) {
+    if (extras?.vlan != null) existing.vlan = extras.vlan;
+    if (extras?.cidr) existing.cidr = extras.cidr;
+    if (extras?.exists) existing.exists = true;
+    return existing;
+  }
+  const node: TopologyNetworkNode = {
+    id,
+    kind: "transitgateway",
+    cluster,
+    namespace: "",
+    name: tgwName,
+    vlan: extras?.vlan,
+    cidr: extras?.cidr,
+    exists: extras?.exists ?? true,
+  };
+  networksById.set(id, node);
+  return node;
+}
+
+function remappedTgwNetworkId(
+  cluster: ClusterId,
+  resolved: { networkId: string; name: string },
+  nadIdToTgwId: Map<string, string>,
+  networksById: Map<string, TopologyNetworkNode>,
+): string | undefined {
+  const mapped = nadIdToTgwId.get(resolved.networkId);
+  if (mapped) return mapped;
+  const inferred = tgwNameFromNadName(resolved.name);
+  if (!inferred) return undefined;
+  const hubId = tgwNodeId(cluster, inferred);
+  return networksById.get(hubId)?.kind === "transitgateway" ? hubId : undefined;
+}
+
+function mapNad(cluster: ClusterId, nad: KubeNad): TopologyNetworkNode | null {
   const name = nad.metadata?.name;
   const namespace = nad.metadata?.namespace;
   if (!name || !namespace) return null;
   const labels = nad.metadata?.labels ?? {};
   const ann = nad.metadata?.annotations ?? {};
-  const vlanRaw = labels[KMC_LABEL_VLAN];
-  const vlanNum = vlanRaw ? Number(vlanRaw) : undefined;
-  const vlan =
-    vlanNum != null && Number.isInteger(vlanNum) && vlanNum > 0
-      ? vlanNum
-      : undefined;
   return {
     id: nodeId(cluster, namespace, name),
     kind: isVpcNad(labels) ? "vpc" : "multus",
     cluster,
     namespace,
     name,
-    vlan,
+    vlan: parseVlanLabel(labels[KMC_LABEL_VLAN]),
     cidr: ann[KMC_ANN_CIDR],
     exists: true,
   };
@@ -263,15 +333,13 @@ function mapVmStatus(vm: KubeVm): { status: string; ready: boolean } {
   return { status, ready };
 }
 
-async function loadClusterTopology(
-  cluster: ClusterId,
-): Promise<NetworkTopology> {
+async function loadClusterTopology(cluster: ClusterId): Promise<NetworkTopology> {
   const { custom } = getClusterClients(cluster);
   const networksById = new Map<string, TopologyNetworkNode>();
   const vms: TopologyVmNode[] = [];
   const edges: TopologyEdge[] = [];
 
-  const [nadRes, vmRes] = await Promise.all([
+  const [nadRes, vmRes, tgwCrs] = await Promise.all([
     custom.listClusterCustomObject({
       group: "k8s.cni.cncf.io",
       version: "v1",
@@ -282,9 +350,48 @@ async function loadClusterTopology(
       version: "v1",
       plural: "virtualmachines",
     }) as Promise<{ items?: KubeVm[] }>,
+    listClusterCustomObjects<TransitGatewayCr>(cluster, PLURAL_TRANSIT_GATEWAYS).catch(
+      (err) => {
+        if (isNotFoundError(err) || isForbiddenError(err)) return [];
+        console.error(
+          `topology transit gateways (${cluster}):`,
+          err instanceof Error ? err.message : String(err),
+        );
+        return [] as TransitGatewayCr[];
+      },
+    ),
   ]);
 
+  /** Per-namespace TGW NAD id → collapsed hub id. */
+  const nadIdToTgwId = new Map<string, string>();
+
+  for (const cr of tgwCrs) {
+    const name = cr.metadata?.name?.trim();
+    if (!name) continue;
+    ensureTgwHub(networksById, cluster, name, {
+      vlan: cr.status?.vlan && cr.status.vlan > 0 ? cr.status.vlan : undefined,
+      cidr: cr.spec?.cidr?.trim() || undefined,
+      exists: true,
+    });
+  }
+
   for (const nad of nadRes.items ?? []) {
+    const labels = nad.metadata?.labels ?? {};
+    if (isTransitGatewayNad(labels)) {
+      const nadName = nad.metadata?.name;
+      const namespace = nad.metadata?.namespace;
+      if (!nadName || !namespace) continue;
+      const tgwName =
+        labels[KMC_LABEL_TRANSIT_GATEWAY]?.trim() || tgwNameFromNadName(nadName);
+      if (!tgwName) continue;
+      const hub = ensureTgwHub(networksById, cluster, tgwName, {
+        vlan: parseVlanLabel(labels[KMC_LABEL_VLAN]),
+        cidr: nad.metadata?.annotations?.[KMC_ANN_CIDR],
+        exists: true,
+      });
+      nadIdToTgwId.set(nodeId(cluster, namespace, nadName), hub.id);
+      continue;
+    }
     const node = mapNad(cluster, nad);
     if (node) networksById.set(node.id, node);
   }
@@ -300,7 +407,7 @@ async function loadClusterTopology(
     const namespace = vm.metadata?.namespace;
     if (!name || !namespace) continue;
 
-    const vmId = nodeId(cluster, namespace, name);
+    const vmId = vmNodeId(cluster, namespace, name);
     const { status, ready } = mapVmStatus(vm);
     const node: TopologyVmNode = {
       id: vmId,
@@ -356,10 +463,14 @@ async function loadClusterTopology(
       const resolved = resolveMultusRef(cluster, namespace, multusName);
       if (!resolved) continue;
 
-      if (!networksById.has(resolved.networkId)) {
+      const networkId =
+        remappedTgwNetworkId(cluster, resolved, nadIdToTgwId, networksById) ??
+        resolved.networkId;
+
+      if (!networksById.has(networkId)) {
         // Orphan Multus ref (NAD missing / other namespace not listed).
-        networksById.set(resolved.networkId, {
-          id: resolved.networkId,
+        networksById.set(networkId, {
+          id: networkId,
           kind: "multus",
           cluster,
           namespace: resolved.namespace,
@@ -369,8 +480,8 @@ async function loadClusterTopology(
       }
 
       edges.push({
-        id: `${resolved.networkId}->${vmId}:${interfaceName ?? multusName}`,
-        networkId: resolved.networkId,
+        id: `${networkId}->${vmId}:${interfaceName ?? multusName}`,
+        networkId,
         vmId,
         interfaceName,
         role: "attachment",
@@ -384,8 +495,7 @@ async function loadClusterTopology(
     const pools = await listIpPools(cluster);
     for (const f of floats) {
       if (f.state !== "associated") continue;
-      const publicAddr =
-        addressFromIpv4Annotation(f.public) ?? f.public.trim();
+      const publicAddr = addressFromIpv4Annotation(f.public) ?? f.public.trim();
       if (!publicAddr) continue;
 
       let targetVmId: string | undefined;
@@ -413,11 +523,7 @@ async function loadClusterTopology(
       for (const pool of pools) {
         try {
           if (containsIpv4(parseCidr(pool.cidr), publicAddr)) {
-            publicRef = resolveMultusRef(
-              cluster,
-              f.namespace,
-              pool.multusNetwork,
-            );
+            publicRef = resolveMultusRef(cluster, f.namespace, pool.multusNetwork);
             break;
           }
         } catch {
@@ -457,8 +563,7 @@ async function loadClusterTopology(
     const pfs = (await listPortForwards(cluster)).items;
     const pools = await listIpPools(cluster);
     for (const pf of pfs) {
-      const publicAddr =
-        addressFromIpv4Annotation(pf.public) ?? pf.public.trim();
+      const publicAddr = addressFromIpv4Annotation(pf.public) ?? pf.public.trim();
       if (!publicAddr) continue;
 
       let targetVmId: string | undefined;
@@ -477,11 +582,7 @@ async function loadClusterTopology(
       for (const pool of pools) {
         try {
           if (containsIpv4(parseCidr(pool.cidr), publicAddr)) {
-            publicRef = resolveMultusRef(
-              cluster,
-              pf.namespace,
-              pool.multusNetwork,
-            );
+            publicRef = resolveMultusRef(cluster, pf.namespace, pool.multusNetwork);
             break;
           }
         } catch {
@@ -564,15 +665,10 @@ async function loadClusterTopology(
       const labeledVm = route.metadata?.labels?.[KMC_LABEL_VM]?.trim();
       if (labeledVm) targetVmNames.add(labeledVm);
 
-      const backendName =
-        route.spec?.rules?.[0]?.backendRefs?.[0]?.name ?? name;
+      const backendName = route.spec?.rules?.[0]?.backendRefs?.[0]?.name ?? name;
       const backend = backendByKey.get(`${namespace}/${backendName}`);
       if (backend) {
-        for (const m of targetVmsFromBackend(
-          backend,
-          vmLabelsByKey,
-          namespace,
-        )) {
+        for (const m of targetVmsFromBackend(backend, vmLabelsByKey, namespace)) {
           targetVmNames.add(m);
         }
       }
@@ -628,11 +724,7 @@ async function loadClusterTopology(
       const namespace = svc.metadata?.namespace;
       if (!name || !namespace) continue;
 
-      const targetVmNames = targetVmsFromBackend(
-        svc,
-        vmLabelsByKey,
-        namespace,
-      );
+      const targetVmNames = targetVmsFromBackend(svc, vmLabelsByKey, namespace);
       if (targetVmNames.length === 0) continue;
 
       const vip = externalAddress(svc);
@@ -676,17 +768,10 @@ async function loadClusterTopology(
     );
   }
 
-  const kindOrder = (k: TopologyNetworkNode["kind"]) => {
-    if (k === "pod") return 0;
-    if (k === "httproute") return 1;
-    if (k === "loadbalancer") return 2;
-    return 3;
-  };
-
   const networks = Array.from(networksById.values()).sort((a, b) => {
     const n = a.namespace.localeCompare(b.namespace);
     if (n) return n;
-    const ko = kindOrder(a.kind) - kindOrder(b.kind);
+    const ko = networkKindOrder(a.kind) - networkKindOrder(b.kind);
     if (ko) return ko;
     return a.name.localeCompare(b.name);
   });
@@ -701,7 +786,8 @@ async function loadClusterTopology(
 }
 
 /**
- * Build a bipartite network topology (Multus/VPC/pod ↔ VMs) across clusters.
+ * Build a bipartite network topology (Multus/VPC/TGW/pod ↔ VMs) across clusters.
+ * Per-namespace TransitGateway NAD clones collapse into one cluster-scoped hub.
  * Optional `clusterFilter` limits to a single context.
  */
 export async function listNetworkTopology(clusterFilter?: ClusterId): Promise<{
@@ -734,19 +820,12 @@ export async function listNetworkTopology(clusterFilter?: ClusterId): Promise<{
     }),
   );
 
-  const kindOrder = (k: TopologyNetworkNode["kind"]) => {
-    if (k === "pod") return 0;
-    if (k === "httproute") return 1;
-    if (k === "loadbalancer") return 2;
-    return 3;
-  };
-
   networks.sort((a, b) => {
     const c = a.cluster.localeCompare(b.cluster);
     if (c) return c;
     const n = a.namespace.localeCompare(b.namespace);
     if (n) return n;
-    const ko = kindOrder(a.kind) - kindOrder(b.kind);
+    const ko = networkKindOrder(a.kind) - networkKindOrder(b.kind);
     if (ko) return ko;
     return a.name.localeCompare(b.name);
   });

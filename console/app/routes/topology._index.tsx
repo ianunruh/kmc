@@ -6,11 +6,7 @@ import { clusterFromRequest } from "~/lib/search-params";
 import { useListFilters } from "~/lib/use-list-filters";
 import { NetworkGraph } from "~/topology/network-graph";
 import { listNetworkTopology } from "~/topology/topology.server";
-import type {
-  TopologyEdge,
-  TopologyNetworkNode,
-  TopologyVmNode,
-} from "~/lib/types";
+import type { TopologyEdge, TopologyNetworkNode, TopologyVmNode } from "~/lib/types";
 import { tracedLoader } from "~/lib/request-traces.server";
 
 export function meta(_args: Route.MetaArgs) {
@@ -27,7 +23,9 @@ export default function TopologyPage({ loaderData }: Route.ComponentProps) {
 
   const namespaces = useMemo(() => {
     const set = new Set<string>();
-    for (const n of topology.networks) set.add(n.namespace);
+    for (const n of topology.networks) {
+      if (n.namespace) set.add(n.namespace);
+    }
     for (const v of topology.vms) set.add(v.namespace);
     return Array.from(set).sort();
   }, [topology.networks, topology.vms]);
@@ -36,26 +34,32 @@ export default function TopologyPage({ loaderData }: Route.ComponentProps) {
     const cluster = filters.cluster;
     const namespace = filters.namespace;
 
-    const networks = topology.networks.filter((n) => {
-      if (cluster && n.cluster !== cluster) return false;
-      if (namespace && n.namespace !== namespace) return false;
-      return true;
-    });
     const vms = topology.vms.filter((v) => {
       if (cluster && v.cluster !== cluster) return false;
       if (namespace && v.namespace !== namespace) return false;
       return true;
     });
+    const vmIds = new Set(vms.map((v) => v.id));
+
+    const networks = topology.networks.filter((n) => {
+      if (cluster && n.cluster !== cluster) return false;
+      if (n.kind === "transitgateway") {
+        // Cluster-scoped: keep when unfiltered, or when a spoke VM in-scope
+        // is attached (so a namespace filter still shows the hub).
+        if (!namespace) return true;
+        return topology.edges.some((e) => e.networkId === n.id && vmIds.has(e.vmId));
+      }
+      if (namespace && n.namespace !== namespace) return false;
+      return true;
+    });
 
     const netIds = new Set(networks.map((n) => n.id));
-    const vmIds = new Set(vms.map((v) => v.id));
     const edges = topology.edges.filter(
       (e) => netIds.has(e.networkId) && vmIds.has(e.vmId),
     );
 
-    // Drop networks with no edges when a VM-only filter would leave orphans
-    // that aren't connected in-scope? Keep all NADs in scope so empty VPCs
-    // still appear.
+    // Keep all NADs in scope so empty VPCs still appear. TransitGateway hubs
+    // with no in-scope attachments drop out when a namespace is selected.
     return { networks, vms, edges } satisfies {
       networks: TopologyNetworkNode[];
       vms: TopologyVmNode[];

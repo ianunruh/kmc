@@ -1837,16 +1837,22 @@ export interface KubeClusterDetail extends KubeClusterSummary {
 
 // --- Network topology (VPCs / Multus NADs ↔ VMs) ---
 
-export type TopologyNetworkKind = "vpc" | "multus" | "pod" | "httproute" | "loadbalancer";
+export type TopologyNetworkKind =
+  "vpc" | "multus" | "pod" | "httproute" | "loadbalancer" | "transitgateway";
 
 export interface TopologyNetworkNode {
   /**
    * Stable id: `cluster/namespace/name`, `…/__pod__`, `…/__httproute__`,
-   * or `…/__loadbalancer__`.
+   * `…/__loadbalancer__`, or `cluster/__tgw__/name` (cluster-scoped TGW hub).
+   * Distinct from VM ids (`vm:cluster/namespace/name`).
    */
   id: string;
   kind: TopologyNetworkKind;
   cluster: ClusterId;
+  /**
+   * Tenant namespace. Empty for cluster-scoped TransitGateway hubs
+   * (`kind === "transitgateway"`).
+   */
   namespace: string;
   name: string;
   vlan?: number;
@@ -1856,6 +1862,7 @@ export interface TopologyNetworkNode {
 }
 
 export interface TopologyVmNode {
+  /** Stable id: `vm:cluster/namespace/name` (prefixed to avoid NAD collisions). */
   id: string;
   cluster: ClusterId;
   namespace: string;

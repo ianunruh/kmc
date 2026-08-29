@@ -4,14 +4,11 @@ import { useNavigate } from "react-router";
 import {
   httpRoutesListPath,
   loadBalancersListPath,
+  transitGatewayPath,
   vpcPath,
   vmPath,
 } from "~/lib/format";
-import type {
-  TopologyEdge,
-  TopologyNetworkNode,
-  TopologyVmNode,
-} from "~/lib/types";
+import type { TopologyEdge, TopologyNetworkNode, TopologyVmNode } from "~/lib/types";
 
 const NODE_W = 220;
 const NODE_H = 52;
@@ -30,6 +27,7 @@ const RIGHT_COL_KINDS = new Set<TopologyNetworkNode["kind"]>([
 
 const KIND_COLORS: Record<TopologyNetworkNode["kind"], string> = {
   vpc: "#20c997",
+  transitgateway: "#f06595",
   multus: "#339af0",
   pod: "#868e96",
   httproute: "#cc5de8",
@@ -38,6 +36,7 @@ const KIND_COLORS: Record<TopologyNetworkNode["kind"], string> = {
 
 const KIND_LABELS: Record<TopologyNetworkNode["kind"], string> = {
   vpc: "VPC",
+  transitgateway: "Transit Gateway",
   multus: "Multus",
   pod: "Pod",
   httproute: "HTTP Route",
@@ -81,11 +80,7 @@ type LayoutNode = {
   cy: number;
 };
 
-function layoutColumn(
-  ids: string[],
-  x: number,
-  startY: number,
-): Map<string, LayoutNode> {
+function layoutColumn(ids: string[], x: number, startY: number): Map<string, LayoutNode> {
   const map = new Map<string, LayoutNode>();
   ids.forEach((id, i) => {
     const y = startY + i * (NODE_H + ROW_GAP);
@@ -129,6 +124,9 @@ function networkHref(n: TopologyNetworkNode): string | null {
       namespace: n.namespace,
     });
   }
+  if (n.kind === "transitgateway" && n.exists !== false) {
+    return transitGatewayPath({ cluster: n.cluster, name: n.name });
+  }
   if (n.kind === "vpc" && n.exists !== false) {
     return vpcPath(n);
   }
@@ -144,6 +142,7 @@ function networkSubtitle(n: TopologyNetworkNode): string {
     if (n.kind === "pod") return "default cluster network";
     if (n.kind === "httproute") return "HTTP(S) exposure";
     if (n.kind === "loadbalancer") return "L4 LoadBalancer VIP";
+    if (n.kind === "transitgateway") return "cluster-scoped transit fabric";
     if (n.kind === "multus") return "NetworkAttachmentDefinition";
     return "VPC";
   }
@@ -164,16 +163,26 @@ export function NetworkGraph({
 
   const related = useMemo(() => {
     if (!hoverId) return null;
-    const nodeIds = new Set<string>([hoverId]);
+    const networkIds = new Set<string>();
+    const vmIds = new Set<string>();
     const edgeIds = new Set<string>();
     for (const e of edges) {
-      if (e.networkId === hoverId || e.vmId === hoverId) {
+      if (e.networkId === hoverId) {
         edgeIds.add(e.id);
-        nodeIds.add(e.networkId);
-        nodeIds.add(e.vmId);
+        networkIds.add(e.networkId);
+        vmIds.add(e.vmId);
+      } else if (e.vmId === hoverId) {
+        edgeIds.add(e.id);
+        vmIds.add(e.vmId);
+        networkIds.add(e.networkId);
       }
     }
-    return { nodeIds, edgeIds };
+    // Hovered node with no edges still stays undimmed.
+    if (networkIds.size === 0 && vmIds.size === 0) {
+      networkIds.add(hoverId);
+      vmIds.add(hoverId);
+    }
+    return { networkIds, vmIds, edgeIds };
   }, [hoverId, edges]);
 
   const layout = useMemo(() => {
@@ -235,24 +244,22 @@ export function NetworkGraph({
     () => new Map(networks.map((n) => [n.id, n] as const)),
     [networks],
   );
-  const vmById = useMemo(
-    () => new Map(vms.map((v) => [v.id, v] as const)),
-    [vms],
-  );
+  const vmById = useMemo(() => new Map(vms.map((v) => [v.id, v] as const)), [vms]);
 
   if (networks.length === 0 && vms.length === 0) {
     return (
       <Box py="xl" ta="center">
         <Text size="sm" c="dimmed">
-          No networks or VMs in this scope. Select a cluster and namespace, or
-          create a VPC / launch a VM.
+          No networks or VMs in this scope. Select a cluster and namespace, or create a
+          VPC / launch a VM.
         </Text>
       </Box>
     );
   }
 
-  const dimmed = (id: string) =>
-    related != null && !related.nodeIds.has(id) ? 0.22 : 1;
+  const dimmedNetwork = (id: string) =>
+    related != null && !related.networkIds.has(id) ? 0.22 : 1;
+  const dimmedVm = (id: string) => (related != null && !related.vmIds.has(id) ? 0.22 : 1);
   const edgeOpacity = (id: string) => {
     if (!related) return 0.55;
     return related.edgeIds.has(id) ? 0.95 : 0.08;
@@ -264,23 +271,21 @@ export function NetworkGraph({
         <Text size="xs" c="dimmed" tt="uppercase" style={{ letterSpacing: "0.06em" }}>
           Legend
         </Text>
-        {(Object.keys(KIND_COLORS) as TopologyNetworkNode["kind"][]).map(
-          (kind) => (
-            <Group key={kind} gap={6}>
-              <Box
-                w={10}
-                h={10}
-                style={{
-                  borderRadius: 2,
-                  background: KIND_COLORS[kind],
-                }}
-              />
-              <Text size="xs" c="dimmed">
-                {KIND_LABELS[kind]}
-              </Text>
-            </Group>
-          ),
-        )}
+        {(Object.keys(KIND_COLORS) as TopologyNetworkNode["kind"][]).map((kind) => (
+          <Group key={kind} gap={6}>
+            <Box
+              w={10}
+              h={10}
+              style={{
+                borderRadius: 2,
+                background: KIND_COLORS[kind],
+              }}
+            />
+            <Text size="xs" c="dimmed">
+              {KIND_LABELS[kind]}
+            </Text>
+          </Group>
+        ))}
         <Group gap={6}>
           <Box
             w={16}
@@ -397,8 +402,7 @@ export function NetworkGraph({
             const isPortForward = e.role === "portforward";
             const isHttpRoute = e.role === "httproute";
             const isLoadBalancer = e.role === "loadbalancer";
-            const fromRightCol =
-              net != null && RIGHT_COL_KINDS.has(net.kind);
+            const fromRightCol = net != null && RIGHT_COL_KINDS.has(net.kind);
             // Fan FIP / PF / HTTPRoute / LB so they don't sit on attachment edges.
             const curveBias = isFloating
               ? -22
@@ -449,7 +453,7 @@ export function NetworkGraph({
             if (!pos) return null;
             const href = networkHref(n);
             const color = KIND_COLORS[n.kind];
-            const opacity = dimmed(n.id);
+            const opacity = dimmedNetwork(n.id);
             return (
               <g
                 key={n.id}
@@ -475,7 +479,11 @@ export function NetworkGraph({
               >
                 <title>
                   {n.name}
-                  {n.namespace ? ` · ${n.namespace}` : ""}
+                  {n.kind === "transitgateway"
+                    ? " · cluster-scoped"
+                    : n.namespace
+                      ? ` · ${n.namespace}`
+                      : ""}
                   {n.cluster ? ` · ${n.cluster}` : ""}
                 </title>
                 <rect
@@ -489,14 +497,7 @@ export function NetworkGraph({
                   strokeWidth={hoverId === n.id ? 2 : 1.25}
                   strokeDasharray={n.exists === false ? "4 3" : undefined}
                 />
-                <rect
-                  x={pos.x}
-                  y={pos.y}
-                  width={4}
-                  height={NODE_H}
-                  rx={2}
-                  fill={color}
-                />
+                <rect x={pos.x} y={pos.y} width={4} height={NODE_H} rx={2} fill={color} />
                 <text
                   x={pos.x + 14}
                   y={pos.y + 20}
@@ -524,7 +525,7 @@ export function NetworkGraph({
             const pos = layout.vmLayout.get(v.id);
             if (!pos) return null;
             const stroke = STATUS_STROKE[v.status] ?? "#495057";
-            const opacity = dimmed(v.id);
+            const opacity = dimmedVm(v.id);
             const href = vmPath(v);
             return (
               <g
@@ -588,15 +589,9 @@ export function NetworkGraph({
                   fontFamily="inherit"
                 >
                   {v.floatingIpv4?.length
-                    ? truncate(
-                        `${v.status} · ${v.floatingIpv4.join(", ")}`,
-                        28,
-                      )
+                    ? truncate(`${v.status} · ${v.floatingIpv4.join(", ")}`, 28)
                     : v.httpRouteHosts?.length
-                      ? truncate(
-                          `${v.status} · ${v.httpRouteHosts.join(", ")}`,
-                          28,
-                        )
+                      ? truncate(`${v.status} · ${v.httpRouteHosts.join(", ")}`, 28)
                       : v.loadBalancerAddresses?.length
                         ? truncate(
                             `${v.status} · ${v.loadBalancerAddresses.join(", ")}`,
@@ -638,9 +633,7 @@ function HoverSummary({
 
   if (net) {
     const attachEdges = edges.filter(
-      (e) =>
-        e.networkId === hoverId &&
-        (e.role == null || e.role === "attachment"),
+      (e) => e.networkId === hoverId && (e.role == null || e.role === "attachment"),
     );
     const floatEdges = edges.filter(
       (e) => e.networkId === hoverId && e.role === "floating",
@@ -651,9 +644,7 @@ function HoverSummary({
     const lbEdges = edges.filter(
       (e) => e.networkId === hoverId && e.role === "loadbalancer",
     );
-    const attached = attachEdges
-      .map((e) => vmById.get(e.vmId)?.name)
-      .filter(Boolean);
+    const attached = attachEdges.map((e) => vmById.get(e.vmId)?.name).filter(Boolean);
     const floatLabels = floatEdges
       .map((e) => e.label ?? vmById.get(e.vmId)?.name)
       .filter(Boolean);
@@ -670,8 +661,7 @@ function HoverSummary({
           .filter(Boolean) as string[],
       ),
     ];
-    const isExposure =
-      net.kind === "httproute" || net.kind === "loadbalancer";
+    const isExposure = net.kind === "httproute" || net.kind === "loadbalancer";
     return (
       <Group gap="xs" wrap="wrap">
         <Badge
@@ -680,13 +670,15 @@ function HoverSummary({
           color={
             net.kind === "vpc"
               ? "teal"
-              : net.kind === "pod"
-                ? "gray"
-                : net.kind === "httproute"
-                  ? "grape"
-                  : net.kind === "loadbalancer"
-                    ? "cyan"
-                    : "blue"
+              : net.kind === "transitgateway"
+                ? "pink"
+                : net.kind === "pod"
+                  ? "gray"
+                  : net.kind === "httproute"
+                    ? "grape"
+                    : net.kind === "loadbalancer"
+                      ? "cyan"
+                      : "blue"
           }
         >
           {KIND_LABELS[net.kind]}
@@ -695,7 +687,9 @@ function HoverSummary({
           {net.name}
         </Text>
         <Text size="xs" c="dimmed">
-          {net.namespace} · {net.cluster}
+          {net.kind === "transitgateway"
+            ? `cluster-scoped · ${net.cluster}`
+            : `${net.namespace} · ${net.cluster}`}
         </Text>
         {isExposure ? (
           <Text size="xs" c="dimmed">
@@ -706,12 +700,17 @@ function HoverSummary({
               : ""}
             {exposureVmNames.length > 8 ? "…" : ""}
           </Text>
+        ) : net.kind === "transitgateway" ? (
+          <Text size="xs" c="dimmed">
+            → {attached.length} attachment
+            {attached.length === 1 ? "" : "s"}
+            {attached.length > 0 ? `: ${attached.slice(0, 8).join(", ")}` : ""}
+            {attached.length > 8 ? "…" : ""}
+          </Text>
         ) : (
           <Text size="xs" c="dimmed">
             → {attached.length} VM{attached.length === 1 ? "" : "s"}
-            {attached.length > 0
-              ? `: ${attached.slice(0, 8).join(", ")}`
-              : ""}
+            {attached.length > 0 ? `: ${attached.slice(0, 8).join(", ")}` : ""}
             {attached.length > 8 ? "…" : ""}
           </Text>
         )}
@@ -751,33 +750,25 @@ function HoverSummary({
 
   if (vm) {
     const attachEdges = edges.filter(
-      (e) =>
-        e.vmId === hoverId && (e.role == null || e.role === "attachment"),
+      (e) => e.vmId === hoverId && (e.role == null || e.role === "attachment"),
     );
-    const floatEdges = edges.filter(
-      (e) => e.vmId === hoverId && e.role === "floating",
-    );
+    const floatEdges = edges.filter((e) => e.vmId === hoverId && e.role === "floating");
     const httpRouteEdges = edges.filter(
       (e) => e.vmId === hoverId && e.role === "httproute",
     );
-    const lbEdges = edges.filter(
-      (e) => e.vmId === hoverId && e.role === "loadbalancer",
-    );
+    const lbEdges = edges.filter((e) => e.vmId === hoverId && e.role === "loadbalancer");
     const nets = attachEdges
       .map((e) => networkById.get(e.networkId)?.name)
       .filter(Boolean);
-    const floats =
-      vm.floatingIpv4?.length
-        ? vm.floatingIpv4
-        : floatEdges.map((e) => e.label).filter(Boolean);
-    const httpRouteHosts =
-      vm.httpRouteHosts?.length
-        ? vm.httpRouteHosts
-        : httpRouteEdges.map((e) => e.label).filter(Boolean);
-    const lbAddrs =
-      vm.loadBalancerAddresses?.length
-        ? vm.loadBalancerAddresses
-        : lbEdges.map((e) => e.label).filter(Boolean);
+    const floats = vm.floatingIpv4?.length
+      ? vm.floatingIpv4
+      : floatEdges.map((e) => e.label).filter(Boolean);
+    const httpRouteHosts = vm.httpRouteHosts?.length
+      ? vm.httpRouteHosts
+      : httpRouteEdges.map((e) => e.label).filter(Boolean);
+    const lbAddrs = vm.loadBalancerAddresses?.length
+      ? vm.loadBalancerAddresses
+      : lbEdges.map((e) => e.label).filter(Boolean);
     return (
       <Group gap="xs" wrap="wrap">
         <Badge size="sm" variant="light" color={vm.ready ? "teal" : "gray"}>

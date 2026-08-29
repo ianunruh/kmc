@@ -67,6 +67,7 @@ import {
   KMC_MAX_EXTRA_DISKS,
   KMC_RESERVED_VOLUME_NAMES,
   KMC_RESOURCE_NETWORK,
+  KMC_RESOURCE_TRANSIT_GATEWAY,
   KMC_RESOURCE_VPC,
   KMC_TARGET_KIND_VM,
   MANAGED_BY_LABEL,
@@ -617,6 +618,7 @@ function isVpcNadLabels(labels: Record<string, string>): boolean {
   const resource = labels[KMC_LABEL_RESOURCE];
   if (resource === KMC_RESOURCE_VPC) return true;
   if (resource === KMC_RESOURCE_NETWORK) return false;
+  if (resource === KMC_RESOURCE_TRANSIT_GATEWAY) return false;
   // Legacy: managed VPC NAD before resource label was always set.
   return labels[MANAGED_BY_LABEL] === KMC_MANAGED_BY && labels[KMC_LABEL_VLAN] != null;
 }
