@@ -38,6 +38,20 @@ func newVMUnstructured(namespace, name string) *unstructured.Unstructured {
 	return u
 }
 
+var virtualMachineInstanceGVK = schema.GroupVersionKind{
+	Group:   "kubevirt.io",
+	Version: "v1",
+	Kind:    "VirtualMachineInstance",
+}
+
+func newVMIUnstructured(namespace, name string) *unstructured.Unstructured {
+	u := &unstructured.Unstructured{}
+	u.SetGroupVersionKind(virtualMachineInstanceGVK)
+	u.SetNamespace(namespace)
+	u.SetName(name)
+	return u
+}
+
 // maybeRecreateAppliance tears down the appliance VM + cloud-init Secret when
 // annotation kmc.ianunruh.com/recreate-appliance differs from the last processed
 // nonce in status. Returns (requeued, err): requeued means status was updated
@@ -280,7 +294,7 @@ func (r *RouterReconciler) buildRouterVM(
 	}
 	interfaces := []interface{}{
 		map[string]interface{}{
-			"name": "pod",
+			"name":       "pod",
 			"masquerade": map[string]interface{}{},
 		},
 	}
@@ -387,7 +401,7 @@ func (r *RouterReconciler) buildRouterVM(
 	}
 
 	spec := map[string]interface{}{
-		"runStrategy": runStrategy,
+		"runStrategy":         runStrategy,
 		"dataVolumeTemplates": []interface{}{dvTemplate},
 		"template": map[string]interface{}{
 			"metadata": map[string]interface{}{
@@ -395,7 +409,7 @@ func (r *RouterReconciler) buildRouterVM(
 				"annotations": ann,
 			},
 			"spec": map[string]interface{}{
-				"domain": domain,
+				"domain":   domain,
 				"networks": networks,
 				"volumes": []interface{}{
 					map[string]interface{}{

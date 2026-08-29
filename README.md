@@ -150,7 +150,7 @@ Guest Multus IPs are claimed as namespaced `IPAddress` objects (create = lease; 
 - **Console create:**
   - **Router-backed VPC Multus:** stamps MAC + `dhcp4` netplan only (no pre-claim). Controller allocates the `IPAddress` after the VM exists; Router projects the DHCP lease from MAC.
   - **Static Multus (IPPool / VPC without router):** still pre-claims before create (static netplan needs the address in cloud-init) and stamps annotations.
-- **Controller (`VirtualMachineIPAMReconciler`):** adopts existing claims (sets ownerRef for GC), backfills missing Multus claims (including router-backed DHCP NICs), enriches MAC/hostname, and stamps `kmc.ianunruh.com/ipv4` when empty. Skips router appliances (`role=router`).
+- **Controller (`VirtualMachineIPAMReconciler`):** adopts existing claims (sets ownerRef for GC), backfills missing Multus claims (including router-backed DHCP NICs), enriches MAC/hostname (VM spec, else VMI status for CAPK-style templates with no stamped MAC), and stamps `kmc.ianunruh.com/ipv4` when empty. Skips router appliances (`role=router`).
 
 Requirements:
 
@@ -421,7 +421,7 @@ appliance. Public addresses are reserved via companion `IPAddress` claims
 (FloatingIP / Router). The control plane is removed when the Router CR is deleted.
 
 If the appliance **VirtualMachine** is deleted out-of-band (e.g. from the VMs
-list), open **Routers → detail** — the page shows **VM missing** and a
+list), open **Routers → detail → Appliance** — the page shows **VM missing** and a
 **Recreate appliance VM** form (image, size, SSH key). That updates
 `spec.appliance` and sets annotation `kmc.ianunruh.com/recreate-appliance` to a
 new nonce; the controller deletes the VM + cloud-init Secret (reminting the

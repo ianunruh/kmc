@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -25,17 +26,20 @@ import (
 
 // Guest VM IPAM annotations (console + controller parity).
 const (
-	annotationGuestIPv4    = "kmc.ianunruh.com/ipv4"
+	annotationGuestIPv4     = "kmc.ianunruh.com/ipv4"
 	annotationGuestIPAMPool = "kmc.ianunruh.com/ipam-pool"
 )
 
 // VirtualMachineIPAMReconciler ensures Multus guest IPAddress claims for workload VMs:
 // adopt existing claimRef leases (set ownerRef for GC), backfill missing claims,
-// and stamp ipv4 annotations when empty.
+// enrich MAC/hostname (from VM spec, else VMI status), and stamp ipv4 annotations
+// when empty.
 //
 // Router appliances (role=router) are skipped — gateway/public claims are owned
 // by the Router controller. Console still pre-claims on create for static
 // netplan; this reconciler is the cluster-side source of truth for adopt/GC.
+// CAPK/other templates often omit spec MACs; VMI status is the fallback so
+// router DHCP leases can be projected.
 type VirtualMachineIPAMReconciler struct {
 	client.Client
 	Scheme   *runtime.Scheme
@@ -43,6 +47,7 @@ type VirtualMachineIPAMReconciler struct {
 }
 
 // +kubebuilder:rbac:groups=kubevirt.io,resources=virtualmachines,verbs=get;list;watch;update;patch
+// +kubebuilder:rbac:groups=kubevirt.io,resources=virtualmachineinstances,verbs=get;list;watch
 // +kubebuilder:rbac:groups=kmc.ianunruh.com,resources=ipaddresses,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=kmc.ianunruh.com,resources=ippools,verbs=get;list;watch
 // +kubebuilder:rbac:groups=kmc.ianunruh.com,resources=vpcs,verbs=get;list;watch
@@ -72,6 +77,11 @@ func (r *VirtualMachineIPAMReconciler) Reconcile(ctx context.Context, req ctrl.R
 	}
 	if len(attachments) == 0 {
 		return ctrl.Result{}, nil
+	}
+
+	attachments, macPending, fillErr := r.fillMACsFromVMI(ctx, vm, attachments)
+	if fillErr != nil {
+		return ctrl.Result{}, fillErr
 	}
 
 	// Existing claims for this VM (by claimRef).
@@ -169,10 +179,17 @@ func (r *VirtualMachineIPAMReconciler) Reconcile(ctx context.Context, req ctrl.R
 		r.Recorder.Eventf(vm, corev1.EventTypeNormal, "IPAMBound",
 			"ensured %d Multus IPAddress claim(s)", len(ensuredAddrs))
 	}
+	if macPending {
+		// VMI not up yet or status.interfaces not populated; lease projection
+		// needs spec.interface.mac.
+		return ctrl.Result{RequeueAfter: 5 * time.Second}, nil
+	}
 	return ctrl.Result{}, nil
 }
 
 type multusAttachment struct {
+	// KubeVirt interface/network name (e.g. vpc, net1)
+	InterfaceName string
 	// Multus network name as on the VM (may be bare or ns/name)
 	NetworkName string
 	// Guest NIC MAC when stamped on the interface
@@ -216,11 +233,71 @@ func multusAttachmentsFromVM(vm *unstructured.Unstructured) ([]multusAttachment,
 			continue
 		}
 		out = append(out, multusAttachment{
-			NetworkName: networkName,
-			MAC:         macByNet[netName],
+			InterfaceName: netName,
+			NetworkName:   networkName,
+			MAC:           macByNet[netName],
 		})
 	}
 	return out, nil
+}
+
+// fillMACsFromVMI copies guest MACs from VMI status onto attachments that
+// have none on the VM spec (CAPK and other templates). pending is true when
+// any Multus NIC still lacks a MAC (VMI missing or interface not reported).
+func (r *VirtualMachineIPAMReconciler) fillMACsFromVMI(
+	ctx context.Context,
+	vm *unstructured.Unstructured,
+	attachments []multusAttachment,
+) ([]multusAttachment, bool, error) {
+	need := false
+	for _, att := range attachments {
+		if att.MAC == "" {
+			need = true
+			break
+		}
+	}
+	if !need {
+		return attachments, false, nil
+	}
+
+	vmi := newVMIUnstructured(vm.GetNamespace(), vm.GetName())
+	if err := r.Get(ctx, client.ObjectKey{Namespace: vm.GetNamespace(), Name: vm.GetName()}, vmi); err != nil {
+		if apierrors.IsNotFound(err) {
+			return attachments, true, nil
+		}
+		return attachments, false, err
+	}
+
+	ifaces, _, err := unstructured.NestedSlice(vmi.Object, "status", "interfaces")
+	if err != nil {
+		return attachments, true, nil
+	}
+	macByIface := map[string]string{}
+	for _, raw := range ifaces {
+		m, ok := raw.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		name, _ := m["name"].(string)
+		mac, _ := m["mac"].(string)
+		mac = strings.ToLower(strings.TrimSpace(mac))
+		if name != "" && mac != "" {
+			macByIface[name] = mac
+		}
+	}
+
+	pending := false
+	for i := range attachments {
+		if attachments[i].MAC != "" {
+			continue
+		}
+		if mac := macByIface[attachments[i].InterfaceName]; mac != "" {
+			attachments[i].MAC = mac
+			continue
+		}
+		pending = true
+	}
+	return attachments, pending, nil
 }
 
 func poolKey(kind, name string) string {
@@ -501,13 +578,25 @@ func (r *VirtualMachineIPAMReconciler) stampIPv4Annotations(
 // SetupWithManager registers the controller.
 func (r *VirtualMachineIPAMReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	vm := newVMUnstructured("", "")
+	vmi := newVMIUnstructured("", "")
 	return ctrl.NewControllerManagedBy(mgr).
 		// Watch VirtualMachines (unstructured GVK)
 		For(vm).
+		// CAPK guests get MACs on the VMI, not the VM spec.
+		Watches(vmi, handler.EnqueueRequestsFromMapFunc(r.mapVMIToVM)).
 		// Reconcile when a claim changes (MAC / delete)
 		Watches(&kmcv1alpha1.IPAddress{}, handler.EnqueueRequestsFromMapFunc(r.mapIPAddressToVM)).
 		Named("virtualmachine-ipam").
 		Complete(r)
+}
+
+func (r *VirtualMachineIPAMReconciler) mapVMIToVM(_ context.Context, obj client.Object) []reconcile.Request {
+	if obj == nil || obj.GetName() == "" {
+		return nil
+	}
+	return []reconcile.Request{{
+		NamespacedName: types.NamespacedName{Namespace: obj.GetNamespace(), Name: obj.GetName()},
+	}}
 }
 
 func (r *VirtualMachineIPAMReconciler) mapIPAddressToVM(ctx context.Context, obj client.Object) []reconcile.Request {

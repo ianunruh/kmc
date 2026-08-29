@@ -3,6 +3,7 @@ package controller
 import (
 	"context"
 	"testing"
+	"time"
 
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -49,6 +50,17 @@ func testVM(ns, name string, multusNetwork, mac string) *unstructured.Unstructur
 	_ = unstructured.SetNestedSlice(vm.Object, []interface{}{iface},
 		"spec", "template", "spec", "domain", "devices", "interfaces")
 	return vm
+}
+
+func testVMI(ns, name, iface, mac string) *unstructured.Unstructured {
+	vmi := newVMIUnstructured(ns, name)
+	_ = unstructured.SetNestedSlice(vmi.Object, []interface{}{
+		map[string]interface{}{
+			"name": iface,
+			"mac":  mac,
+		},
+	}, "status", "interfaces")
+	return vmi
 }
 
 func TestVirtualMachineIPAM_BackfillClaim(t *testing.T) {
@@ -186,5 +198,81 @@ func TestVirtualMachineIPAM_SkipRouter(t *testing.T) {
 	_ = c.List(context.Background(), &list)
 	if len(list.Items) != 0 {
 		t.Fatalf("router VM should skip IPAM, got %d claims", len(list.Items))
+	}
+}
+
+func TestVirtualMachineIPAM_MACFromVMIStatus(t *testing.T) {
+	scheme := vmIPAMScheme(t)
+	vpc := &kmcv1alpha1.VPC{
+		ObjectMeta: metav1.ObjectMeta{Name: "app-net", Namespace: "default"},
+		Spec: kmcv1alpha1.VPCSpec{
+			VLANPoolRef: corev1.LocalObjectReference{Name: "default"},
+			CIDR:        "10.40.1.0/24",
+			Gateway:     "10.40.1.1",
+		},
+	}
+	vm := testVM("default", "web", "app-net", "")
+	vmi := testVMI("default", "web", "net1", "82:4E:BA:E6:89:C8")
+	claim := &kmcv1alpha1.IPAddress{
+		ObjectMeta: metav1.ObjectMeta{Name: "10-40-1-20", Namespace: "default"},
+		Spec: kmcv1alpha1.IPAddressSpec{
+			Address:      "10.40.1.20",
+			PrefixLength: 24,
+			PoolRef:      kmcv1alpha1.PoolReference{Kind: "VPC", Name: "app-net"},
+			ClaimRef: &corev1.ObjectReference{
+				APIVersion: "kubevirt.io/v1",
+				Kind:       "VirtualMachine",
+				Namespace:  "default",
+				Name:       "web",
+			},
+			Interface: &kmcv1alpha1.InterfaceBinding{Hostname: "web"},
+		},
+	}
+
+	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(vpc, vm, vmi, claim).Build()
+	r := &VirtualMachineIPAMReconciler{Client: c, Scheme: scheme}
+
+	res, err := r.Reconcile(context.Background(), ctrl.Request{
+		NamespacedName: types.NamespacedName{Namespace: "default", Name: "web"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.RequeueAfter != 0 {
+		t.Fatalf("requeue = %s, want 0 once VMI MAC is known", res.RequeueAfter)
+	}
+
+	var got kmcv1alpha1.IPAddress
+	if err := c.Get(context.Background(), client.ObjectKey{Namespace: "default", Name: "10-40-1-20"}, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Spec.Interface == nil || got.Spec.Interface.MAC != "82:4e:ba:e6:89:c8" {
+		t.Fatalf("expected VMI status MAC, got %+v", got.Spec.Interface)
+	}
+}
+
+func TestVirtualMachineIPAM_RequeueWhenVMIMissing(t *testing.T) {
+	scheme := vmIPAMScheme(t)
+	vpc := &kmcv1alpha1.VPC{
+		ObjectMeta: metav1.ObjectMeta{Name: "app-net", Namespace: "default"},
+		Spec: kmcv1alpha1.VPCSpec{
+			VLANPoolRef: corev1.LocalObjectReference{Name: "default"},
+			CIDR:        "10.40.1.0/24",
+			Gateway:     "10.40.1.1",
+		},
+	}
+	vm := testVM("default", "web", "app-net", "")
+
+	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(vpc, vm).Build()
+	r := &VirtualMachineIPAMReconciler{Client: c, Scheme: scheme}
+
+	res, err := r.Reconcile(context.Background(), ctrl.Request{
+		NamespacedName: types.NamespacedName{Namespace: "default", Name: "web"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.RequeueAfter != 5*time.Second {
+		t.Fatalf("requeue = %s, want 5s", res.RequeueAfter)
 	}
 }
