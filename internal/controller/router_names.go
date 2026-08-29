@@ -20,40 +20,12 @@ func validateRouterSpec(obj *kmcv1alpha1.Router) error {
 	if name == "" || len(name) > 63 || !dns1123Label.MatchString(name) {
 		return fmt.Errorf("metadata.name must be a DNS-1123 label (≤63 chars)")
 	}
-	if len(obj.Spec.VPCs) == 0 {
-		return fmt.Errorf("spec.vpcs requires at least one attachment")
-	}
-	seen := make(map[string]struct{}, len(obj.Spec.VPCs))
-	for i, att := range obj.Spec.VPCs {
-		n := strings.TrimSpace(att.Name)
-		if n == "" {
-			return fmt.Errorf("spec.vpcs[%d].name is required", i)
-		}
-		if ns := strings.TrimSpace(att.Namespace); ns != "" && !dns1123Label.MatchString(ns) {
-			return fmt.Errorf("spec.vpcs[%d].namespace must be a DNS-1123 label", i)
-		}
-		key := vpcKey(vpcAttachmentNamespace(obj, att), n)
-		if _, ok := seen[key]; ok {
-			return fmt.Errorf("spec.vpcs: duplicate VPC %q", key)
-		}
-		seen[key] = struct{}{}
-		if gw := strings.TrimSpace(att.Gateway); gw != "" {
-			if err := ipam.ValidateIPv4Address(gw); err != nil {
-				return fmt.Errorf("spec.vpcs[%d].gateway: %w", i, err)
-			}
-		}
-	}
-	budget := len(obj.Spec.VPCs)
 	if obj.Spec.External != nil && strings.TrimSpace(obj.Spec.External.MultusNetwork) != "" {
-		budget++
 		if addr := strings.TrimSpace(obj.Spec.External.Address); addr != "" {
 			if err := ipam.ValidateIPv4Address(addr); err != nil {
 				return fmt.Errorf("spec.external.address: %w", err)
 			}
 		}
-	}
-	if budget > kmcv1alpha1.MaxMultusAttachments {
-		return fmt.Errorf("at most %d Multus NICs (VPCs + optional external) are supported", kmcv1alpha1.MaxMultusAttachments)
 	}
 
 	app := obj.Spec.Appliance
@@ -107,13 +79,6 @@ func routerApplianceLabels(routerName string) map[string]string {
 // policyConfigMapName is an alias for package-local use.
 func policyConfigMapName(routerName string) string {
 	return rt.ConfigMapName(routerName)
-}
-
-func vpcAttachmentNamespace(obj *kmcv1alpha1.Router, att kmcv1alpha1.RouterVPCAttachment) string {
-	if ns := strings.TrimSpace(att.Namespace); ns != "" {
-		return ns
-	}
-	return strings.TrimSpace(obj.Namespace)
 }
 
 func vpcKey(namespace, name string) string {

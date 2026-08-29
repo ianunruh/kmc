@@ -48,6 +48,7 @@ type RouterReconciler struct {
 // +kubebuilder:rbac:groups=kmc.ianunruh.com,resources=routers,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=kmc.ianunruh.com,resources=routers/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups=kmc.ianunruh.com,resources=routers/finalizers,verbs=update
+// +kubebuilder:rbac:groups=kmc.ianunruh.com,resources=routerattachments,verbs=get;list;watch
 // +kubebuilder:rbac:groups=kmc.ianunruh.com,resources=vpcs,verbs=get;list;watch
 // +kubebuilder:rbac:groups=kmc.ianunruh.com,resources=vpcs/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups=kmc.ianunruh.com,resources=ipaddresses,verbs=get;list;watch;create;update;patch;delete
@@ -402,6 +403,8 @@ func (r *RouterReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		Watches(&kmcv1alpha1.IPAddress{}, handler.EnqueueRequestsFromMapFunc(r.mapIPAddressToRouter),
 			builder.WithPredicates()).
 		Watches(&kmcv1alpha1.TransitGateway{}, handler.EnqueueRequestsFromMapFunc(r.mapTGWToRouter)).
+		Watches(&kmcv1alpha1.RouterAttachment{}, handler.EnqueueRequestsFromMapFunc(r.mapAttachmentToRouter)).
+		Watches(&kmcv1alpha1.VPC{}, handler.EnqueueRequestsFromMapFunc(r.mapVPCToRouter)).
 		Complete(r)
 }
 
@@ -499,26 +502,58 @@ func (r *RouterReconciler) mapTGWToRouter(_ context.Context, obj client.Object) 
 	return reqs
 }
 
+func (r *RouterReconciler) mapAttachmentToRouter(_ context.Context, obj client.Object) []reconcile.Request {
+	att, ok := obj.(*kmcv1alpha1.RouterAttachment)
+	if !ok {
+		return nil
+	}
+	name := strings.TrimSpace(att.Spec.RouterRef.Name)
+	if name == "" {
+		return nil
+	}
+	ns := attachmentRouterNamespace(att)
+	if ns == "" {
+		return nil
+	}
+	return []reconcile.Request{{
+		NamespacedName: types.NamespacedName{Namespace: ns, Name: name},
+	}}
+}
+
+func (r *RouterReconciler) mapVPCToRouter(ctx context.Context, obj client.Object) []reconcile.Request {
+	vpc, ok := obj.(*kmcv1alpha1.VPC)
+	if !ok {
+		return nil
+	}
+	return r.routersForVPC(ctx, vpc.Namespace, vpc.Name)
+}
+
 func (r *RouterReconciler) routersForVPC(ctx context.Context, namespace, vpcName string) []reconcile.Request {
 	vpcName = strings.TrimSpace(vpcName)
 	if vpcName == "" {
 		return nil
 	}
-	var list kmcv1alpha1.RouterList
-	if err := r.List(ctx, &list); err != nil {
+	atts, err := listAttachmentsForVPC(ctx, r.Client, namespace, vpcName)
+	if err != nil {
 		return nil
 	}
 	var reqs []reconcile.Request
-	for i := range list.Items {
-		rtObj := &list.Items[i]
-		for _, att := range rtObj.Spec.VPCs {
-			if strings.TrimSpace(att.Name) == vpcName && vpcAttachmentNamespace(rtObj, att) == namespace {
-				reqs = append(reqs, reconcile.Request{
-					NamespacedName: types.NamespacedName{Namespace: rtObj.Namespace, Name: rtObj.Name},
-				})
-				break
-			}
+	seen := map[string]struct{}{}
+	for i := range atts {
+		att := &atts[i]
+		rname := strings.TrimSpace(att.Spec.RouterRef.Name)
+		if rname == "" {
+			continue
 		}
+		rns := attachmentRouterNamespace(att)
+		key := rns + "/" + rname
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
+		reqs = append(reqs, reconcile.Request{
+			NamespacedName: types.NamespacedName{Namespace: rns, Name: rname},
+		})
 	}
 	return reqs
 }

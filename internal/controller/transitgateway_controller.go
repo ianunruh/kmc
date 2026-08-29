@@ -37,6 +37,7 @@ type TransitGatewayReconciler struct {
 // +kubebuilder:rbac:groups=kmc.ianunruh.com,resources=transitgateways/finalizers,verbs=update
 // +kubebuilder:rbac:groups=kmc.ianunruh.com,resources=vlanpools,verbs=get;list;watch
 // +kubebuilder:rbac:groups=kmc.ianunruh.com,resources=routers,verbs=get;list;watch
+// +kubebuilder:rbac:groups=kmc.ianunruh.com,resources=routerattachments,verbs=get;list;watch
 // +kubebuilder:rbac:groups=kmc.ianunruh.com,resources=vpcs,verbs=get;list;watch
 // +kubebuilder:rbac:groups=kmc.ianunruh.com,resources=ipaddresses,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=k8s.cni.cncf.io,resources=network-attachment-definitions,verbs=get;list;watch;create;update;patch;delete
@@ -263,10 +264,19 @@ func advertisedPrefixes(ctx context.Context, c client.Client, rtObj *kmcv1alpha1
 		out = append(out, cidr)
 		return nil
 	}
-	for _, att := range rtObj.Spec.VPCs {
-		ns := vpcAttachmentNamespace(rtObj, att)
+	atts, err := listAttachmentsForRouter(ctx, c, rtObj)
+	if err != nil {
+		return nil, err
+	}
+	for i := range atts {
+		att := &atts[i]
+		ns := strings.TrimSpace(att.Namespace)
+		if ns == "" {
+			ns = rtObj.Namespace
+		}
+		name := attachmentVPCName(att)
 		var vpc kmcv1alpha1.VPC
-		if err := c.Get(ctx, client.ObjectKey{Namespace: ns, Name: strings.TrimSpace(att.Name)}, &vpc); err != nil {
+		if err := c.Get(ctx, client.ObjectKey{Namespace: ns, Name: name}, &vpc); err != nil {
 			if apierrors.IsNotFound(err) {
 				continue
 			}
@@ -649,8 +659,23 @@ func (r *TransitGatewayReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&kmcv1alpha1.TransitGateway{}).
 		Watches(&kmcv1alpha1.Router{}, handler.EnqueueRequestsFromMapFunc(r.mapRouterToTGW)).
+		Watches(&kmcv1alpha1.RouterAttachment{}, handler.EnqueueRequestsFromMapFunc(r.mapAttachmentToTGW)).
 		Named("transitgateway").
 		Complete(r)
+}
+
+func (r *TransitGatewayReconciler) mapAttachmentToTGW(ctx context.Context, obj client.Object) []reconcile.Request {
+	att, ok := obj.(*kmcv1alpha1.RouterAttachment)
+	if !ok {
+		return nil
+	}
+	name := strings.TrimSpace(att.Spec.RouterRef.Name)
+	if name == "" {
+		return nil
+	}
+	return r.mapRouterToTGW(ctx, &kmcv1alpha1.Router{
+		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: attachmentRouterNamespace(att)},
+	})
 }
 
 func (r *TransitGatewayReconciler) mapRouterToTGW(ctx context.Context, obj client.Object) []reconcile.Request {

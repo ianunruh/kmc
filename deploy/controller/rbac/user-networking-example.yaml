@@ -1,4 +1,4 @@
-# Example RBAC for tenant networking CRs (VPC, IPAddress, FloatingIP, PortForward).
+# Example RBAC for tenant networking CRs (VPC, Router, RouterAttachment, IPAddress, FloatingIP, PortForward).
 # Cluster-scoped pools (VLANPool, IPPool) are read-only for tenants; operators create them.
 #
 #   kubectl apply -f deploy/controller/rbac/user-networking-example.yaml
@@ -17,7 +17,7 @@ rules:
     verbs: ["get", "list", "watch"]
   # Tenant networking
   - apiGroups: ["kmc.ianunruh.com"]
-    resources: ["vpcs", "ipaddresses", "floatingips", "portforwards", "routers"]
+    resources: ["vpcs", "ipaddresses", "floatingips", "portforwards", "routers", "routerattachments"]
     verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
 ---
 # Example namespace binding:

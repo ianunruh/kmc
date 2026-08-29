@@ -77,12 +77,28 @@ func (r *RouterReconciler) resolveAndClaimInterfaces(ctx context.Context, obj *k
 		macByVPC[vpcKey(ns, iface.VPC)] = strings.ToLower(iface.MAC)
 	}
 
-	out := make([]resolvedInterface, 0, len(obj.Spec.VPCs))
-	seenCIDRs := map[string]struct{}{}
+	atts, err := listAttachmentsForRouter(ctx, r.Client, obj)
+	if err != nil {
+		return nil, err
+	}
 
-	for _, att := range obj.Spec.VPCs {
-		vpcName := strings.TrimSpace(att.Name)
-		vpcNS := vpcAttachmentNamespace(obj, att)
+	out := make([]resolvedInterface, 0, len(atts))
+	seenCIDRs := map[string]struct{}{}
+	seenVPCs := map[string]struct{}{}
+
+	for i := range atts {
+		att := &atts[i]
+		vpcName := attachmentVPCName(att)
+		vpcNS := strings.TrimSpace(att.Namespace)
+		if vpcNS == "" {
+			vpcNS = obj.Namespace
+		}
+		key := vpcKey(vpcNS, vpcName)
+		if _, ok := seenVPCs[key]; ok {
+			return nil, fmt.Errorf("duplicate RouterAttachment for VPC %s", key)
+		}
+		seenVPCs[key] = struct{}{}
+
 		cidr, vpcGateway, err := r.loadVPCNetwork(ctx, vpcNS, vpcName)
 		if err != nil {
 			return nil, err
@@ -95,7 +111,7 @@ func (r *RouterReconciler) resolveAndClaimInterfaces(ctx context.Context, obj *k
 		}
 		seenCIDRs[cidr] = struct{}{}
 
-		gateway := strings.TrimSpace(att.Gateway)
+		gateway := strings.TrimSpace(att.Spec.Gateway)
 		if gateway == "" {
 			gateway = strings.TrimSpace(vpcGateway)
 		}

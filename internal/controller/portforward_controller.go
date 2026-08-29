@@ -186,12 +186,11 @@ func (r *PortForwardReconciler) mapRouterToPortForwards(ctx context.Context, obj
 	if !ok {
 		return nil
 	}
-	vpcs := map[string]struct{}{}
-	for _, att := range rt.Spec.VPCs {
-		if n := strings.TrimSpace(att.Name); n != "" {
-			vpcs[n] = struct{}{}
-		}
+	atts, err := listAttachmentsForRouter(ctx, r.Client, rt)
+	if err != nil {
+		return nil
 	}
+	vpcs := routerVPCNamesInNamespace(rt, atts, rt.Namespace)
 	var list kmcv1alpha1.PortForwardList
 	if err := r.List(ctx, &list, client.InNamespace(rt.Namespace)); err != nil {
 		return nil

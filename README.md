@@ -8,7 +8,7 @@ Polyglot monorepo:
 | **Controller** | `cmd/`, `api/`, `internal/` | In-cluster Go reconcilers (`IPAddress`, `VPC`, pools, FIP/PF, …) |
 | **Deploy** | `deploy/` | Cluster manifests (impersonator SA, controller) |
 
-Networking control plane is the Go controller and CRDs under `kmc.ianunruh.com/v1alpha1`. The console is a multi-cluster client: it creates/patches/deletes `VPC`, `Router`, `FloatingIP`, `PortForward`, and `IPAddress` objects (and still builds guest VMs + cloud-init). Multus NADs (VPC), router policy ConfigMaps, appliances, VLAN assignment, and FIP/router IP claims are owned by the controller. Guest Multus free-address selection still runs in the console before VM create (create-with-address `IPAddress` lease); inventory is `IPAddress` CRs only.
+Networking control plane is the Go controller and CRDs under `kmc.ianunruh.com/v1alpha1`. The console is a multi-cluster client: it creates/patches/deletes `VPC`, `Router`, `RouterAttachment`, `FloatingIP`, `PortForward`, and `IPAddress` objects (and still builds guest VMs + cloud-init). Multus NADs (VPC), router policy ConfigMaps, appliances, VLAN assignment, and FIP/router IP claims are owned by the controller. Guest Multus free-address selection still runs in the console before VM create (create-with-address `IPAddress` lease); inventory is `IPAddress` CRs only.
 
 ## Stack
 
@@ -93,6 +93,7 @@ make controller-run   # --leader-elect=false
 | **FloatingIP** | Namespaced | `fip` | Public float hold/associate; owns companion `IPAddress` claim; Router projects SNAT/DNAT |
 | **PortForward** | Namespaced | `pf` | Port DNAT rule (Router projects into policy) |
 | **Router** | Namespaced | `rtr` | Shared router: policy ConfigMap, agent RBAC, gateway claims, KubeVirt appliance |
+| **RouterAttachment** | Namespaced | `rtratt` | Join a VPC to a Router (private NIC + DHCP/DNS); lives in the VPC namespace |
 | **TransitGateway** | Cluster | `tgw` | Shared VLAN + per-router IPs + propagated routes (AWS TGW analogue); optional `spec.qos.paths` pairwise WAN delay via `tc netem` |
 
 **Router CR** (`routers.kmc.ianunruh.com`, shortName `rtr`) is implemented in the Go controller. It owns:
@@ -101,13 +102,13 @@ make controller-run   # --leader-elect=false
 - Agent ServiceAccount / Role / RoleBinding
 - Gateway (and optional public) `IPAddress` claims
 - KubeVirt appliance VirtualMachine + cloud-init Secret
-- VPC NAD annotation `kmc.ianunruh.com/router` (mirrored to `VPC.status.routerRef`)
+- VPC NAD annotation `kmc.ianunruh.com/router` (mirrored to `VPC.status.routerRef` when a RouterAttachment is programmed)
 
 Policy projection:
 
 | Source | Policy field |
 |--------|----------------|
-| `Router.spec.vpcs` + gateway claims | `interfaces[]` (optional `namespace` for cross-ns VPC attach) |
+| `RouterAttachment` + gateway claims | `interfaces[]` (attachment lives in the VPC namespace; `spec.routerRef.namespace` for cross-ns) |
 | `Router.spec.external` | `external` |
 | `TransitGateway` attachments | `transit[]` (NIC + routes + optional pairwise `qos`; no DHCP) |
 | `IPAddress` on attached VPC with `spec.interface.mac` | `leases[]` |
@@ -116,7 +117,9 @@ Policy projection:
 
 `FloatingIP` / `PortForward` set `status.programmed` when the Router has rendered policy, and Ready when the agent reports Ready.
 
-**Console:** Creates the CR only (no ConfigMap/VM orchestration). List/detail pages read CR status (and project leases from `IPAddress` / FIP / PF lists).
+**RouterAttachment CR** (`routerattachments.kmc.ianunruh.com`, shortName `rtratt`) is the join between a Router and a VPC. Create it in the VPC namespace. Cross-namespace (AZ VPC → region router): set `spec.routerRef.namespace`. A VPC may have at most one attachment.
+
+**Console:** Creates Router + RouterAttachment CRs only (no ConfigMap/VM orchestration). Attach/detach is create/delete of `RouterAttachment`. List/detail pages read CR status (and project leases from `IPAddress` / FIP / PF lists).
 
 Controller flags for appliance cloud-init (pod NIC routes):
 
@@ -139,7 +142,7 @@ kubectl apply -f deploy/controller/examples/router.yaml
 kubectl apply -f deploy/controller/examples/transitgateway.yaml
 
 kubectl get vlanpool,ippool,tgw
-kubectl get vpc,ipaddr,fip,pf,rtr -A
+kubectl get vpc,ipaddr,fip,pf,rtr,rtratt -A
 ```
 
 `IPAddress` / `FloatingIP` recommended object name: IPv4 with dots → dashes (`10.40.1.20` → `10-40-1-20`) so concurrent creates collide with HTTP 409.

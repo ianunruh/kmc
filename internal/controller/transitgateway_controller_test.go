@@ -56,17 +56,11 @@ func TestTransitGatewayReconcile_AllocatesAndAttaches(t *testing.T) {
 	}
 	ordR := &kmcv1alpha1.Router{
 		ObjectMeta: metav1.ObjectMeta{Name: "ord", Namespace: "k8s-ord", UID: "ord-uid", Generation: 1},
-		Spec: kmcv1alpha1.RouterSpec{
-			VPCs:      []kmcv1alpha1.RouterVPCAttachment{{Name: "ord"}},
-			Appliance: app,
-		},
+		Spec:       kmcv1alpha1.RouterSpec{Appliance: app},
 	}
 	iadR := &kmcv1alpha1.Router{
 		ObjectMeta: metav1.ObjectMeta{Name: "iad", Namespace: "k8s-iad-a", UID: "iad-uid", Generation: 1},
-		Spec: kmcv1alpha1.RouterSpec{
-			VPCs:      []kmcv1alpha1.RouterVPCAttachment{{Name: "iad-a"}},
-			Appliance: app,
-		},
+		Spec:       kmcv1alpha1.RouterSpec{Appliance: app},
 	}
 	controllerutil.AddFinalizer(ordR, kmcv1alpha1.RouterFinalizer)
 	controllerutil.AddFinalizer(iadR, kmcv1alpha1.RouterFinalizer)
@@ -116,7 +110,10 @@ func TestTransitGatewayReconcile_AllocatesAndAttaches(t *testing.T) {
 			&kmcv1alpha1.VPC{},
 			&kmcv1alpha1.VLANPool{},
 		).
-		WithObjects(pool, ordVPC, iadVPC, ordR, iadR, ordNAD, iadNAD, tgw).
+		WithObjects(pool, ordVPC, iadVPC, ordR, iadR, ordNAD, iadNAD, tgw,
+			testRouterAttachment(ordR, "k8s-ord", "ord", ""),
+			testRouterAttachment(iadR, "k8s-iad-a", "iad-a", ""),
+		).
 		Build()
 
 	tg := &TransitGatewayReconciler{Client: c, Scheme: scheme, Recorder: record.NewFakeRecorder(20)}

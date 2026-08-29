@@ -81,9 +81,18 @@ func (r *RouterReconciler) clearAllVPCRouterAnnotations(ctx context.Context, obj
 			return err
 		}
 	}
-	for _, att := range obj.Spec.VPCs {
-		if n := strings.TrimSpace(att.Name); n != "" {
-			if err := r.clearVPCRouterAnnotation(ctx, vpcAttachmentNamespace(obj, att), n, obj); err != nil {
+	atts, err := listAttachmentsForRouter(ctx, r.Client, obj)
+	if err != nil {
+		return err
+	}
+	for i := range atts {
+		att := &atts[i]
+		if n := attachmentVPCName(att); n != "" {
+			ns := strings.TrimSpace(att.Namespace)
+			if ns == "" {
+				ns = obj.Namespace
+			}
+			if err := r.clearVPCRouterAnnotation(ctx, ns, n, obj); err != nil {
 				return err
 			}
 		}

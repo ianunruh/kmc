@@ -30,12 +30,32 @@ func routerTestScheme(t *testing.T) *runtime.Scheme {
 	return s
 }
 
+func testRouterAttachment(router *kmcv1alpha1.Router, vpcNamespace, vpcName, gateway string) *kmcv1alpha1.RouterAttachment {
+	if vpcNamespace == "" {
+		vpcNamespace = router.Namespace
+	}
+	att := &kmcv1alpha1.RouterAttachment{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      vpcName,
+			Namespace: vpcNamespace,
+		},
+		Spec: kmcv1alpha1.RouterAttachmentSpec{
+			RouterRef: kmcv1alpha1.RouterAttachmentRouterRef{Name: router.Name},
+			VPCRef:    corev1.LocalObjectReference{Name: vpcName},
+			Gateway:   gateway,
+		},
+	}
+	if vpcNamespace != router.Namespace {
+		att.Spec.RouterRef.Namespace = router.Namespace
+	}
+	return att
+}
+
 func TestValidateRouterSpec(t *testing.T) {
 	cores := int32(2)
 	base := &kmcv1alpha1.Router{
 		ObjectMeta: metav1.ObjectMeta{Name: "shared", Namespace: "default"},
 		Spec: kmcv1alpha1.RouterSpec{
-			VPCs: []kmcv1alpha1.RouterVPCAttachment{{Name: "app-net"}},
 			Appliance: kmcv1alpha1.RouterApplianceSpec{
 				Image:         kmcv1alpha1.RouterImageRef{Namespace: "vm-images", Name: "ubuntu"},
 				CPUCores:      &cores,
@@ -49,25 +69,42 @@ func TestValidateRouterSpec(t *testing.T) {
 		t.Fatal(err)
 	}
 	bad := base.DeepCopy()
-	bad.Spec.VPCs = nil
+	bad.Spec.Appliance.SSHPublicKeys = nil
 	if err := validateRouterSpec(bad); err == nil {
-		t.Fatal("expected error for empty vpcs")
+		t.Fatal("expected error for empty sshPublicKeys")
 	}
-	dup := base.DeepCopy()
-	dup.Spec.VPCs = []kmcv1alpha1.RouterVPCAttachment{
-		{Name: "app-net"},
-		{Name: "app-net", Namespace: "other"},
+}
+
+func TestValidateRouterAttachmentSpec(t *testing.T) {
+	att := &kmcv1alpha1.RouterAttachment{
+		ObjectMeta: metav1.ObjectMeta{Name: "app-net", Namespace: "default"},
+		Spec: kmcv1alpha1.RouterAttachmentSpec{
+			RouterRef: kmcv1alpha1.RouterAttachmentRouterRef{Name: "shared"},
+			VPCRef:    corev1.LocalObjectReference{Name: "app-net"},
+		},
 	}
-	if err := validateRouterSpec(dup); err != nil {
-		t.Fatalf("same name different namespace should be ok: %v", err)
+	if err := validateRouterAttachmentSpec(att); err != nil {
+		t.Fatal(err)
 	}
-	same := base.DeepCopy()
-	same.Spec.VPCs = []kmcv1alpha1.RouterVPCAttachment{
-		{Name: "app-net"},
-		{Name: "app-net", Namespace: "default"},
+	bad := att.DeepCopy()
+	bad.Spec.RouterRef.Name = ""
+	if err := validateRouterAttachmentSpec(bad); err == nil {
+		t.Fatal("expected error for empty routerRef.name")
 	}
-	if err := validateRouterSpec(same); err == nil {
-		t.Fatal("expected duplicate VPC in router namespace")
+	bad = att.DeepCopy()
+	bad.Spec.VPCRef.Name = ""
+	if err := validateRouterAttachmentSpec(bad); err == nil {
+		t.Fatal("expected error for empty vpcRef.name")
+	}
+	bad = att.DeepCopy()
+	bad.Spec.Gateway = "not-an-ip"
+	if err := validateRouterAttachmentSpec(bad); err == nil {
+		t.Fatal("expected error for invalid gateway")
+	}
+	cross := att.DeepCopy()
+	cross.Spec.RouterRef.Namespace = "region"
+	if err := validateRouterAttachmentSpec(cross); err != nil {
+		t.Fatalf("cross-ns routerRef should be ok: %v", err)
 	}
 }
 
@@ -98,7 +135,6 @@ func TestRouterReconcile_ControlPlaneAndGateway(t *testing.T) {
 			UID:        "router-uid-1",
 		},
 		Spec: kmcv1alpha1.RouterSpec{
-			VPCs: []kmcv1alpha1.RouterVPCAttachment{{Name: "app-net"}},
 			Appliance: kmcv1alpha1.RouterApplianceSpec{
 				Image:         kmcv1alpha1.RouterImageRef{Namespace: "vm-images", Name: "ubuntu"},
 				CPUCores:      &cores,
@@ -109,10 +145,11 @@ func TestRouterReconcile_ControlPlaneAndGateway(t *testing.T) {
 		},
 	}
 	controllerutil.AddFinalizer(router, kmcv1alpha1.RouterFinalizer)
+	att := testRouterAttachment(router, "default", "app-net", "")
 
 	c := fake.NewClientBuilder().WithScheme(scheme).
 		WithStatusSubresource(&kmcv1alpha1.Router{}, &kmcv1alpha1.IPAddress{}, &kmcv1alpha1.VPC{}).
-		WithObjects(vpc, nad, router).
+		WithObjects(vpc, nad, router, att).
 		Build()
 
 	r := &RouterReconciler{
@@ -244,10 +281,6 @@ func TestRouterReconcile_CrossNamespaceVPC(t *testing.T) {
 			Name: "iad", Namespace: "k8s-iad-a", Generation: 1, UID: "router-uid-xns",
 		},
 		Spec: kmcv1alpha1.RouterSpec{
-			VPCs: []kmcv1alpha1.RouterVPCAttachment{
-				{Name: "iad-a"},
-				{Name: "iad-b", Namespace: "k8s-iad-b"},
-			},
 			Appliance: kmcv1alpha1.RouterApplianceSpec{
 				Image:    kmcv1alpha1.RouterImageRef{Namespace: "vm-images", Name: "ubuntu"},
 				CPUCores: &cores, Memory: "1Gi", DiskSize: "10Gi",
@@ -256,10 +289,12 @@ func TestRouterReconcile_CrossNamespaceVPC(t *testing.T) {
 		},
 	}
 	controllerutil.AddFinalizer(router, kmcv1alpha1.RouterFinalizer)
+	localAtt := testRouterAttachment(router, "k8s-iad-a", "iad-a", "")
+	crossAtt := testRouterAttachment(router, "k8s-iad-b", "iad-b", "")
 
 	c := fake.NewClientBuilder().WithScheme(scheme).
 		WithStatusSubresource(&kmcv1alpha1.Router{}, &kmcv1alpha1.IPAddress{}, &kmcv1alpha1.VPC{}).
-		WithObjects(vpc, nad, local, localNAD, guest, router).
+		WithObjects(vpc, nad, local, localNAD, guest, router, localAtt, crossAtt).
 		Build()
 
 	r := &RouterReconciler{Client: c, Scheme: scheme, SkipAppliance: true, Recorder: record.NewFakeRecorder(10)}
@@ -364,7 +399,6 @@ func TestRouterReconcile_ProjectsFloatingIPAndLease(t *testing.T) {
 			Name: "shared", Namespace: "default", Generation: 1, UID: "router-uid-2",
 		},
 		Spec: kmcv1alpha1.RouterSpec{
-			VPCs: []kmcv1alpha1.RouterVPCAttachment{{Name: "app-net"}},
 			Appliance: kmcv1alpha1.RouterApplianceSpec{
 				Image:    kmcv1alpha1.RouterImageRef{Namespace: "vm-images", Name: "ubuntu"},
 				CPUCores: &cores, Memory: "1Gi", DiskSize: "10Gi",
@@ -373,10 +407,11 @@ func TestRouterReconcile_ProjectsFloatingIPAndLease(t *testing.T) {
 		},
 	}
 	controllerutil.AddFinalizer(router, kmcv1alpha1.RouterFinalizer)
+	att := testRouterAttachment(router, "default", "app-net", "")
 
 	c := fake.NewClientBuilder().WithScheme(scheme).
 		WithStatusSubresource(&kmcv1alpha1.Router{}, &kmcv1alpha1.IPAddress{}, &kmcv1alpha1.FloatingIP{}).
-		WithObjects(vpc, nad, guestIP, fip, router).
+		WithObjects(vpc, nad, guestIP, fip, router, att).
 		Build()
 
 	r := &RouterReconciler{Client: c, Scheme: scheme, SkipAppliance: true}
@@ -416,13 +451,14 @@ func TestFloatingIPReady_WhenRouterPolicyReady(t *testing.T) {
 	}
 	router := &kmcv1alpha1.Router{
 		ObjectMeta: metav1.ObjectMeta{Name: "shared", Namespace: "default"},
-		Spec: kmcv1alpha1.RouterSpec{
-			VPCs: []kmcv1alpha1.RouterVPCAttachment{{Name: "app-net"}},
-		},
+		Spec:       kmcv1alpha1.RouterSpec{},
 		Status: kmcv1alpha1.RouterStatus{
 			PolicyConfigMap:  "kmc-router-shared",
 			PolicyGeneration: 1,
 			Agent:            &kmcv1alpha1.RouterAgentStatus{Status: "Ready"},
+			Interfaces: []kmcv1alpha1.RouterInterfaceStatus{{
+				VPC: "app-net", Namespace: "default",
+			}},
 		},
 	}
 	fip := &kmcv1alpha1.FloatingIP{
@@ -484,7 +520,6 @@ func TestMaybeRecreateAppliance(t *testing.T) {
 			},
 		},
 		Spec: kmcv1alpha1.RouterSpec{
-			VPCs: []kmcv1alpha1.RouterVPCAttachment{{Name: "app-net"}},
 			Appliance: kmcv1alpha1.RouterApplianceSpec{
 				Image:         kmcv1alpha1.RouterImageRef{Namespace: "vm-images", Name: "ubuntu"},
 				CPUCores:      &cores,

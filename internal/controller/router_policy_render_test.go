@@ -172,7 +172,6 @@ func TestRouterReconcile_PolicyGenerationStableOnRereconcile(t *testing.T) {
 			Generation: 2, UID: "router-uid-stable",
 		},
 		Spec: kmcv1alpha1.RouterSpec{
-			VPCs: []kmcv1alpha1.RouterVPCAttachment{{Name: "blue-net"}},
 			Appliance: kmcv1alpha1.RouterApplianceSpec{
 				Image:    kmcv1alpha1.RouterImageRef{Namespace: "vm-images", Name: "ubuntu"},
 				CPUCores: &cores, Memory: "1Gi", DiskSize: "10Gi",
@@ -181,10 +180,11 @@ func TestRouterReconcile_PolicyGenerationStableOnRereconcile(t *testing.T) {
 		},
 	}
 	controllerutil.AddFinalizer(router, kmcv1alpha1.RouterFinalizer)
+	att := testRouterAttachment(router, "kmc-test", "blue-net", "")
 
 	c := fake.NewClientBuilder().WithScheme(scheme).
 		WithStatusSubresource(&kmcv1alpha1.Router{}, &kmcv1alpha1.IPAddress{}, &kmcv1alpha1.FloatingIP{}, &kmcv1alpha1.PortForward{}).
-		WithObjects(vpc, nad, guest1, guest2, fip1, fip2, pf, router).
+		WithObjects(vpc, nad, guest1, guest2, fip1, fip2, pf, router, att).
 		Build()
 
 	r := &RouterReconciler{Client: c, Scheme: scheme, SkipAppliance: true}

@@ -16,7 +16,11 @@ import { assertVmNamespaceAllowed } from "~/lib/k8s/catalog.server";
 import { getConfiguredContexts } from "~/lib/k8s/clients.server";
 import { toResourceYaml } from "~/lib/k8s/yaml.server";
 import { DNS1123_LABEL, formatAge } from "~/lib/format";
-import { KMC_MAX_MULTUS_ATTACHMENTS } from "~/lib/k8s/constants";
+import {
+  KMC_LABEL_ROUTER,
+  KMC_LABEL_VPC,
+  KMC_MAX_MULTUS_ATTACHMENTS,
+} from "~/lib/k8s/constants";
 import {
   createNamespacedCustomObject,
   deleteNamespacedCustomObject,
@@ -30,6 +34,7 @@ import {
   PLURAL_FLOATING_IPS,
   PLURAL_IP_ADDRESSES,
   PLURAL_PORT_FORWARDS,
+  PLURAL_ROUTER_ATTACHMENTS,
   PLURAL_ROUTERS,
   PLURAL_VPCS,
   replaceNamespacedCustomObject,
@@ -37,6 +42,7 @@ import {
   type IpAddressCr,
   type PortForwardCr,
   type RouterApplianceSpec,
+  type RouterAttachmentCr,
   type RouterCr,
   type RouterExternalSpec,
   type VpcCr,
@@ -84,12 +90,49 @@ function agentStatusFromRouter(r: RouterCr): RouterAgentStatus | undefined {
   return "Unknown";
 }
 
-function mapRouterSummary(cluster: ClusterId, cr: RouterCr): RouterSummary {
+function attachmentRouterNamespace(att: RouterAttachmentCr): string {
+  return att.spec?.routerRef?.namespace?.trim() || att.metadata?.namespace || "";
+}
+
+function attachmentMatchesRouter(
+  att: RouterAttachmentCr,
+  routerNs: string,
+  routerName: string,
+): boolean {
+  if (att.spec?.routerRef?.name?.trim() !== routerName) return false;
+  return attachmentRouterNamespace(att) === routerNs;
+}
+
+function vpcRefsFromAttachments(
+  routerNs: string,
+  attachments: RouterAttachmentCr[],
+): Array<{ name: string; namespace?: string }> {
+  return attachments.flatMap((att) => {
+    const name = att.spec?.vpcRef?.name?.trim();
+    if (!name) return [];
+    const ns = att.metadata?.namespace?.trim();
+    return [{ name, namespace: ns && ns !== routerNs ? ns : undefined }];
+  });
+}
+
+function mapRouterSummary(
+  cluster: ClusterId,
+  cr: RouterCr,
+  attachments: RouterAttachmentCr[] = [],
+): RouterSummary {
   const routerNs = cr.metadata?.namespace ?? "default";
+  const routerName = cr.metadata?.name ?? "unknown";
+  const matching = attachments.filter((a) =>
+    attachmentMatchesRouter(a, routerNs, routerName),
+  );
+  const statusIfaces = cr.status?.interfaces;
   const ifaces =
-    cr.status?.interfaces ??
-    cr.spec?.vpcs?.map((v) => ({ vpc: v.name, namespace: v.namespace })) ??
-    [];
+    statusIfaces && statusIfaces.length > 0
+      ? statusIfaces
+      : matching.map((a) => ({
+          vpc: a.spec?.vpcRef?.name,
+          namespace: a.metadata?.namespace,
+        }));
   const vpcs = ifaces.flatMap((i) => {
     const name = i.vpc?.trim();
     if (!name) return [];
@@ -115,7 +158,10 @@ function mapRouterSummary(cluster: ClusterId, cr: RouterCr): RouterSummary {
   };
 }
 
-function mapInterfaces(cr: RouterCr): RouterInterfaceInfo[] {
+function mapInterfaces(
+  cr: RouterCr,
+  attachments: RouterAttachmentCr[] = [],
+): RouterInterfaceInfo[] {
   const statusIfaces = cr.status?.interfaces ?? [];
   if (statusIfaces.length > 0) {
     return statusIfaces.map((i) => ({
@@ -127,13 +173,80 @@ function mapInterfaces(cr: RouterCr): RouterInterfaceInfo[] {
       mac: i.mac,
     }));
   }
-  return (cr.spec?.vpcs ?? []).map((v) => ({
-    vpc: v.name,
-    namespace: v.namespace,
-    cidr: "",
-    gateway: v.gateway ?? "",
-    domain: defaultRouterDomain(v.name),
-  }));
+  const routerNs = cr.metadata?.namespace ?? "";
+  const routerName = cr.metadata?.name ?? "";
+  return attachments
+    .filter((a) => attachmentMatchesRouter(a, routerNs, routerName))
+    .map((a) => {
+      const vpc = a.spec?.vpcRef?.name ?? "";
+      return {
+        vpc,
+        namespace: a.metadata?.namespace,
+        cidr: a.status?.cidr ?? "",
+        gateway: a.spec?.gateway ?? a.status?.gateway ?? "",
+        domain: a.status?.domain ?? (vpc ? defaultRouterDomain(vpc) : ""),
+        mac: a.status?.mac,
+      };
+    });
+}
+
+async function listRouterAttachments(
+  cluster: ClusterId,
+  namespace?: string,
+): Promise<RouterAttachmentCr[]> {
+  if (namespace) {
+    return listNamespacedCustomObjects<RouterAttachmentCr>(
+      cluster,
+      namespace,
+      PLURAL_ROUTER_ATTACHMENTS,
+    );
+  }
+  return listClusterCustomObjects<RouterAttachmentCr>(cluster, PLURAL_ROUTER_ATTACHMENTS);
+}
+
+function routerAttachmentBody(input: {
+  name: string;
+  namespace: string;
+  routerName: string;
+  routerNamespace: string;
+  routerUid?: string;
+  vpcName: string;
+  gateway?: string;
+}): RouterAttachmentCr {
+  const sameNs = input.namespace === input.routerNamespace;
+  return {
+    apiVersion: KMC_API,
+    kind: "RouterAttachment",
+    metadata: {
+      name: input.name,
+      namespace: input.namespace,
+      labels: kmcManagedLabels({
+        [KMC_LABEL_ROUTER]: input.routerName,
+        [KMC_LABEL_VPC]: input.vpcName,
+      }),
+      ...(sameNs && input.routerUid
+        ? {
+            ownerReferences: [
+              {
+                apiVersion: KMC_API,
+                kind: "Router",
+                name: input.routerName,
+                uid: input.routerUid,
+                controller: true,
+              },
+            ],
+          }
+        : {}),
+    },
+    spec: {
+      routerRef: {
+        name: input.routerName,
+        ...(sameNs ? {} : { namespace: input.routerNamespace }),
+      },
+      vpcRef: { name: input.vpcName },
+      ...(input.gateway?.trim() ? { gateway: input.gateway.trim() } : {}),
+    },
+  };
 }
 
 function mapFloatingFromCr(cr: FloatingIpCr): FloatingIpAssociation {
@@ -196,9 +309,12 @@ export async function listRouters(clusterFilter?: string): Promise<{
     wanted.map(async (clusterId) => {
       const cluster = clusters.find((c) => c.id === clusterId);
       try {
-        const crs = await listClusterCustomObjects<RouterCr>(clusterId, PLURAL_ROUTERS);
+        const [crs, attachments] = await Promise.all([
+          listClusterCustomObjects<RouterCr>(clusterId, PLURAL_ROUTERS),
+          listRouterAttachments(clusterId).catch(() => [] as RouterAttachmentCr[]),
+        ]);
         for (const cr of crs) {
-          items.push(mapRouterSummary(clusterId, cr));
+          items.push(mapRouterSummary(clusterId, cr, attachments));
         }
       } catch (err) {
         if (cluster) {
@@ -240,8 +356,11 @@ export async function getRouter(
     throw new Error(formatError(err), { cause: err });
   }
 
-  const summary = mapRouterSummary(cluster, cr);
-  const interfaces = mapInterfaces(cr);
+  const attachments = await listRouterAttachments(cluster).catch(
+    () => [] as RouterAttachmentCr[],
+  );
+  const summary = mapRouterSummary(cluster, cr, attachments);
+  const interfaces = mapInterfaces(cr, attachments);
   const attached = new Set(interfaces.map((i) => i.vpc).filter(Boolean));
 
   const [ipAddrs, fips, pfs] = await Promise.all([
@@ -460,7 +579,6 @@ export async function createRouter(input: CreateRouterRequest): Promise<RouterSu
       labels: kmcManagedLabels(),
     },
     spec: {
-      vpcs: vpcNames.map((name) => ({ name })),
       ...(external ? { external } : {}),
       appliance: {
         image: {
@@ -492,7 +610,27 @@ export async function createRouter(input: CreateRouterRequest): Promise<RouterSu
       PLURAL_ROUTERS,
       body,
     );
-    return mapRouterSummary(input.cluster, created);
+    const routerName = created.metadata?.name ?? input.name.trim();
+    const routerNs = created.metadata?.namespace ?? input.namespace.trim();
+    const routerUid = created.metadata?.uid;
+    const attachments: RouterAttachmentCr[] = [];
+    for (const vpcName of vpcNames) {
+      const att = await createNamespacedCustomObject<RouterAttachmentCr>(
+        input.cluster,
+        routerNs,
+        PLURAL_ROUTER_ATTACHMENTS,
+        routerAttachmentBody({
+          name: vpcName,
+          namespace: routerNs,
+          routerName,
+          routerNamespace: routerNs,
+          routerUid,
+          vpcName,
+        }),
+      );
+      attachments.push(att);
+    }
+    return mapRouterSummary(input.cluster, created, attachments);
   } catch (err) {
     throw new Error(formatError(err), { cause: err });
   }
@@ -536,7 +674,10 @@ export async function setRouterExternalGateway(
     throw err;
   }
 
-  const vpcCount = existing.spec?.vpcs?.length ?? 0;
+  const attachments = await listRouterAttachments(input.cluster, input.namespace);
+  const vpcCount = attachments.filter((a) =>
+    attachmentMatchesRouter(a, input.namespace, input.routerName),
+  ).length;
   if (vpcCount + 1 > KMC_MAX_MULTUS_ATTACHMENTS) {
     throw new Error(
       `Cannot add external gateway: would exceed ${KMC_MAX_MULTUS_ATTACHMENTS} Multus attachments`,
@@ -547,7 +688,6 @@ export async function setRouterExternalGateway(
     ...existing,
     spec: {
       ...existing.spec,
-      vpcs: existing.spec?.vpcs ?? [],
       appliance: existing.spec?.appliance,
       external: {
         multusNetwork: publicNet,
@@ -644,7 +784,6 @@ export async function recreateRouterVm(input: RecreateRouterVmRequest): Promise<
     },
     spec: {
       ...existing.spec,
-      vpcs: existing.spec?.vpcs ?? [],
       appliance: nextAppliance,
     },
   };
@@ -690,46 +829,49 @@ export async function attachRouterVpc(
     throw err;
   }
 
-  const vpcs = [...(router.spec?.vpcs ?? [])];
-  if (vpcs.some((v) => v.name === vpcName)) {
+  const attachments = await listRouterAttachments(input.cluster, input.namespace);
+  const matching = attachments.filter((a) =>
+    attachmentMatchesRouter(a, input.namespace, input.routerName),
+  );
+  if (matching.some((a) => a.spec?.vpcRef?.name === vpcName)) {
     return { restarted: false };
   }
 
   const hasExternal = Boolean(router.spec?.external?.multusNetwork?.trim());
-  if (vpcs.length + (hasExternal ? 1 : 0) + 1 > KMC_MAX_MULTUS_ATTACHMENTS) {
+  if (matching.length + (hasExternal ? 1 : 0) + 1 > KMC_MAX_MULTUS_ATTACHMENTS) {
     throw new Error(
       `Cannot attach VPC: would exceed ${KMC_MAX_MULTUS_ATTACHMENTS} Multus attachments`,
     );
   }
 
   const newCidr = vpc.spec.cidr.trim();
-  for (const v of vpcs) {
+  for (const a of matching) {
+    const otherName = a.spec?.vpcRef?.name?.trim();
+    if (!otherName) continue;
     try {
-      const other = await loadVpcCr(input.cluster, input.namespace, v.name);
+      const other = await loadVpcCr(input.cluster, input.namespace, otherName);
       if (other.spec?.cidr?.trim() === newCidr) {
-        throw new Error(`CIDR ${newCidr} already used by VPC ${v.name} on this router`);
+        throw new Error(
+          `CIDR ${newCidr} already used by VPC ${otherName} on this router`,
+        );
       }
     } catch (err) {
       if (err instanceof Error && err.message.includes("already used")) throw err;
     }
   }
 
-  vpcs.push({ name: vpcName });
-  const next: RouterCr = {
-    ...router,
-    spec: {
-      ...router.spec,
-      vpcs,
-      appliance: router.spec?.appliance,
-    },
-  };
-
-  await replaceNamespacedCustomObject(
+  await createNamespacedCustomObject<RouterAttachmentCr>(
     input.cluster,
     input.namespace,
-    PLURAL_ROUTERS,
-    input.routerName,
-    next,
+    PLURAL_ROUTER_ATTACHMENTS,
+    routerAttachmentBody({
+      name: vpcName,
+      namespace: input.namespace,
+      routerName: input.routerName,
+      routerNamespace: input.namespace,
+      routerUid: router.metadata?.uid,
+      vpcName,
+    }),
   );
   // Controller may require appliance restart; LiveUpdate handles many cases.
   return { restarted: false };
@@ -741,9 +883,8 @@ export async function detachRouterVpc(
   const vpcName = input.vpcName.trim();
   if (!vpcName) throw new Error("vpcName is required");
 
-  let router: RouterCr;
   try {
-    router = await getNamespacedCustomObject<RouterCr>(
+    await getNamespacedCustomObject<RouterCr>(
       input.cluster,
       input.namespace,
       PLURAL_ROUTERS,
@@ -756,12 +897,13 @@ export async function detachRouterVpc(
     throw err;
   }
 
-  const vpcs = router.spec?.vpcs ?? [];
-  if (!vpcs.some((v) => v.name === vpcName)) {
+  const attachments = await listRouterAttachments(input.cluster, input.namespace);
+  const matching = attachments.filter((a) =>
+    attachmentMatchesRouter(a, input.namespace, input.routerName),
+  );
+  const target = matching.find((a) => a.spec?.vpcRef?.name === vpcName);
+  if (!target?.metadata?.name) {
     throw new Error(`VPC ${vpcName} is not attached to this router`);
-  }
-  if (vpcs.length <= 1) {
-    throw new Error("Cannot detach the last VPC — delete the router instead");
   }
 
   if (!input.force) {
@@ -794,21 +936,11 @@ export async function detachRouterVpc(
     }
   }
 
-  const next: RouterCr = {
-    ...router,
-    spec: {
-      ...router.spec,
-      vpcs: vpcs.filter((v) => v.name !== vpcName),
-      appliance: router.spec?.appliance,
-    },
-  };
-
-  await replaceNamespacedCustomObject(
+  await deleteNamespacedCustomObject(
     input.cluster,
     input.namespace,
-    PLURAL_ROUTERS,
-    input.routerName,
-    next,
+    PLURAL_ROUTER_ATTACHMENTS,
+    target.metadata.name,
   );
   return { restarted: false };
 }
@@ -831,11 +963,10 @@ export async function listRoutersForVpcAttach(
   const vpcCidr = vpc.spec?.cidr?.trim();
   if (!vpcCidr) return [];
 
-  const routers = await listNamespacedCustomObjects<RouterCr>(
-    cluster,
-    namespace,
-    PLURAL_ROUTERS,
-  );
+  const [routers, attachments] = await Promise.all([
+    listNamespacedCustomObjects<RouterCr>(cluster, namespace, PLURAL_ROUTERS),
+    listRouterAttachments(cluster, namespace),
+  ]);
   const out: Array<{
     name: string;
     vpcNames: string[];
@@ -847,7 +978,10 @@ export async function listRoutersForVpcAttach(
   for (const r of routers) {
     const name = r.metadata?.name ?? "";
     if (!name) continue;
-    const vpcs = r.spec?.vpcs ?? [];
+    const matching = attachments.filter((a) =>
+      attachmentMatchesRouter(a, namespace, name),
+    );
+    const vpcs = vpcRefsFromAttachments(namespace, matching);
     if (vpcs.some((v) => v.name === vpcName)) continue;
 
     const hasExternal = Boolean(r.spec?.external?.multusNetwork?.trim());
@@ -858,7 +992,7 @@ export async function listRoutersForVpcAttach(
     let overlap = false;
     for (const v of vpcs) {
       try {
-        const other = await loadVpcCr(cluster, namespace, v.name);
+        const other = await loadVpcCr(cluster, v.namespace ?? namespace, v.name);
         if (other.spec?.cidr?.trim() === vpcCidr) {
           overlap = true;
           break;

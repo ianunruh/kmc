@@ -42,6 +42,27 @@ func lookupRouterForVPC(
 		return routerProgramming{}, nil
 	}
 
+	atts, err := listAttachmentsForVPC(ctx, c, namespace, vpcName)
+	if err != nil {
+		return routerProgramming{}, err
+	}
+	for i := range atts {
+		att := &atts[i]
+		rname := strings.TrimSpace(att.Spec.RouterRef.Name)
+		if rname == "" {
+			continue
+		}
+		rns := attachmentRouterNamespace(att)
+		var rt kmcv1alpha1.Router
+		if err := c.Get(ctx, client.ObjectKey{Namespace: rns, Name: rname}, &rt); err != nil {
+			if client.IgnoreNotFound(err) != nil {
+				return routerProgramming{}, err
+			}
+			continue
+		}
+		return programmingFromRouter(&rt, namespace, vpcName), nil
+	}
+
 	var list kmcv1alpha1.RouterList
 	if err := c.List(ctx, &list); err != nil {
 		return routerProgramming{}, err
@@ -56,21 +77,7 @@ func lookupRouterForVPC(
 }
 
 func routerAttachesVPC(rt *kmcv1alpha1.Router, vpcNamespace, vpcName string) bool {
-	for _, att := range rt.Spec.VPCs {
-		if strings.TrimSpace(att.Name) == vpcName && vpcAttachmentNamespace(rt, att) == vpcNamespace {
-			return true
-		}
-	}
-	for _, iface := range rt.Status.Interfaces {
-		ns := strings.TrimSpace(iface.Namespace)
-		if ns == "" {
-			ns = rt.Namespace
-		}
-		if strings.TrimSpace(iface.VPC) == vpcName && ns == vpcNamespace {
-			return true
-		}
-	}
-	return false
+	return matchingRouterInterface(rt, vpcNamespace, vpcName) != nil
 }
 
 func programmingFromRouter(rt *kmcv1alpha1.Router, vpcNamespace, vpcName string) routerProgramming {

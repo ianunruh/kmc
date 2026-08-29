@@ -17,6 +17,7 @@ export const KMC_API = `${KMC_API_GROUP}/${KMC_API_VERSION}`;
 
 export const PLURAL_VPCS = "vpcs";
 export const PLURAL_ROUTERS = "routers";
+export const PLURAL_ROUTER_ATTACHMENTS = "routerattachments";
 export const PLURAL_FLOATING_IPS = "floatingips";
 export const PLURAL_PORT_FORWARDS = "portforwards";
 export const PLURAL_IP_ADDRESSES = "ipaddresses";
@@ -36,6 +37,14 @@ export type ObjectMeta = {
   labels?: Record<string, string>;
   annotations?: Record<string, string>;
   generation?: number;
+  ownerReferences?: Array<{
+    apiVersion: string;
+    kind: string;
+    name: string;
+    uid?: string;
+    controller?: boolean;
+    blockOwnerDeletion?: boolean;
+  }>;
 };
 
 export type Condition = {
@@ -90,13 +99,6 @@ export type VpcCr = {
 
 // --- Router ---
 
-export type RouterVpcAttachment = {
-  name: string;
-  /** Empty means the router's namespace. */
-  namespace?: string;
-  gateway?: string;
-};
-
 export type RouterExternalSpec = {
   multusNetwork: string;
   address?: string;
@@ -125,7 +127,6 @@ export type RouterCr = {
   kind?: string;
   metadata?: ObjectMeta;
   spec?: {
-    vpcs?: RouterVpcAttachment[];
     external?: RouterExternalSpec | null;
     appliance?: RouterApplianceSpec;
   };
@@ -177,6 +178,30 @@ export type RouterCr = {
       heartbeatAt?: string;
       version?: string;
     };
+    observedGeneration?: number;
+    conditions?: Condition[];
+  };
+};
+
+// --- RouterAttachment ---
+
+export type RouterAttachmentCr = {
+  apiVersion?: string;
+  kind?: string;
+  metadata?: ObjectMeta;
+  spec?: {
+    routerRef?: { name: string; namespace?: string };
+    vpcRef?: LocalObjectRef;
+    gateway?: string;
+  };
+  status?: {
+    phase?: string;
+    cidr?: string;
+    gateway?: string;
+    mac?: string;
+    domain?: string;
+    prefixLength?: number;
+    programmed?: boolean;
     observedGeneration?: number;
     conditions?: Condition[];
   };

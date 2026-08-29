@@ -38,8 +38,10 @@ spec:
         description: |-
           Router is a namespaced shared router (DHCP/DNS gateway + optional external SNAT).
           It owns the policy ConfigMap, agent RBAC, gateway IPAddress claims, and the
-          KubeVirt appliance VirtualMachine. FloatingIP and PortForward CRs are projected
-          into the policy document; DHCP leases project from IPAddress.spec.interface.
+          KubeVirt appliance VirtualMachine. VPC interfaces are selected by
+          RouterAttachment objects that reference this Router. FloatingIP and
+          PortForward CRs are projected into the policy document; DHCP leases
+          project from IPAddress.spec.interface.
 
           GVK: routers.kmc.ianunruh.com (shortName rtr).
         properties:
@@ -61,7 +63,10 @@ spec:
           metadata:
             type: object
           spec:
-            description: RouterSpec defines the desired state of a shared router.
+            description: |-
+              RouterSpec defines the desired state of a shared router.
+              Private VPC NICs come from RouterAttachment objects that reference this
+              Router (not from an inline spec.vpcs list).
             properties:
               appliance:
                 description: Appliance sizing, image, and access.
@@ -144,33 +149,8 @@ spec:
                 required:
                 - multusNetwork
                 type: object
-              vpcs:
-                description: VPCs to attach (private Multus interfaces + DHCP/DNS).
-                items:
-                  description: RouterVPCAttachment is a desired private interface
-                    on a shared router.
-                  properties:
-                    gateway:
-                      description: Optional gateway IPv4 inside the VPC CIDR. Empty
-                        means first usable host.
-                      type: string
-                    name:
-                      description: Name of the VPC / Multus NAD.
-                      minLength: 1
-                      type: string
-                    namespace:
-                      description: |-
-                        Namespace of the VPC. Empty means the router's namespace.
-                        Cross-namespace attach is how multiple AZ namespaces share one region router.
-                      type: string
-                  required:
-                  - name
-                  type: object
-                minItems: 1
-                type: array
             required:
             - appliance
-            - vpcs
             type: object
           status:
             description: RouterStatus defines the observed state of Router.

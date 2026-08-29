@@ -1,7 +1,8 @@
-# Shared router attached to a VPC (DHCP/DNS gateway).
-# Requires: VPC Ready with CIDR, golden image PVC, cluster pod/service CIDRs
-# configured on the controller (--cluster-pod-cidrs / --cluster-service-cidrs).
+# Shared router (DHCP/DNS gateway + optional external SNAT).
+# Requires: golden image PVC, cluster pod/service CIDRs configured on the
+# controller (--cluster-pod-cidrs / --cluster-service-cidrs).
 #
+# VPC NICs are RouterAttachment objects (see below), not spec.vpcs.
 # Optional external Multus enables SNAT + FloatingIP / PortForward programming.
 apiVersion: kmc.ianunruh.com/v1alpha1
 kind: Router
@@ -9,10 +10,6 @@ metadata:
   name: shared
   namespace: default
 spec:
-  vpcs:
-    - name: app-net
-      # namespace: other-ns  # optional; default is the router namespace
-      # gateway: 10.40.1.1  # optional; defaults to first usable host / VPC gateway
   # external:
   #   multusNetwork: bridge-external
   #   # address: 74.82.62.10
@@ -29,3 +26,18 @@ spec:
     sshPublicKeys:
       - ssh-ed25519 AAAA... replace-me
     runStrategy: Always
+---
+# Bind a VPC to the router (lives in the VPC namespace).
+# Cross-namespace: set spec.routerRef.namespace to the router namespace.
+apiVersion: kmc.ianunruh.com/v1alpha1
+kind: RouterAttachment
+metadata:
+  name: app-net
+  namespace: default
+spec:
+  routerRef:
+    name: shared
+    # namespace: region-ns  # optional; default is this object's namespace
+  vpcRef:
+    name: app-net
+  # gateway: 10.40.1.1  # optional; defaults to first usable host / VPC gateway

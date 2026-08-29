@@ -12,11 +12,14 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/tools/record"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
+	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/log"
+	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	kmcv1alpha1 "github.com/ianunruh/kmc/api/v1alpha1"
 	"github.com/ianunruh/kmc/internal/ipam"
@@ -33,6 +36,7 @@ type VPCReconciler struct {
 // +kubebuilder:rbac:groups=kmc.ianunruh.com,resources=vpcs/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups=kmc.ianunruh.com,resources=vpcs/finalizers,verbs=update
 // +kubebuilder:rbac:groups=kmc.ianunruh.com,resources=vlanpools,verbs=get;list;watch
+// +kubebuilder:rbac:groups=kmc.ianunruh.com,resources=routerattachments,verbs=get;list;watch
 // +kubebuilder:rbac:groups=kmc.ianunruh.com,resources=transitgateways,verbs=get;list;watch
 // +kubebuilder:rbac:groups=k8s.cni.cncf.io,resources=network-attachment-definitions,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups="",resources=events,verbs=create;patch
@@ -124,11 +128,10 @@ func (r *VPCReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.R
 		return r.fail(ctx, &obj, "NADError", err.Error())
 	}
 
-	// Sync routerRef from NAD annotation if present (set by future Router controller / console).
-	routerName := ""
-	nad := newNADUnstructured(obj.Namespace, obj.Name)
-	if err := r.Get(ctx, client.ObjectKey{Namespace: obj.Namespace, Name: obj.Name}, nad); err == nil {
-		routerName = strings.TrimSpace(nad.GetAnnotations()[kmcv1alpha1.AnnotationRouter])
+	// Sync routerRef from RouterAttachment, falling back to NAD annotation.
+	routerName, err := routerRefForVPC(ctx, r.Client, obj.Namespace, obj.Name)
+	if err != nil {
+		return ctrl.Result{}, err
 	}
 
 	if err := r.patchStatus(ctx, &obj, func(o *kmcv1alpha1.VPC) {
@@ -141,6 +144,8 @@ func (r *VPCReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.R
 		o.Status.ObservedGeneration = o.Generation
 		if routerName != "" {
 			o.Status.RouterRef = &corev1.LocalObjectReference{Name: routerName}
+		} else {
+			o.Status.RouterRef = nil
 		}
 		meta.SetStatusCondition(&o.Status.Conditions, metav1.Condition{
 			Type:               kmcv1alpha1.VPCConditionReady,
@@ -343,6 +348,33 @@ func (r *VPCReconciler) fail(ctx context.Context, obj *kmcv1alpha1.VPC, reason, 
 	return ctrl.Result{}, nil
 }
 
+func routerRefForVPC(ctx context.Context, c client.Client, vpcNamespace, vpcName string) (string, error) {
+	atts, err := listAttachmentsForVPC(ctx, c, vpcNamespace, vpcName)
+	if err != nil {
+		return "", err
+	}
+	if len(atts) > 0 {
+		rname := strings.TrimSpace(atts[0].Spec.RouterRef.Name)
+		rns := attachmentRouterNamespace(&atts[0])
+		if rns != "" && rns != strings.TrimSpace(vpcNamespace) {
+			return rns + "/" + rname, nil
+		}
+		return rname, nil
+	}
+	nad := newNADUnstructured(vpcNamespace, vpcName)
+	if err := c.Get(ctx, client.ObjectKey{Namespace: vpcNamespace, Name: vpcName}, nad); err != nil {
+		if apierrors.IsNotFound(err) {
+			return "", nil
+		}
+		return "", err
+	}
+	ann := nad.GetAnnotations()
+	if ann == nil {
+		return "", nil
+	}
+	return strings.TrimSpace(ann[kmcv1alpha1.AnnotationRouter]), nil
+}
+
 func (r *VPCReconciler) patchStatus(ctx context.Context, obj *kmcv1alpha1.VPC, mutate func(*kmcv1alpha1.VPC)) error {
 	latest := &kmcv1alpha1.VPC{}
 	if err := r.Get(ctx, client.ObjectKeyFromObject(obj), latest); err != nil {
@@ -357,6 +389,24 @@ func (r *VPCReconciler) patchStatus(ctx context.Context, obj *kmcv1alpha1.VPC, m
 func (r *VPCReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&kmcv1alpha1.VPC{}).
+		Watches(&kmcv1alpha1.RouterAttachment{}, handler.EnqueueRequestsFromMapFunc(r.mapAttachmentToVPC)).
 		Named("vpc").
 		Complete(r)
+}
+
+func (r *VPCReconciler) mapAttachmentToVPC(_ context.Context, obj client.Object) []reconcile.Request {
+	att, ok := obj.(*kmcv1alpha1.RouterAttachment)
+	if !ok {
+		return nil
+	}
+	vpcName := attachmentVPCName(att)
+	if vpcName == "" {
+		vpcName = att.Name
+	}
+	if vpcName == "" {
+		return nil
+	}
+	return []reconcile.Request{{
+		NamespacedName: types.NamespacedName{Namespace: att.Namespace, Name: vpcName},
+	}}
 }

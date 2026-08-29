@@ -32,8 +32,9 @@ const (
 	LabelRouter = "kmc.ianunruh.com/router"
 	LabelVPC    = "kmc.ianunruh.com/vpc"
 
-	RoleRouter           = "router"
-	ResourceRouterPolicy = "router-policy"
+	RoleRouter               = "router"
+	ResourceRouterPolicy     = "router-policy"
+	ResourceRouterAttachment = "router-attachment"
 
 	AnnotationAgentStatus             = "kmc.ianunruh.com/agent-status"
 	AnnotationAgentObservedGeneration = "kmc.ianunruh.com/agent-observed-generation"
@@ -60,23 +61,6 @@ const (
 	RouterPolicyDataKey  = "policy.json"
 	RouterAgentScriptKey = "agent.py"
 )
-
-// RouterVPCAttachment is a desired private interface on a shared router.
-type RouterVPCAttachment struct {
-	// Name of the VPC / Multus NAD.
-	// +kubebuilder:validation:Required
-	// +kubebuilder:validation:MinLength=1
-	Name string `json:"name"`
-
-	// Namespace of the VPC. Empty means the router's namespace.
-	// Cross-namespace attach is how multiple AZ namespaces share one region router.
-	// +optional
-	Namespace string `json:"namespace,omitempty"`
-
-	// Optional gateway IPv4 inside the VPC CIDR. Empty means first usable host.
-	// +optional
-	Gateway string `json:"gateway,omitempty"`
-}
 
 // RouterExternalSpec configures the optional public Multus gateway (SNAT + FIPs).
 type RouterExternalSpec struct {
@@ -152,11 +136,9 @@ type RouterApplianceSpec struct {
 }
 
 // RouterSpec defines the desired state of a shared router.
+// Private VPC NICs come from RouterAttachment objects that reference this
+// Router (not from an inline spec.vpcs list).
 type RouterSpec struct {
-	// VPCs to attach (private Multus interfaces + DHCP/DNS).
-	// +kubebuilder:validation:MinItems=1
-	VPCs []RouterVPCAttachment `json:"vpcs"`
-
 	// Optional public Multus external gateway.
 	// +optional
 	External *RouterExternalSpec `json:"external,omitempty"`
@@ -378,8 +360,10 @@ type RouterStatus struct {
 
 // Router is a namespaced shared router (DHCP/DNS gateway + optional external SNAT).
 // It owns the policy ConfigMap, agent RBAC, gateway IPAddress claims, and the
-// KubeVirt appliance VirtualMachine. FloatingIP and PortForward CRs are projected
-// into the policy document; DHCP leases project from IPAddress.spec.interface.
+// KubeVirt appliance VirtualMachine. VPC interfaces are selected by
+// RouterAttachment objects that reference this Router. FloatingIP and
+// PortForward CRs are projected into the policy document; DHCP leases
+// project from IPAddress.spec.interface.
 //
 // GVK: routers.kmc.ianunruh.com (shortName rtr).
 type Router struct {

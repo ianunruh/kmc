@@ -25,11 +25,6 @@ func testApplianceRouter() *kmcv1alpha1.Router {
 			UID:       "router-uid-iad",
 		},
 		Spec: kmcv1alpha1.RouterSpec{
-			VPCs: []kmcv1alpha1.RouterVPCAttachment{{
-				Name:      "iad-a",
-				Namespace: "k8s-iad-a",
-				Gateway:   "10.41.1.1",
-			}},
 			External: &kmcv1alpha1.RouterExternalSpec{MultusNetwork: "external"},
 			Appliance: kmcv1alpha1.RouterApplianceSpec{
 				Image:         kmcv1alpha1.RouterImageRef{Namespace: "vm-images", Name: "ubuntu"},

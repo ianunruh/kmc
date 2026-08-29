@@ -36,13 +36,14 @@ const (
 	ResourceNetwork = "network"
 )
 
-// Annotations on Multus NADs / reserved for future Router attachment.
+// Annotations on Multus NADs.
 const (
 	AnnotationCIDR        = "kmc.ianunruh.com/cidr"
 	AnnotationGateway     = "kmc.ianunruh.com/gateway"
 	AnnotationDNS         = "kmc.ianunruh.com/dns"
 	AnnotationDescription = "kmc.ianunruh.com/description"
-	// AnnotationRouter is set by the Router controller (same-namespace router name).
+	// AnnotationRouter is set by the Router controller when a RouterAttachment
+	// is programmed (same-namespace router name, or namespace/name when cross-ns).
 	AnnotationRouter = "kmc.ianunruh.com/router"
 )
 
@@ -89,7 +90,8 @@ type VPCStatus struct {
 	NetworkAttachmentReady bool `json:"networkAttachmentReady,omitempty"`
 
 	// RouterRef is set when a shared router attaches to this VPC (mirrors
-	// annotation kmc.ianunruh.com/router on the Multus NAD).
+	// annotation kmc.ianunruh.com/router on the Multus NAD, stamped when a
+	// RouterAttachment is programmed).
 	// +optional
 	RouterRef *corev1.LocalObjectReference `json:"routerRef,omitempty"`
 
@@ -116,8 +118,9 @@ type VPCStatus struct {
 // VPC is a namespaced self-service private network (Multus bridge + VLAN).
 // Object name is the Multus NetworkAttachmentDefinition name tenants attach VMs to.
 //
-// Router attachment is out of band: the Router controller sets
-// annotation kmc.ianunruh.com/router; the VPC controller mirrors status.routerRef.
+// Router attachment is a RouterAttachment CR in this namespace. The Router
+// controller stamps annotation kmc.ianunruh.com/router on the Multus NAD;
+// the VPC controller mirrors status.routerRef.
 type VPC struct {
 	metav1.TypeMeta   `json:",inline"`
 	metav1.ObjectMeta `json:"metadata,omitempty"`

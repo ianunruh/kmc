@@ -50,6 +50,7 @@ rules:
   - ipaddresses
   - ippools
   - portforwards
+  - routerattachments
   - routers
   - transitgateways
   - vlanpools
@@ -69,6 +70,7 @@ rules:
   - ipaddresses/finalizers
   - ippools/finalizers
   - portforwards/finalizers
+  - routerattachments/finalizers
   - routers/finalizers
   - transitgateways/finalizers
   - vlanpools/finalizers
@@ -82,6 +84,7 @@ rules:
   - ipaddresses/status
   - ippools/status
   - portforwards/status
+  - routerattachments/status
   - routers/status
   - transitgateways/status
   - vlanpools/status

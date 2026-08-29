@@ -209,10 +209,7 @@ function agentStatusFromRouter(r: RouterCr): RouterAgentStatus | undefined {
 function routerSummaryFromCr(cluster: ClusterId, cr: RouterCr): RouterSummary {
   const name = cr.metadata?.name ?? "unknown";
   const namespace = cr.metadata?.namespace ?? "default";
-  const ifaces =
-    cr.status?.interfaces ??
-    cr.spec?.vpcs?.map((v) => ({ vpc: v.name, namespace: v.namespace })) ??
-    [];
+  const ifaces = cr.status?.interfaces ?? [];
   const vpcs = ifaces.flatMap((i) => {
     const vpcName = i.vpc?.trim();
     if (!vpcName) return [];

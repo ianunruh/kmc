@@ -1,0 +1,12 @@
+# Bind a VPC to a Router. Object lives in the VPC namespace.
+# A VPC may have at most one RouterAttachment.
+apiVersion: kmc.ianunruh.com/v1alpha1
+kind: RouterAttachment
+metadata:
+  name: app-net
+  namespace: default
+spec:
+  routerRef:
+    name: shared
+  vpcRef:
+    name: app-net
