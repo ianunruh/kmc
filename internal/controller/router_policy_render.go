@@ -48,8 +48,17 @@ func (r *RouterReconciler) buildPolicyDoc(
 			MAC:     t.MAC,
 			Address: t.PrimaryCIDR,
 			Network: t.Network,
+			Peers:   make([]rt.PolicyTransitPeer, 0, len(t.Peers)),
 			Routes:  make([]rt.PolicyRoute, 0, len(t.Routes)),
 			QoS:     t.QoS,
+		}
+		for _, p := range t.Peers {
+			pt.Peers = append(pt.Peers, rt.PolicyTransitPeer{
+				Name:      p.Name,
+				Address:   p.Address,
+				Router:    p.RouterName,
+				Namespace: p.RouterNamespace,
+			})
 		}
 		for _, rte := range t.Routes {
 			pt.Routes = append(pt.Routes, rt.PolicyRoute{Destination: rte.Destination, Via: rte.Via})
@@ -344,18 +353,52 @@ func statusInterfaces(ifaces []resolvedInterface) []kmcv1alpha1.RouterInterfaceS
 	return out
 }
 
-func statusTransit(transits []resolvedTransit) []kmcv1alpha1.RouterTransitStatus {
+func statusTransit(transits []resolvedTransit, samples []agentPeerSample) []kmcv1alpha1.RouterTransitStatus {
 	if len(transits) == 0 {
 		return nil
 	}
+	byAddr := map[string]agentPeerSample{}
+	byName := map[string]agentPeerSample{}
+	for _, s := range samples {
+		g := strings.TrimSpace(s.Gateway)
+		if a := strings.TrimSpace(s.Address); a != "" {
+			byAddr[g+"/"+a] = s
+		}
+		if n := strings.TrimSpace(s.Name); n != "" {
+			byName[g+"/"+n] = s
+		}
+	}
 	out := make([]kmcv1alpha1.RouterTransitStatus, 0, len(transits))
 	for _, t := range transits {
-		out = append(out, kmcv1alpha1.RouterTransitStatus{
+		st := kmcv1alpha1.RouterTransitStatus{
 			Gateway: t.Gateway,
 			Network: t.Network,
 			Address: t.PrimaryCIDR,
 			MAC:     t.MAC,
-		})
+		}
+		if len(t.Peers) > 0 {
+			st.Peers = make([]kmcv1alpha1.RouterTransitPeerStatus, 0, len(t.Peers))
+			for _, p := range t.Peers {
+				peer := kmcv1alpha1.RouterTransitPeerStatus{
+					Name:            p.Name,
+					RouterNamespace: p.RouterNamespace,
+					RouterName:      p.RouterName,
+					Address:         p.Address,
+				}
+				s, ok := byAddr[t.Gateway+"/"+p.Address]
+				if !ok {
+					s, ok = byName[t.Gateway+"/"+p.Name]
+				}
+				if ok {
+					peer.RTTMs = s.RTTMs
+					peer.Loss = s.Loss
+					peer.Reachable = s.Reachable
+					peer.CheckedAt = strings.TrimSpace(s.CheckedAt)
+				}
+				st.Peers = append(st.Peers, peer)
+			}
+		}
+		out = append(out, st)
 	}
 	return out
 }

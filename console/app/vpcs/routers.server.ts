@@ -85,29 +85,33 @@ function agentStatusFromRouter(r: RouterCr): RouterAgentStatus | undefined {
 }
 
 function mapRouterSummary(cluster: ClusterId, cr: RouterCr): RouterSummary {
+  const routerNs = cr.metadata?.namespace ?? "default";
   const ifaces =
     cr.status?.interfaces ??
-    cr.spec?.vpcs?.map((v) => ({ vpc: v.name })) ??
+    cr.spec?.vpcs?.map((v) => ({ vpc: v.name, namespace: v.namespace })) ??
     [];
+  const vpcs = ifaces.flatMap((i) => {
+    const name = i.vpc?.trim();
+    if (!name) return [];
+    const ns = i.namespace?.trim();
+    return [{ name, namespace: ns && ns !== routerNs ? ns : undefined }];
+  });
   return {
     cluster,
-    namespace: cr.metadata?.namespace ?? "default",
+    namespace: routerNs,
     name: cr.metadata?.name ?? "unknown",
-    vpcNames: ifaces
-      .map((i) => i.vpc)
-      .filter((v): v is string => Boolean(v?.trim())),
+    vpcNames: vpcs.map((v) => v.name),
+    vpcs,
     transitGateways: (cr.status?.transit ?? [])
       .map((t) => t.gateway?.trim())
       .filter((v): v is string => Boolean(v)),
     hasExternal: Boolean(
       cr.status?.external?.multusNetwork?.trim() ||
-        cr.spec?.external?.multusNetwork?.trim(),
+      cr.spec?.external?.multusNetwork?.trim(),
     ),
     agentStatus: agentStatusFromRouter(cr),
     agentHeartbeatAt: cr.status?.agent?.heartbeatAt,
-    age: cr.metadata?.creationTimestamp
-      ? formatAge(cr.metadata.creationTimestamp)
-      : "—",
+    age: cr.metadata?.creationTimestamp ? formatAge(cr.metadata.creationTimestamp) : "—",
   };
 }
 
@@ -133,8 +137,7 @@ function mapInterfaces(cr: RouterCr): RouterInterfaceInfo[] {
 }
 
 function mapFloatingFromCr(cr: FloatingIpCr): FloatingIpAssociation {
-  const publicAddr =
-    cr.status?.address?.trim() || cr.spec?.address?.trim() || "";
+  const publicAddr = cr.status?.address?.trim() || cr.spec?.address?.trim() || "";
   const privateAddr = cr.spec?.privateAddress?.trim() || undefined;
   return {
     id: cr.metadata?.name ?? publicAddr,
@@ -147,8 +150,7 @@ function mapFloatingFromCr(cr: FloatingIpCr): FloatingIpAssociation {
 }
 
 function mapPortForwardFromCr(cr: PortForwardCr): PortForwardAssociation {
-  const protocol =
-    (cr.spec?.protocol ?? "TCP").toUpperCase() === "UDP" ? "udp" : "tcp";
+  const protocol = (cr.spec?.protocol ?? "TCP").toUpperCase() === "UDP" ? "udp" : "tcp";
   return {
     id: cr.metadata?.name ?? "",
     public: cr.spec?.publicAddress?.trim() ?? "",
@@ -167,12 +169,7 @@ async function loadVpcCr(
   name: string,
 ): Promise<VpcCr> {
   try {
-    return await getNamespacedCustomObject<VpcCr>(
-      cluster,
-      namespace,
-      PLURAL_VPCS,
-      name,
-    );
+    return await getNamespacedCustomObject<VpcCr>(cluster, namespace, PLURAL_VPCS, name);
   } catch (err) {
     if (isNotFoundError(err)) {
       throw new Error(`VPC ${namespace}/${name} not found`);
@@ -190,18 +187,16 @@ export async function listRouters(clusterFilter?: string): Promise<{
     ? contexts.filter((c) => c === clusterFilter.trim())
     : contexts;
 
-  const clusters: Array<{ id: string; reachable: boolean; error?: string }> =
-    wanted.map((id) => ({ id, reachable: true }));
+  const clusters: Array<{ id: string; reachable: boolean; error?: string }> = wanted.map(
+    (id) => ({ id, reachable: true }),
+  );
   const items: RouterSummary[] = [];
 
   await Promise.all(
     wanted.map(async (clusterId) => {
       const cluster = clusters.find((c) => c.id === clusterId);
       try {
-        const crs = await listClusterCustomObjects<RouterCr>(
-          clusterId,
-          PLURAL_ROUTERS,
-        );
+        const crs = await listClusterCustomObjects<RouterCr>(clusterId, PLURAL_ROUTERS);
         for (const cr of crs) {
           items.push(mapRouterSummary(clusterId, cr));
         }
@@ -277,19 +272,14 @@ export async function getRouter(
     if (ip.spec.claimRef?.kind === "Router") continue;
     const hostname =
       ip.spec.interface?.hostname?.trim() ||
-      (ip.spec.claimRef?.kind === "VirtualMachine"
-        ? ip.spec.claimRef.name
-        : undefined) ||
+      (ip.spec.claimRef?.kind === "VirtualMachine" ? ip.spec.claimRef.name : undefined) ||
       "host";
     leases.push({
       vpc,
       mac: mac.toLowerCase(),
       ip: ip.spec.address?.trim() ?? "",
       hostname,
-      vm:
-        ip.spec.claimRef?.kind === "VirtualMachine"
-          ? ip.spec.claimRef.name
-          : undefined,
+      vm: ip.spec.claimRef?.kind === "VirtualMachine" ? ip.spec.claimRef.name : undefined,
     });
   }
 
@@ -323,8 +313,7 @@ export async function getRouter(
         ([k]) => !k.startsWith("kubectl.kubernetes.io/"),
       ),
     ),
-    policyConfigMap:
-      cr.status?.policyConfigMap || routerPolicyConfigMapName(name),
+    policyConfigMap: cr.status?.policyConfigMap || routerPolicyConfigMapName(name),
     interfaces,
     transit: (cr.status?.transit ?? []).flatMap((t) => {
       const gateway = t.gateway?.trim();
@@ -335,6 +324,22 @@ export async function getRouter(
           network: t.network,
           address: t.address,
           mac: t.mac,
+          peers: (t.peers ?? []).flatMap((p) => {
+            const name = p.name?.trim() || p.address?.trim();
+            if (!name) return [];
+            return [
+              {
+                name: p.name?.trim() || name,
+                routerNamespace: p.routerNamespace,
+                routerName: p.routerName,
+                address: p.address,
+                rttMs: p.rttMs,
+                loss: p.loss,
+                reachable: p.reachable,
+                checkedAt: p.checkedAt,
+              },
+            ];
+          }),
         },
       ];
     }),
@@ -386,21 +391,14 @@ export async function getRouterYaml(
   namespace: string,
   name: string,
 ): Promise<string> {
-  const obj = await getNamespacedCustomObject(
-    cluster,
-    namespace,
-    PLURAL_ROUTERS,
-    name,
-  );
+  const obj = await getNamespacedCustomObject(cluster, namespace, PLURAL_ROUTERS, name);
   return toResourceYaml(obj);
 }
 
 /**
  * Create a Router CR — controller owns appliance, policy, gateway claims.
  */
-export async function createRouter(
-  input: CreateRouterRequest,
-): Promise<RouterSummary> {
+export async function createRouter(input: CreateRouterRequest): Promise<RouterSummary> {
   if (!input.cluster?.trim()) throw new Error("cluster is required");
   if (!input.namespace?.trim()) throw new Error("namespace is required");
   if (!input.name?.trim()) throw new Error("name is required");
@@ -422,8 +420,10 @@ export async function createRouter(
   if (vpcNames.length === 0) {
     throw new Error("Select at least one VPC to attach");
   }
-  if (vpcNames.length + (input.externalMultusNetwork?.trim() ? 1 : 0) >
-    KMC_MAX_MULTUS_ATTACHMENTS) {
+  if (
+    vpcNames.length + (input.externalMultusNetwork?.trim() ? 1 : 0) >
+    KMC_MAX_MULTUS_ATTACHMENTS
+  ) {
     throw new Error(
       `At most ${KMC_MAX_MULTUS_ATTACHMENTS} Multus attachments (VPCs + optional external)`,
     );
@@ -440,14 +440,11 @@ export async function createRouter(
     }
     const existingRouter = vpc.status?.routerRef?.name?.trim();
     if (existingRouter) {
-      throw new Error(
-        `VPC ${vpcName} is already attached to router ${existingRouter}`,
-      );
+      throw new Error(`VPC ${vpcName} is already attached to router ${existingRouter}`);
     }
   }
 
-  const external: RouterExternalSpec | undefined = input.externalMultusNetwork
-    ?.trim()
+  const external: RouterExternalSpec | undefined = input.externalMultusNetwork?.trim()
     ? {
         multusNetwork: input.externalMultusNetwork.trim(),
         snat: true,
@@ -534,9 +531,7 @@ export async function setRouterExternalGateway(
     );
   } catch (err) {
     if (isNotFoundError(err)) {
-      throw new Error(
-        `Router ${input.namespace}/${input.routerName} not found`,
-      );
+      throw new Error(`Router ${input.namespace}/${input.routerName} not found`);
     }
     throw err;
   }
@@ -590,12 +585,9 @@ export type RecreateRouterVmRequest = {
 };
 
 /** Annotation the Router controller watches for full appliance rebuild. */
-export const ROUTER_ANNOTATION_RECREATE_APPLIANCE =
-  "kmc.ianunruh.com/recreate-appliance";
+export const ROUTER_ANNOTATION_RECREATE_APPLIANCE = "kmc.ianunruh.com/recreate-appliance";
 
-export async function recreateRouterVm(
-  input: RecreateRouterVmRequest,
-): Promise<void> {
+export async function recreateRouterVm(input: RecreateRouterVmRequest): Promise<void> {
   const namespace = input.namespace.trim();
   const name = input.routerName.trim();
   if (!input.sshPublicKey?.trim()) throw new Error("sshPublicKey is required");
@@ -631,9 +623,7 @@ export async function recreateRouterVm(
     diskSize: input.diskSize.trim(),
     sshPublicKeys,
     runStrategy: prevAppliance?.runStrategy ?? "Always",
-    ...(input.storageClass?.trim()
-      ? { storageClass: input.storageClass.trim() }
-      : {}),
+    ...(input.storageClass?.trim() ? { storageClass: input.storageClass.trim() } : {}),
     ...(input.instanceType?.trim()
       ? { instanceType: input.instanceType.trim() }
       : {
@@ -682,9 +672,7 @@ export async function attachRouterVpc(
   }
   const existingRouter = vpc.status?.routerRef?.name?.trim();
   if (existingRouter && existingRouter !== input.routerName) {
-    throw new Error(
-      `VPC ${vpcName} is already attached to router ${existingRouter}`,
-    );
+    throw new Error(`VPC ${vpcName} is already attached to router ${existingRouter}`);
   }
 
   let router: RouterCr;
@@ -697,9 +685,7 @@ export async function attachRouterVpc(
     );
   } catch (err) {
     if (isNotFoundError(err)) {
-      throw new Error(
-        `Router ${input.namespace}/${input.routerName} not found`,
-      );
+      throw new Error(`Router ${input.namespace}/${input.routerName} not found`);
     }
     throw err;
   }
@@ -721,9 +707,7 @@ export async function attachRouterVpc(
     try {
       const other = await loadVpcCr(input.cluster, input.namespace, v.name);
       if (other.spec?.cidr?.trim() === newCidr) {
-        throw new Error(
-          `CIDR ${newCidr} already used by VPC ${v.name} on this router`,
-        );
+        throw new Error(`CIDR ${newCidr} already used by VPC ${v.name} on this router`);
       }
     } catch (err) {
       if (err instanceof Error && err.message.includes("already used")) throw err;
@@ -767,9 +751,7 @@ export async function detachRouterVpc(
     );
   } catch (err) {
     if (isNotFoundError(err)) {
-      throw new Error(
-        `Router ${input.namespace}/${input.routerName} not found`,
-      );
+      throw new Error(`Router ${input.namespace}/${input.routerName} not found`);
     }
     throw err;
   }
@@ -779,9 +761,7 @@ export async function detachRouterVpc(
     throw new Error(`VPC ${vpcName} is not attached to this router`);
   }
   if (vpcs.length <= 1) {
-    throw new Error(
-      "Cannot detach the last VPC — delete the router instead",
-    );
+    throw new Error("Cannot detach the last VPC — delete the router instead");
   }
 
   if (!input.force) {
@@ -805,8 +785,7 @@ export async function detachRouterVpc(
         ip.spec.interface?.mac,
     );
     const activeFips = fips.filter(
-      (f) =>
-        f.spec?.vpcRef?.name === vpcName && f.spec.privateAddress?.trim(),
+      (f) => f.spec?.vpcRef?.name === vpcName && f.spec.privateAddress?.trim(),
     );
     if (guestLeases.length > 0 || activeFips.length > 0) {
       throw new Error(
@@ -914,18 +893,12 @@ export async function listRouterAttachableVpcs(
     attachedRouter?: string;
   }>
 > {
-  const items = await listNamespacedCustomObjects<VpcCr>(
-    cluster,
-    namespace,
-    PLURAL_VPCS,
-  );
+  const items = await listNamespacedCustomObjects<VpcCr>(cluster, namespace, PLURAL_VPCS);
   const out = items.map((vpc) => ({
     name: vpc.metadata?.name ?? "",
     cidr: vpc.spec?.cidr,
     gateway: vpc.spec?.gateway,
     attachedRouter: vpc.status?.routerRef?.name?.trim() || undefined,
   }));
-  return out
-    .filter((v) => v.name)
-    .sort((a, b) => a.name.localeCompare(b.name));
+  return out.filter((v) => v.name).sort((a, b) => a.name.localeCompare(b.name));
 }

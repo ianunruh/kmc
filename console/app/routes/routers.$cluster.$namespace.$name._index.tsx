@@ -37,6 +37,7 @@ import {
   detailTabPath,
   floatingIpCreatePath,
   floatingIpDetailPath,
+  formatAge,
   formatDateTime,
   portForwardCreatePath,
   portForwardDetailPath,
@@ -45,11 +46,20 @@ import {
   vmPath,
   vpcPath,
 } from "~/lib/format";
+import type { RouterTransitPeerInfo } from "~/lib/types";
 import { useRefresh } from "~/lib/refresh";
 import { useFetcherResult } from "~/lib/use-fetcher-result";
 import { KMC_MAX_MULTUS_ATTACHMENTS } from "~/lib/k8s/constants";
 
 const LAYOUT_ID = "routes/routers.$cluster.$namespace.$name";
+
+function formatPeerRtt(peer: RouterTransitPeerInfo): string {
+  if (!peer.checkedAt) return "—";
+  if (!peer.reachable) return "timeout";
+  if (peer.rttMs == null) return "—";
+  if (peer.rttMs < 1) return "<1 ms";
+  return `${peer.rttMs} ms`;
+}
 
 export default function RouterOverviewTab() {
   const { router, publicNetworks, attachableVpcs, sshKeys, signedIn } =
@@ -83,6 +93,15 @@ export default function RouterOverviewTab() {
       ),
     [attachableVpcs, router.vpcNames],
   );
+
+  const transitPeerRows = useMemo(
+    () =>
+      router.transit.flatMap((t) =>
+        (t.peers ?? []).map((p) => ({ gateway: t.gateway, peer: p })),
+      ),
+    [router.transit],
+  );
+  const multiTransitGw = router.transit.length > 1;
 
   const multusBudget =
     router.interfaces.length + (router.hasExternal ? 1 : 0) + router.transit.length;
@@ -506,36 +525,142 @@ export default function RouterOverviewTab() {
             This router is not attached to a TransitGateway.
           </Text>
         ) : (
-          <ResourceTable
-            isEmpty={false}
-            headers={["Gateway", "Address", "Network", "MAC"]}
-          >
-            {router.transit.map((t) => (
-              <Table.Tr key={t.gateway}>
-                <Table.Td>
-                  <ResourceLink
-                    to={transitGatewayPath({
-                      cluster: router.cluster,
-                      name: t.gateway,
-                    })}
-                  >
-                    {t.gateway}
-                  </ResourceLink>
-                </Table.Td>
-                <Table.Td>{t.address ? <Code>{t.address}</Code> : "—"}</Table.Td>
-                <Table.Td>{t.network ? <Code>{t.network}</Code> : "—"}</Table.Td>
-                <Table.Td>
-                  {t.mac ? (
-                    <Text size="sm" ff="monospace">
-                      {t.mac}
-                    </Text>
-                  ) : (
-                    "—"
-                  )}
-                </Table.Td>
-              </Table.Tr>
-            ))}
-          </ResourceTable>
+          <Stack gap="md">
+            <ResourceTable
+              isEmpty={false}
+              headers={["Gateway", "Address", "Network", "MAC"]}
+            >
+              {router.transit.map((t) => (
+                <Table.Tr key={t.gateway}>
+                  <Table.Td>
+                    <ResourceLink
+                      to={transitGatewayPath({
+                        cluster: router.cluster,
+                        name: t.gateway,
+                      })}
+                    >
+                      {t.gateway}
+                    </ResourceLink>
+                  </Table.Td>
+                  <Table.Td>{t.address ? <Code>{t.address}</Code> : "—"}</Table.Td>
+                  <Table.Td>{t.network ? <Code>{t.network}</Code> : "—"}</Table.Td>
+                  <Table.Td>
+                    {t.mac ? (
+                      <Text size="sm" ff="monospace">
+                        {t.mac}
+                      </Text>
+                    ) : (
+                      "—"
+                    )}
+                  </Table.Td>
+                </Table.Tr>
+              ))}
+            </ResourceTable>
+            {transitPeerRows.length > 0 && (
+              <Stack gap="xs">
+                <Text size="xs" c="dimmed">
+                  ICMP round-trip to other attachments on the transit fabric. Last probe
+                  only — not a time series.
+                </Text>
+                <ResourceTable
+                  isEmpty={false}
+                  headers={[
+                    ...(multiTransitGw ? ["Gateway"] : []),
+                    "Peer",
+                    "Router",
+                    "Address",
+                    "RTT",
+                    "Loss",
+                    "Checked",
+                  ]}
+                >
+                  {transitPeerRows.map(({ gateway, peer }) => {
+                    const rtt = formatPeerRtt(peer);
+                    const rttColor = !peer.checkedAt
+                      ? "dimmed"
+                      : peer.reachable
+                        ? undefined
+                        : "orange";
+                    return (
+                      <Table.Tr key={`${gateway}/${peer.name || peer.address}`}>
+                        {multiTransitGw ? (
+                          <Table.Td>
+                            <ResourceLink
+                              to={transitGatewayPath({
+                                cluster: router.cluster,
+                                name: gateway,
+                              })}
+                            >
+                              {gateway}
+                            </ResourceLink>
+                          </Table.Td>
+                        ) : null}
+                        <Table.Td>
+                          <Text size="sm" ff="monospace">
+                            {peer.name || "—"}
+                          </Text>
+                        </Table.Td>
+                        <Table.Td>
+                          {peer.routerName ? (
+                            <Stack gap={2}>
+                              <ResourceLink
+                                to={routerPath({
+                                  cluster: router.cluster,
+                                  namespace:
+                                    peer.routerNamespace?.trim() || router.namespace,
+                                  name: peer.routerName,
+                                })}
+                              >
+                                {peer.routerName}
+                              </ResourceLink>
+                              {peer.routerNamespace &&
+                              peer.routerNamespace !== router.namespace ? (
+                                <Text size="xs" c="dimmed">
+                                  {peer.routerNamespace}
+                                </Text>
+                              ) : null}
+                            </Stack>
+                          ) : (
+                            "—"
+                          )}
+                        </Table.Td>
+                        <Table.Td>
+                          {peer.address ? <Code>{peer.address}</Code> : "—"}
+                        </Table.Td>
+                        <Table.Td>
+                          <Text size="sm" c={rttColor} ff="monospace">
+                            {rtt}
+                          </Text>
+                        </Table.Td>
+                        <Table.Td>
+                          {peer.checkedAt && peer.loss != null ? (
+                            <Text size="sm" ff="monospace">
+                              {peer.loss}%
+                            </Text>
+                          ) : (
+                            <Text size="sm" c="dimmed">
+                              —
+                            </Text>
+                          )}
+                        </Table.Td>
+                        <Table.Td>
+                          {peer.checkedAt ? (
+                            <Text size="sm" c="dimmed">
+                              {formatAge(peer.checkedAt)}
+                            </Text>
+                          ) : (
+                            <Text size="sm" c="dimmed">
+                              —
+                            </Text>
+                          )}
+                        </Table.Td>
+                      </Table.Tr>
+                    );
+                  })}
+                </ResourceTable>
+              </Stack>
+            )}
+          </Stack>
         )}
       </DetailSection>
 

@@ -344,6 +344,45 @@ spec:
                     network:
                       description: Multus NAD name in the router namespace (tgw-<gateway>).
                       type: string
+                    peers:
+                      description: Other attachments on this transit fabric, with
+                        last-probe latency.
+                      items:
+                        description: |-
+                          RouterTransitPeerStatus is one other attachment on the same TransitGateway,
+                          with optional agent-measured ICMP latency.
+                        properties:
+                          address:
+                            description: Transit IPv4 of the peer (no prefix).
+                            type: string
+                          checkedAt:
+                            description: RFC3339 timestamp of the last probe.
+                            type: string
+                          loss:
+                            description: Packet loss percent (0-100) from the last
+                              probe.
+                            format: int32
+                            type: integer
+                          name:
+                            description: Spec attachment name of the peer.
+                            type: string
+                          reachable:
+                            description: True when at least one ICMP reply was received.
+                            type: boolean
+                          routerName:
+                            description: Peer router name.
+                            type: string
+                          routerNamespace:
+                            description: Peer router namespace.
+                            type: string
+                          rttMs:
+                            description: |-
+                              ICMP round-trip average in milliseconds from the last probe.
+                              Omitted when the peer is unreachable or has not been probed.
+                            format: int32
+                            type: integer
+                        type: object
+                      type: array
                   type: object
                 type: array
               vmMissing:

@@ -1122,6 +1122,23 @@ export interface RouterInterfaceInfo {
   leaseCount?: number;
 }
 
+/** Other attachment on the same TransitGateway, with last ICMP probe. */
+export interface RouterTransitPeerInfo {
+  /** Spec attachment name of the peer. */
+  name: string;
+  routerNamespace?: string;
+  routerName?: string;
+  /** Transit IPv4 of the peer (no prefix). */
+  address?: string;
+  /** ICMP round-trip average in milliseconds. */
+  rttMs?: number;
+  /** Packet loss percent 0–100. */
+  loss?: number;
+  reachable?: boolean;
+  /** RFC3339 timestamp of the last probe. */
+  checkedAt?: string;
+}
+
 /** Observed TransitGateway NIC on a router appliance. */
 export interface RouterTransitInfo {
   /** TransitGateway object name (cluster-scoped). */
@@ -1130,6 +1147,7 @@ export interface RouterTransitInfo {
   /** Assigned address/prefix on the transit CIDR (e.g. 10.70.0.1/24). */
   address?: string;
   mac?: string;
+  peers?: RouterTransitPeerInfo[];
 }
 
 /** Optional public Multus external gateway (Phase 2+). */
@@ -1140,12 +1158,21 @@ export interface RouterExternalInfo {
   snat?: boolean;
 }
 
+/** VPC attached to a router (list/summary). */
+export interface RouterVpcRef {
+  name: string;
+  /** VPC namespace when attached cross-namespace; omit means the router's. */
+  namespace?: string;
+}
+
 export interface RouterSummary {
   cluster: ClusterId;
   namespace: string;
   name: string;
   /** VPC names this router attaches to. */
   vpcNames: string[];
+  /** Attached VPCs with namespace (needed for cross-namespace links). */
+  vpcs: RouterVpcRef[];
   /** TransitGateway names this router is attached to. */
   transitGateways: string[];
   /** True when an external (public) Multus gateway is configured. */

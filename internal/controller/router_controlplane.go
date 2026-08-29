@@ -2,6 +2,7 @@ package controller
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -241,4 +242,30 @@ func agentStatusFromConfigMap(cm *corev1.ConfigMap) *kmcv1alpha1.RouterAgentStat
 		HeartbeatAt:        strings.TrimSpace(ann[kmcv1alpha1.AnnotationAgentHeartbeatAt]),
 		Version:            strings.TrimSpace(ann[kmcv1alpha1.AnnotationAgentVersion]),
 	}
+}
+
+// agentPeerSample is one ICMP probe written by the router agent.
+type agentPeerSample struct {
+	Gateway   string `json:"gateway"`
+	Name      string `json:"name"`
+	Address   string `json:"address"`
+	RTTMs     *int32 `json:"rttMs"`
+	Loss      *int32 `json:"loss"`
+	Reachable bool   `json:"reachable"`
+	CheckedAt string `json:"checkedAt"`
+}
+
+func peerLatencyFromConfigMap(cm *corev1.ConfigMap) []agentPeerSample {
+	if cm == nil || cm.Annotations == nil {
+		return nil
+	}
+	raw := strings.TrimSpace(cm.Annotations[kmcv1alpha1.AnnotationAgentPeerLatency])
+	if raw == "" {
+		return nil
+	}
+	var samples []agentPeerSample
+	if err := json.Unmarshal([]byte(raw), &samples); err != nil {
+		return nil
+	}
+	return samples
 }

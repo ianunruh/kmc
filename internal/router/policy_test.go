@@ -14,6 +14,9 @@ func TestPolicyRoundTrip(t *testing.T) {
 	doc.Transit = []PolicyTransit{{
 		Gateway: "lab", MAC: "02:00:00:00:00:99", Address: "10.70.0.1/24",
 		Network: "tgw-lab",
+		Peers: []PolicyTransitPeer{
+			{Name: "iad", Address: "10.70.0.2", Router: "iad-router", Namespace: "az-iad"},
+		},
 		Routes: []PolicyRoute{
 			{Destination: "10.41.0.0/16", Via: "10.70.0.2"},
 		},
@@ -38,6 +41,12 @@ func TestPolicyRoundTrip(t *testing.T) {
 	if len(parsed.Transit) != 1 || parsed.Transit[0].Gateway != "lab" ||
 		len(parsed.Transit[0].Routes) != 1 || parsed.Transit[0].Routes[0].Via != "10.70.0.2" {
 		t.Fatalf("transit = %+v", parsed.Transit)
+	}
+	if len(parsed.Transit[0].Peers) != 1 ||
+		parsed.Transit[0].Peers[0].Name != "iad" ||
+		parsed.Transit[0].Peers[0].Address != "10.70.0.2" ||
+		parsed.Transit[0].Peers[0].Router != "iad-router" {
+		t.Fatalf("peers = %+v", parsed.Transit[0].Peers)
 	}
 	if parsed.Transit[0].QoS == nil || parsed.Transit[0].QoS.Delay != "50ms" ||
 		len(parsed.Transit[0].QoS.Rules) != 1 ||

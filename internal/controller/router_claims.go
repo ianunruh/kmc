@@ -35,8 +35,16 @@ type resolvedTransit struct {
 	Prefix      int32
 	PrimaryCIDR string
 	MAC         string
+	Peers       []resolvedPeer
 	Routes      []resolvedRoute
 	QoS         *rt.PolicyTransitQoS
+}
+
+type resolvedPeer struct {
+	Name            string
+	Address         string
+	RouterName      string
+	RouterNamespace string
 }
 
 type resolvedRoute struct {

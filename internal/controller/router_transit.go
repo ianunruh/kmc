@@ -3,6 +3,7 @@ package controller
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strings"
 
 	kmcv1alpha1 "github.com/ianunruh/kmc/api/v1alpha1"
@@ -46,6 +47,7 @@ func (r *RouterReconciler) resolveTransitAttachments(ctx context.Context, obj *k
 				return nil, err
 			}
 		}
+		peers := make([]resolvedPeer, 0)
 		routes := make([]resolvedRoute, 0)
 		for _, other := range tgw.Status.Attachments {
 			if other.Name == att.Name || !other.Ready {
@@ -55,6 +57,12 @@ func (r *RouterReconciler) resolveTransitAttachments(ctx context.Context, obj *k
 			if via == "" {
 				continue
 			}
+			peers = append(peers, resolvedPeer{
+				Name:            strings.TrimSpace(other.Name),
+				Address:         via,
+				RouterName:      strings.TrimSpace(other.RouterName),
+				RouterNamespace: strings.TrimSpace(other.RouterNamespace),
+			})
 			for _, p := range other.Prefixes {
 				p = strings.TrimSpace(p)
 				if p == "" {
@@ -63,6 +71,12 @@ func (r *RouterReconciler) resolveTransitAttachments(ctx context.Context, obj *k
 				routes = append(routes, resolvedRoute{Destination: p, Via: via})
 			}
 		}
+		sort.Slice(peers, func(i, j int) bool {
+			if peers[i].Name != peers[j].Name {
+				return peers[i].Name < peers[j].Name
+			}
+			return peers[i].Address < peers[j].Address
+		})
 		network := strings.TrimSpace(att.Network)
 		if network == "" {
 			network = kmcv1alpha1.TransitGatewayNetworkName(tgw.Name)
@@ -74,6 +88,7 @@ func (r *RouterReconciler) resolveTransitAttachments(ctx context.Context, obj *k
 			Prefix:      prefix,
 			PrimaryCIDR: fmt.Sprintf("%s/%d", strings.TrimSpace(att.Address), prefix),
 			MAC:         mac,
+			Peers:       peers,
 			Routes:      routes,
 			QoS:         qosForPolicy(tgw, att.Name),
 		})

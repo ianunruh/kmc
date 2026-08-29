@@ -41,6 +41,10 @@ const (
 	AnnotationAgentAppliedAt          = "kmc.ianunruh.com/agent-applied-at"
 	AnnotationAgentHeartbeatAt        = "kmc.ianunruh.com/agent-heartbeat-at"
 	AnnotationAgentVersion            = "kmc.ianunruh.com/agent-version"
+	// AnnotationAgentPeerLatency is JSON of ICMP probes to TransitGateway peers.
+	// Written by the router agent on apply/heartbeat; projected into
+	// status.transit[].peers.
+	AnnotationAgentPeerLatency = "kmc.ianunruh.com/agent-peer-latency"
 
 	// AnnotationRecreateAppliance requests a full appliance rebuild: delete the
 	// KubeVirt VirtualMachine and cloud-init Secret so the next reconcile remints
@@ -212,6 +216,43 @@ type RouterExternalStatus struct {
 	SNAT bool `json:"snat,omitempty"`
 }
 
+// RouterTransitPeerStatus is one other attachment on the same TransitGateway,
+// with optional agent-measured ICMP latency.
+type RouterTransitPeerStatus struct {
+	// Spec attachment name of the peer.
+	// +optional
+	Name string `json:"name,omitempty"`
+
+	// Peer router namespace.
+	// +optional
+	RouterNamespace string `json:"routerNamespace,omitempty"`
+
+	// Peer router name.
+	// +optional
+	RouterName string `json:"routerName,omitempty"`
+
+	// Transit IPv4 of the peer (no prefix).
+	// +optional
+	Address string `json:"address,omitempty"`
+
+	// ICMP round-trip average in milliseconds from the last probe.
+	// Omitted when the peer is unreachable or has not been probed.
+	// +optional
+	RTTMs *int32 `json:"rttMs,omitempty"`
+
+	// Packet loss percent (0-100) from the last probe.
+	// +optional
+	Loss *int32 `json:"loss,omitempty"`
+
+	// True when at least one ICMP reply was received.
+	// +optional
+	Reachable bool `json:"reachable,omitempty"`
+
+	// RFC3339 timestamp of the last probe.
+	// +optional
+	CheckedAt string `json:"checkedAt,omitempty"`
+}
+
 // RouterTransitStatus is an observed TransitGateway NIC on the appliance.
 type RouterTransitStatus struct {
 	// TransitGateway object name.
@@ -229,6 +270,10 @@ type RouterTransitStatus struct {
 	// MAC of the transit Multus NIC.
 	// +optional
 	MAC string `json:"mac,omitempty"`
+
+	// Other attachments on this transit fabric, with last-probe latency.
+	// +optional
+	Peers []RouterTransitPeerStatus `json:"peers,omitempty"`
 }
 
 // RouterAgentStatus mirrors agent annotations on the policy ConfigMap.

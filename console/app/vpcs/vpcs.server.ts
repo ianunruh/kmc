@@ -206,30 +206,35 @@ function agentStatusFromRouter(r: RouterCr): RouterAgentStatus | undefined {
   return "Unknown";
 }
 
-function routerSummaryFromCr(
-  cluster: ClusterId,
-  cr: RouterCr,
-): RouterSummary {
+function routerSummaryFromCr(cluster: ClusterId, cr: RouterCr): RouterSummary {
   const name = cr.metadata?.name ?? "unknown";
   const namespace = cr.metadata?.namespace ?? "default";
-  const ifaces = cr.status?.interfaces ?? cr.spec?.vpcs?.map((v) => ({ vpc: v.name })) ?? [];
+  const ifaces =
+    cr.status?.interfaces ??
+    cr.spec?.vpcs?.map((v) => ({ vpc: v.name, namespace: v.namespace })) ??
+    [];
+  const vpcs = ifaces.flatMap((i) => {
+    const vpcName = i.vpc?.trim();
+    if (!vpcName) return [];
+    const ns = i.namespace?.trim();
+    return [{ name: vpcName, namespace: ns && ns !== namespace ? ns : undefined }];
+  });
   return {
     cluster,
     namespace,
     name,
-    vpcNames: ifaces.map((i) => i.vpc).filter((v): v is string => Boolean(v)),
+    vpcNames: vpcs.map((v) => v.name),
+    vpcs,
     transitGateways: (cr.status?.transit ?? [])
       .map((t) => t.gateway?.trim())
       .filter((v): v is string => Boolean(v)),
     hasExternal: Boolean(
       cr.status?.external?.multusNetwork?.trim() ||
-        cr.spec?.external?.multusNetwork?.trim(),
+      cr.spec?.external?.multusNetwork?.trim(),
     ),
     agentStatus: agentStatusFromRouter(cr),
     agentHeartbeatAt: cr.status?.agent?.heartbeatAt,
-    age: cr.metadata?.creationTimestamp
-      ? formatAge(cr.metadata.creationTimestamp)
-      : "—",
+    age: cr.metadata?.creationTimestamp ? formatAge(cr.metadata.creationTimestamp) : "—",
   };
 }
 
@@ -240,8 +245,7 @@ function floatingIpState(cr: FloatingIpCr): "associated" | "held" {
 }
 
 function mapFloatingIpAssociation(cr: FloatingIpCr): FloatingIpAssociation {
-  const publicAddr =
-    cr.status?.address?.trim() || cr.spec?.address?.trim() || "";
+  const publicAddr = cr.status?.address?.trim() || cr.spec?.address?.trim() || "";
   const prefix = cr.status?.prefixLength ?? 32;
   const privateAddr = cr.spec?.privateAddress?.trim() || undefined;
   return {
@@ -270,10 +274,7 @@ function mapFloatingIpSummary(
     private: assoc.private,
     targetVm: assoc.targetVm,
     state: assoc.state,
-    routerName:
-      cr.spec?.routerRef?.name ||
-      router?.metadata?.name ||
-      undefined,
+    routerName: cr.spec?.routerRef?.name || router?.metadata?.name || undefined,
     agentStatus: router ? agentStatusFromRouter(router) : undefined,
     agentHeartbeatAt: router?.status?.agent?.heartbeatAt,
     policyConfigMap: router?.status?.policyConfigMap,
@@ -284,8 +285,7 @@ function mapPortForwardAssociation(
   cr: PortForwardCr,
   vpcName?: string,
 ): PortForwardAssociation {
-  const protocol =
-    (cr.spec?.protocol ?? "TCP").toUpperCase() === "UDP" ? "udp" : "tcp";
+  const protocol = (cr.spec?.protocol ?? "TCP").toUpperCase() === "UDP" ? "udp" : "tcp";
   return {
     id: cr.metadata?.name ?? "",
     public: cr.spec?.publicAddress?.trim() ?? "",
@@ -315,10 +315,7 @@ function mapPortForwardSummary(
     privatePort: assoc.privatePort,
     protocol: assoc.protocol,
     targetVm: assoc.targetVm,
-    routerName:
-      cr.spec?.routerRef?.name ||
-      router?.metadata?.name ||
-      undefined,
+    routerName: cr.spec?.routerRef?.name || router?.metadata?.name || undefined,
     agentStatus: router ? agentStatusFromRouter(router) : undefined,
     agentHeartbeatAt: router?.status?.agent?.heartbeatAt,
     policyConfigMap: router?.status?.policyConfigMap,
@@ -351,9 +348,7 @@ async function resolvePublicPoolForRouter(
     router.status?.external?.multusNetwork?.trim() ||
     router.spec?.external?.multusNetwork?.trim();
   if (!multus) {
-    throw new Error(
-      `Router ${router.metadata?.name} has no external Multus network`,
-    );
+    throw new Error(`Router ${router.metadata?.name} has no external Multus network`);
   }
   const pool = await findIpPoolForMultus(cluster, multus);
   if (!pool) {
@@ -494,12 +489,7 @@ export async function getVpc(
 ): Promise<VpcDetail> {
   let cr: VpcCr;
   try {
-    cr = await getNamespacedCustomObject<VpcCr>(
-      cluster,
-      namespace,
-      PLURAL_VPCS,
-      name,
-    );
+    cr = await getNamespacedCustomObject<VpcCr>(cluster, namespace, PLURAL_VPCS, name);
   } catch (err) {
     if (isNotFoundError(err)) {
       throw new Response("VPC not found", { status: 404 });
@@ -526,9 +516,7 @@ export async function getVpc(
   ]);
 
   let router: VpcDetail["router"];
-  const routerName =
-    cr.status?.routerRef?.name?.trim() ||
-    undefined;
+  const routerName = cr.status?.routerRef?.name?.trim() || undefined;
   if (routerName) {
     try {
       const rtr = await loadRouter(cluster, namespace, routerName);
@@ -540,6 +528,7 @@ export async function getVpc(
           namespace,
           name: routerName,
           vpcNames: [name],
+          vpcs: [{ name }],
           transitGateways: [],
           hasExternal: false,
           age: "—",
@@ -551,6 +540,7 @@ export async function getVpc(
         namespace,
         name: routerName,
         vpcNames: [name],
+        vpcs: [{ name }],
         transitGateways: [],
         hasExternal: false,
         age: "—",
@@ -627,9 +617,7 @@ export async function listVpcIpAddresses(
       name: cr.metadata?.name ?? "",
       address,
       prefixLength:
-        typeof prefix === "number" && Number.isFinite(prefix)
-          ? prefix
-          : undefined,
+        typeof prefix === "number" && Number.isFinite(prefix) ? prefix : undefined,
       phase: cr.status?.phase?.trim() || "Pending",
       claimKind: cr.spec.claimRef?.kind?.trim() || undefined,
       claimName: cr.spec.claimRef?.name?.trim() || undefined,
@@ -684,12 +672,7 @@ export async function getVpcYaml(
   namespace: string,
   name: string,
 ): Promise<string> {
-  const obj = await getNamespacedCustomObject(
-    cluster,
-    namespace,
-    PLURAL_VPCS,
-    name,
-  );
+  const obj = await getNamespacedCustomObject(cluster, namespace, PLURAL_VPCS, name);
   return toResourceYaml(obj);
 }
 
@@ -734,9 +717,7 @@ export async function createVpc(input: CreateVpcRequest): Promise<VpcSummary> {
             ...(dns.length > 0 ? { dns } : {}),
           }
         : {}),
-      ...(input.description?.trim()
-        ? { description: input.description.trim() }
-        : {}),
+      ...(input.description?.trim() ? { description: input.description.trim() } : {}),
     },
   };
 
@@ -853,11 +834,7 @@ export async function associateFloatingIp(
     );
   }
 
-  const router = await loadRouter(
-    input.cluster,
-    input.namespace,
-    vpc.router.name,
-  );
+  const router = await loadRouter(input.cluster, input.namespace, vpc.router.name);
   if (!router) throw new Error(`Router ${vpc.router.name} not found`);
   const { poolId } = await resolvePublicPoolForRouter(input.cluster, router);
   const { privateIpv4, targetVm } = await resolvePrivateOnVpc({
@@ -950,8 +927,7 @@ async function waitForFloatingIpAddress(
       PLURAL_FLOATING_IPS,
       name,
     );
-    const publicAddr =
-      last.status?.address?.trim() || last.spec?.address?.trim() || "";
+    const publicAddr = last.status?.address?.trim() || last.spec?.address?.trim() || "";
     if (publicAddr) return last;
     if (last.status?.phase === "Error") {
       const msg =
@@ -978,11 +954,7 @@ export async function reserveFloatingIp(
       "VPC has no router external gateway — enable an external gateway on the shared router first",
     );
   }
-  const router = await loadRouter(
-    input.cluster,
-    input.namespace,
-    vpc.router.name,
-  );
+  const router = await loadRouter(input.cluster, input.namespace, vpc.router.name);
   if (!router) throw new Error(`Router ${vpc.router.name} not found`);
   const { poolId } = await resolvePublicPoolForRouter(input.cluster, router);
   const preferred = input.publicIpv4?.trim();
@@ -1016,11 +988,7 @@ export async function reserveFloatingIp(
 
   // Pool-allocated FIPs have empty status.address until the controller claims
   // an IPAddress. Callers (port-forward create) need the real public address.
-  const ready = await waitForFloatingIpAddress(
-    input.cluster,
-    input.namespace,
-    name,
-  );
+  const ready = await waitForFloatingIpAddress(input.cluster, input.namespace, name);
   return mapFloatingIpAssociation(ready);
 }
 
@@ -1086,18 +1054,10 @@ export async function disassociateFloatingIp(
   if (!fip) {
     throw new Error(`Floating IP "${input.idOrPublic}" not found`);
   }
-  await patchFloatingPrivate(
-    input.cluster,
-    input.namespace,
-    fip,
-    undefined,
-    undefined,
-  );
+  await patchFloatingPrivate(input.cluster, input.namespace, fip, undefined, undefined);
 }
 
-export async function releaseFloatingIp(
-  input: ReleaseFloatingIpRequest,
-): Promise<void> {
+export async function releaseFloatingIp(input: ReleaseFloatingIpRequest): Promise<void> {
   const fip = await findFloatingIpByPublic(
     input.cluster,
     input.namespace,
@@ -1142,8 +1102,7 @@ export async function getFloatingIp(
 
   const summary = mapFloatingIpSummary(cluster, cr);
   let router: RouterCr | null = null;
-  const routerName =
-    cr.spec?.routerRef?.name?.trim() || summary.routerName || undefined;
+  const routerName = cr.spec?.routerRef?.name?.trim() || summary.routerName || undefined;
   if (routerName) {
     router = await loadRouter(cluster, namespace, routerName);
   }
@@ -1208,19 +1167,12 @@ export async function listFloatingIps(clusterFilter?: ClusterId): Promise<{
           ),
         ]);
         const routerByKey = new Map(
-          routers.map((r) => [
-            `${r.metadata?.namespace}/${r.metadata?.name}`,
-            r,
-          ]),
+          routers.map((r) => [`${r.metadata?.namespace}/${r.metadata?.name}`, r]),
         );
         for (const f of fips) {
           const ns = f.metadata?.namespace ?? "";
-          const rName =
-            f.spec?.routerRef?.name ||
-            undefined;
-          const router = rName
-            ? routerByKey.get(`${ns}/${rName}`)
-            : undefined;
+          const rName = f.spec?.routerRef?.name || undefined;
+          const router = rName ? routerByKey.get(`${ns}/${rName}`) : undefined;
           items.push(mapFloatingIpSummary(id, f, router));
         }
       } catch (err) {
@@ -1256,11 +1208,7 @@ export async function listFloatingIpEligibleVpcs(
         const detail = await getVpc(vpc.cluster, vpc.namespace, vpc.name);
         if (!detail.router?.hasExternal || !detail.router.name) return;
         const floats = detail.floatingIps ?? [];
-        const router = await loadRouter(
-          vpc.cluster,
-          vpc.namespace,
-          detail.router.name,
-        );
+        const router = await loadRouter(vpc.cluster, vpc.namespace, detail.router.name);
         out.push({
           cluster: vpc.cluster,
           namespace: vpc.namespace,
@@ -1272,9 +1220,7 @@ export async function listFloatingIpEligibleVpcs(
             router?.spec?.external?.multusNetwork,
           agentStatus: detail.router.agentStatus,
           floatingCount: floats.length,
-          heldPublicIps: floats
-            .filter((f) => f.state === "held")
-            .map((f) => f.public),
+          heldPublicIps: floats.filter((f) => f.state === "held").map((f) => f.public),
           targetVms: detail.attachedVms
             .filter((vm) => !vm.isRouter)
             .map((vm) => ({
@@ -1305,9 +1251,7 @@ export async function listFloatingIpsForVm(
   privateAddresses: string[] = [],
 ): Promise<FloatingIpSummary[]> {
   const privSet = new Set(
-    privateAddresses
-      .map((a) => addressFromIpv4Annotation(a) ?? a.trim())
-      .filter(Boolean),
+    privateAddresses.map((a) => addressFromIpv4Annotation(a) ?? a.trim()).filter(Boolean),
   );
   const items = await listNamespacedCustomObjects<FloatingIpCr>(
     cluster,
@@ -1346,11 +1290,7 @@ export async function createPortForward(
       "VPC has no router external gateway — enable an external gateway on the shared router first",
     );
   }
-  const router = await loadRouter(
-    input.cluster,
-    input.namespace,
-    vpc.router.name,
-  );
+  const router = await loadRouter(input.cluster, input.namespace, vpc.router.name);
   if (!router) throw new Error(`Router ${vpc.router.name} not found`);
 
   const { privateIpv4, targetVm } = await resolvePrivateOnVpc({
@@ -1432,9 +1372,7 @@ export async function createPortForward(
   return mapPortForwardAssociation(created, input.vpcName);
 }
 
-export async function deletePortForward(
-  input: DeletePortForwardRequest,
-): Promise<void> {
+export async function deletePortForward(input: DeletePortForwardRequest): Promise<void> {
   const id = input.id.trim();
   if (!id) throw new Error("port forward id is required");
   await deleteNamespacedCustomObject(
@@ -1528,17 +1466,12 @@ export async function listPortForwards(clusterFilter?: ClusterId): Promise<{
           ),
         ]);
         const routerByKey = new Map(
-          routers.map((r) => [
-            `${r.metadata?.namespace}/${r.metadata?.name}`,
-            r,
-          ]),
+          routers.map((r) => [`${r.metadata?.namespace}/${r.metadata?.name}`, r]),
         );
         for (const pf of pfs) {
           const ns = pf.metadata?.namespace ?? "";
           const rName = pf.spec?.routerRef?.name;
-          const router = rName
-            ? routerByKey.get(`${ns}/${rName}`)
-            : undefined;
+          const router = rName ? routerByKey.get(`${ns}/${rName}`) : undefined;
           items.push(mapPortForwardSummary(id, pf, router));
         }
       } catch (err) {
@@ -1575,17 +1508,11 @@ export async function listPortForwardEligibleVpcs(
       try {
         const detail = await getVpc(vpc.cluster, vpc.namespace, vpc.name);
         if (!detail.router?.hasExternal || !detail.router.name) return;
-        const router = await loadRouter(
-          vpc.cluster,
-          vpc.namespace,
-          detail.router.name,
-        );
+        const router = await loadRouter(vpc.cluster, vpc.namespace, detail.router.name);
         if (!router) return;
 
         const externalPrimary =
-          addressFromIpv4Annotation(
-            router.status?.external?.primaryCidr ?? "",
-          ) ??
+          addressFromIpv4Annotation(router.status?.external?.primaryCidr ?? "") ??
           router.status?.external?.primaryCidr?.split("/")[0]?.trim();
 
         const fips = detail.floatingIps ?? [];
@@ -1649,9 +1576,7 @@ export async function listPortForwardsForVm(
   privateAddresses: string[] = [],
 ): Promise<PortForwardSummary[]> {
   const privSet = new Set(
-    privateAddresses
-      .map((a) => addressFromIpv4Annotation(a) ?? a.trim())
-      .filter(Boolean),
+    privateAddresses.map((a) => addressFromIpv4Annotation(a) ?? a.trim()).filter(Boolean),
   );
   const items = await listNamespacedCustomObjects<PortForwardCr>(
     cluster,

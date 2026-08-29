@@ -177,7 +177,7 @@ func (r *RouterReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctr
 				o.Status.PolicyGeneration = doc.Metadata.Generation
 				o.Status.Interfaces = statusInterfaces(ifaces)
 				o.Status.External = statusExternal(ext)
-				o.Status.Transit = statusTransit(transits)
+				o.Status.Transit = statusTransit(transits, peerLatencyFromConfigMap(&cm))
 				o.Status.VMName = o.Name
 				o.Status.VMStatus = vmStatus
 				o.Status.VMReady = false
@@ -243,7 +243,7 @@ func (r *RouterReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctr
 		o.Status.PolicyGeneration = doc.Metadata.Generation
 		o.Status.Interfaces = statusInterfaces(ifaces)
 		o.Status.External = statusExternal(ext)
-		o.Status.Transit = statusTransit(transits)
+		o.Status.Transit = statusTransit(transits, peerLatencyFromConfigMap(&cm))
 		o.Status.VMName = o.Name
 		o.Status.VMStatus = vmStatus
 		o.Status.VMReady = vmReady
@@ -322,6 +322,8 @@ func (r *RouterReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctr
 
 	// Requeue while waiting for agent / VM. When Ready, still poll so agent
 	// heartbeat annotations (filtered out of ConfigMap Owns) refresh status.
+	// Peer latency rides on that same heartbeat/status patch — do not poll
+	// faster just because a router has transit attachments.
 	if phase != kmcv1alpha1.RouterPhaseReady {
 		return ctrl.Result{RequeueAfter: 20 * time.Second}, nil
 	}

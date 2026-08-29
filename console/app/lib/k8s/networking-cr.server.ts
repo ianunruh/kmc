@@ -5,7 +5,11 @@
 import { formatError } from "~/lib/errors";
 import type { ClusterId } from "~/lib/types";
 import { getClusterClients } from "~/lib/k8s/clients.server";
-import { KMC_LABEL_NAMESPACE, KMC_MANAGED_BY, MANAGED_BY_LABEL } from "~/lib/k8s/constants";
+import {
+  KMC_LABEL_NAMESPACE,
+  KMC_MANAGED_BY,
+  MANAGED_BY_LABEL,
+} from "~/lib/k8s/constants";
 
 export const KMC_API_GROUP = "kmc.ianunruh.com";
 export const KMC_API_VERSION = "v1alpha1";
@@ -44,9 +48,7 @@ export type Condition = {
 };
 
 /** Map CR status.conditions into the shared console condition shape. */
-export function mapCrConditions(
-  conditions?: Condition[],
-): Array<{
+export function mapCrConditions(conditions?: Condition[]): Array<{
   type: string;
   status: string;
   reason?: string;
@@ -151,6 +153,16 @@ export type RouterCr = {
       network?: string;
       address?: string;
       mac?: string;
+      peers?: Array<{
+        name?: string;
+        routerNamespace?: string;
+        routerName?: string;
+        address?: string;
+        rttMs?: number;
+        loss?: number;
+        reachable?: boolean;
+        checkedAt?: string;
+      }>;
     }>;
     vmName?: string;
     vmStatus?: string;

@@ -122,6 +122,7 @@ export default function RoutersPage({ loaderData }: Route.ComponentProps) {
         r.namespace,
         r.cluster,
         ...r.vpcNames,
+        ...r.vpcs.map((v) => v.namespace ?? ""),
         ...r.transitGateways,
       ]);
     });
@@ -280,24 +281,27 @@ export default function RoutersPage({ loaderData }: Route.ComponentProps) {
                   </ResourceLink>
                 </Table.Td>
                 <Table.Td>
-                  {r.vpcNames.length === 0 ? (
+                  {r.vpcs.length === 0 ? (
                     <Text size="sm" c="dimmed">
                       —
                     </Text>
                   ) : (
                     <Group gap={4} wrap="wrap">
-                      {r.vpcNames.map((vpc) => (
-                        <ResourceLink
-                          key={vpc}
-                          to={vpcPath({
-                            cluster: r.cluster,
-                            namespace: r.namespace,
-                            name: vpc,
-                          })}
-                        >
-                          {vpc}
-                        </ResourceLink>
-                      ))}
+                      {r.vpcs.map((vpc) => {
+                        const vpcNs = vpc.namespace?.trim() || r.namespace;
+                        return (
+                          <ResourceLink
+                            key={`${vpcNs}/${vpc.name}`}
+                            to={vpcPath({
+                              cluster: r.cluster,
+                              namespace: vpcNs,
+                              name: vpc.name,
+                            })}
+                          >
+                            {vpcNs !== r.namespace ? `${vpc.name} (${vpcNs})` : vpc.name}
+                          </ResourceLink>
+                        );
+                      })}
                     </Group>
                   )}
                 </Table.Td>

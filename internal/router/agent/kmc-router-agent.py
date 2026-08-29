@@ -19,6 +19,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import signal
 import ssl
 import subprocess
@@ -31,7 +32,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-AGENT_VERSION = "14"
+AGENT_VERSION = "15"
 
 ENV_FILE = os.environ.get("KMC_ENV_FILE", "/etc/kmc/router-agent.env")
 STATE_DIR = Path(os.environ.get("KMC_STATE_DIR", "/var/lib/kmc"))
@@ -78,6 +79,8 @@ _shutdown = False
 # Last apply outcome: "Ready" | "Pending" | "Error"
 _last_apply_status = "Pending"
 _pending_since: float | None = None
+# Last successfully parsed policy (for heartbeat peer probes).
+_last_policy_doc: dict[str, Any] | None = None
 
 
 def log(msg: str) -> None:
@@ -319,6 +322,7 @@ def patch_status(
     error: str = "",
     applied: bool = False,
     heartbeat_only: bool = False,
+    peer_latency: list[dict[str, Any]] | None = None,
 ) -> None:
     """Patch agent annotations on the policy ConfigMap.
 
@@ -341,6 +345,10 @@ def patch_status(
             ann["kmc.ianunruh.com/agent-last-error"] = ""
         if applied:
             ann["kmc.ianunruh.com/agent-applied-at"] = now
+    if peer_latency is not None:
+        ann["kmc.ianunruh.com/agent-peer-latency"] = json.dumps(
+            peer_latency, separators=(",", ":")
+        )
 
     body = json.dumps({"metadata": {"annotations": ann}}).encode("utf-8")
     path = (
@@ -977,6 +985,142 @@ def apply_transit(
     return None
 
 
+_PING_RTT_RE = re.compile(
+    r"(?:rtt|round-trip) min/avg/max(?:/mdev)? = [\d.]+/([\d.]+)/",
+    re.I,
+)
+_PING_LOSS_RE = re.compile(r"(\d+(?:\.\d+)?)% packet loss", re.I)
+
+
+def parse_ping_output(stdout: str) -> tuple[float | None, int]:
+    """Return (avg_rtt_ms, loss_percent). avg is None when no replies."""
+    loss = 100
+    m_loss = _PING_LOSS_RE.search(stdout or "")
+    if m_loss:
+        try:
+            loss = int(round(float(m_loss.group(1))))
+        except ValueError:
+            loss = 100
+        if loss < 0:
+            loss = 0
+        if loss > 100:
+            loss = 100
+    m_rtt = _PING_RTT_RE.search(stdout or "")
+    if not m_rtt:
+        return None, loss
+    try:
+        avg = float(m_rtt.group(1))
+    except ValueError:
+        return None, loss
+    if avg < 0:
+        return None, loss
+    return avg, loss
+
+
+def _peer_entries(transit: dict[str, Any]) -> list[dict[str, str]]:
+    """Unique peers to probe: policy peers, else unique route vias."""
+    out: list[dict[str, str]] = []
+    seen: set[str] = set()
+    raw_peers = transit.get("peers") or []
+    if isinstance(raw_peers, list):
+        for p in raw_peers:
+            if not isinstance(p, dict):
+                continue
+            addr = str(p.get("address", "")).strip().split("/")[0].strip()
+            if not addr or addr in seen:
+                continue
+            seen.add(addr)
+            out.append(
+                {
+                    "name": str(p.get("name", "")).strip(),
+                    "address": addr,
+                    "router": str(p.get("router", "")).strip(),
+                    "namespace": str(p.get("namespace", "")).strip(),
+                }
+            )
+    if out:
+        return out
+    for rte in transit.get("routes") or []:
+        if not isinstance(rte, dict):
+            continue
+        via = str(rte.get("via", "")).strip().split("/")[0].strip()
+        if not via or via in seen:
+            continue
+        seen.add(via)
+        out.append({"name": "", "address": via, "router": "", "namespace": ""})
+    return out
+
+
+def probe_peer_latency(doc: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """ICMP ping each TransitGateway peer from the transit NIC."""
+    if not isinstance(doc, dict):
+        return []
+    if not shutil.which("ping"):
+        log("ping not found; install iputils-ping to report peer latency")
+        return []
+    now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    samples: list[dict[str, Any]] = []
+    for t in doc.get("transit") or []:
+        if not isinstance(t, dict):
+            continue
+        gateway = str(t.get("gateway", "")).strip() or "tgw"
+        mac = str(t.get("mac", "")).strip().lower()
+        self_addr = str(t.get("address", "")).strip().split("/")[0].strip()
+        iface = if_by_mac(mac) if mac else None
+        for peer in _peer_entries(t):
+            addr = peer["address"]
+            if self_addr and addr == self_addr:
+                continue
+            sample: dict[str, Any] = {
+                "gateway": gateway,
+                "name": peer["name"],
+                "address": addr,
+                "reachable": False,
+                "loss": 100,
+                "checkedAt": now,
+            }
+            if not iface:
+                samples.append(sample)
+                continue
+            try:
+                result = subprocess.run(
+                    [
+                        "ping",
+                        "-4",
+                        "-n",
+                        "-c",
+                        "3",
+                        "-i",
+                        "0.2",
+                        "-W",
+                        "1",
+                        "-I",
+                        iface,
+                        addr,
+                    ],
+                    check=False,
+                    text=True,
+                    capture_output=True,
+                    timeout=8,
+                )
+            except FileNotFoundError:
+                log("ping not found; install iputils-ping to report peer latency")
+                samples.append(sample)
+                continue
+            except subprocess.TimeoutExpired:
+                samples.append(sample)
+                continue
+            avg, loss = parse_ping_output(result.stdout or "")
+            sample["loss"] = loss
+            if avg is not None and loss < 100:
+                sample["reachable"] = True
+                sample["rttMs"] = int(round(avg))
+            samples.append(sample)
+    if samples:
+        log(f"peer latency samples={len(samples)}")
+    return samples
+
+
 def iface_ipv4_cidrs(iface: str) -> list[str]:
     out = run(["ip", "-4", "-o", "addr", "show", "dev", iface], check=False)
     cidrs: list[str] = []
@@ -1370,7 +1514,7 @@ def reconcile_once(*, force: bool = False) -> None:
     While status is Pending (waiting for Multus hotplug), re-apply even when the
     policy fingerprint is unchanged so L3 can land without a ConfigMap write.
     """
-    global _last_apply_status, _pending_since
+    global _last_apply_status, _pending_since, _last_policy_doc
 
     cm = get_configmap()
     if maybe_self_update(cm):
@@ -1405,6 +1549,8 @@ def reconcile_once(*, force: bool = False) -> None:
         _last_apply_status = "Error"
         patch_status(status="Error", error=f"invalid policy JSON: {e}")
         raise
+    if isinstance(doc, dict):
+        _last_policy_doc = doc
 
     status, generation, err = apply_policy(doc)
     now = time.time()
@@ -1432,11 +1578,15 @@ def reconcile_once(*, force: bool = False) -> None:
         APPLIED_FILE.write_text(f"sha256:{fp}\n", encoding="utf-8")
     except OSError as e:
         log(f"write applied policy failed: {e}")
+    latency = None
+    if status == "Ready" and (doc.get("transit") or []):
+        latency = probe_peer_latency(doc)
     patch_status(
         status=status,
         generation=str(generation),
         applied=True,
         error=err if status != "Ready" else "",
+        peer_latency=latency,
     )
     log(
         f"applied status={status} generation={generation or '?'} "
@@ -1541,7 +1691,14 @@ def watch_loop() -> None:
                     log(f"pending retry failed: {e}")
                     traceback.print_exc()
             else:
-                patch_status(heartbeat_only=True)
+                latency = None
+                if (
+                    _last_apply_status == "Ready"
+                    and _last_policy_doc is not None
+                    and (_last_policy_doc.get("transit") or [])
+                ):
+                    latency = probe_peer_latency(_last_policy_doc)
+                patch_status(heartbeat_only=True, peer_latency=latency)
         except Exception as e:  # noqa: BLE001
             log(f"watch/reconcile error: {e}")
             traceback.print_exc()

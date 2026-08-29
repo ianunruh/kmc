@@ -58,12 +58,26 @@ type PolicyInterface struct {
 
 // PolicyTransit is one TransitGateway NIC plus routes via other attachments.
 type PolicyTransit struct {
-	Gateway string            `json:"gateway"`
-	MAC     string            `json:"mac"`
-	Address string            `json:"address"`
-	Network string            `json:"network,omitempty"`
-	Routes  []PolicyRoute     `json:"routes"`
-	QoS     *PolicyTransitQoS `json:"qos,omitempty"`
+	Gateway string              `json:"gateway"`
+	MAC     string              `json:"mac"`
+	Address string              `json:"address"`
+	Network string              `json:"network,omitempty"`
+	Peers   []PolicyTransitPeer `json:"peers"`
+	Routes  []PolicyRoute       `json:"routes"`
+	QoS     *PolicyTransitQoS   `json:"qos,omitempty"`
+}
+
+// PolicyTransitPeer is another attachment on the same TransitGateway.
+// The agent pings Address from the transit NIC to report RTT.
+type PolicyTransitPeer struct {
+	// Spec attachment name.
+	Name string `json:"name,omitempty"`
+	// Transit IPv4 of the peer (no prefix).
+	Address string `json:"address"`
+	// Peer router name.
+	Router string `json:"router,omitempty"`
+	// Peer router namespace.
+	Namespace string `json:"namespace,omitempty"`
 }
 
 // PolicyTransitQoS is WAN simulation applied with tc netem on the transit NIC.
@@ -318,6 +332,17 @@ func sortPolicyLists(doc *PolicyDoc) {
 		}
 		if doc.Transit[i].Routes == nil {
 			doc.Transit[i].Routes = []PolicyRoute{}
+		}
+		if doc.Transit[i].Peers == nil {
+			doc.Transit[i].Peers = []PolicyTransitPeer{}
+		}
+		if len(doc.Transit[i].Peers) > 1 {
+			sort.Slice(doc.Transit[i].Peers, func(a, b int) bool {
+				if doc.Transit[i].Peers[a].Name != doc.Transit[i].Peers[b].Name {
+					return doc.Transit[i].Peers[a].Name < doc.Transit[i].Peers[b].Name
+				}
+				return doc.Transit[i].Peers[a].Address < doc.Transit[i].Peers[b].Address
+			})
 		}
 		if doc.Transit[i].QoS != nil && len(doc.Transit[i].QoS.Rules) > 1 {
 			sort.Slice(doc.Transit[i].QoS.Rules, func(a, b int) bool {
