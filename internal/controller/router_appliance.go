@@ -139,9 +139,17 @@ func (r *RouterReconciler) ensureRouterAppliance(
 		return false, "", false, err
 	}
 
-	// Update Multus interfaces for attach/detach (hotplug when possible).
-	if err := r.syncRouterVMNetworks(ctx, vm, obj, ifaces, ext, transits); err != nil {
-		return false, vmPrintableStatus(vm), false, err
+	// q35 reserves PCIe hotplug ports from the NIC count at domain define.
+	// Patching Multus NICs onto the VM before the VMI is Running folds them
+	// into that first define (cold-plug) and burns the reserved ports.
+	running, runErr := r.routerVMIIsRunning(ctx, obj)
+	if runErr != nil {
+		return false, vmPrintableStatus(vm), false, runErr
+	}
+	if running {
+		if err := r.syncRouterVMNetworks(ctx, vm, obj, ifaces, ext, transits); err != nil {
+			return false, vmPrintableStatus(vm), false, err
+		}
 	}
 
 	ready := vmIsReady(vm)
@@ -293,7 +301,10 @@ func (r *RouterReconciler) buildRouterVM(
 		runStrategy = "Always"
 	}
 
-	// Networks: pod first, then VPC Multus, then optional external.
+	// Pod masquerade only at define time. KubeVirt q35 reserves PCIe hotplug
+	// ports from the NIC count at domain define; VPC / external / transit
+	// Multus NICs are attached later by syncRouterVMNetworks once the VMI is
+	// Running so they hotplug onto those reserved ports.
 	networks := []interface{}{
 		map[string]interface{}{
 			"name": "pod",
@@ -305,48 +316,6 @@ func (r *RouterReconciler) buildRouterVM(
 			"name":       "pod",
 			"masquerade": map[string]interface{}{},
 		},
-	}
-
-	for i, iface := range ifaces {
-		netName := fmt.Sprintf("vpc%d", i)
-		networks = append(networks, map[string]interface{}{
-			"name": netName,
-			"multus": map[string]interface{}{
-				"networkName": iface.multusNetworkName(obj.Namespace),
-			},
-		})
-		interfaces = append(interfaces, map[string]interface{}{
-			"name":       netName,
-			"bridge":     map[string]interface{}{},
-			"macAddress": iface.MAC,
-		})
-	}
-	for _, t := range transits {
-		netName := transitIfaceName(t.Gateway)
-		networks = append(networks, map[string]interface{}{
-			"name": netName,
-			"multus": map[string]interface{}{
-				"networkName": t.Network,
-			},
-		})
-		interfaces = append(interfaces, map[string]interface{}{
-			"name":       netName,
-			"bridge":     map[string]interface{}{},
-			"macAddress": t.MAC,
-		})
-	}
-	if ext != nil {
-		networks = append(networks, map[string]interface{}{
-			"name": "external",
-			"multus": map[string]interface{}{
-				"networkName": ext.MultusNetwork,
-			},
-		})
-		interfaces = append(interfaces, map[string]interface{}{
-			"name":       "external",
-			"bridge":     map[string]interface{}{},
-			"macAddress": ext.MAC,
-		})
 	}
 
 	// Domain resources
@@ -430,8 +399,8 @@ func (r *RouterReconciler) buildRouterVM(
 		"dataVolumeTemplates": []interface{}{dvTemplate},
 		"template": map[string]interface{}{
 			"metadata": map[string]interface{}{
-				"labels":      routerApplianceLabels(obj.Name),
-				"annotations": ann,
+				"labels":      stringMapForUnstructured(routerApplianceLabels(obj.Name)),
+				"annotations": stringMapForUnstructured(ann),
 			},
 			"spec": map[string]interface{}{
 				"domain":   domain,
@@ -637,6 +606,14 @@ func (r *RouterReconciler) syncRouterVMNetworks(
 	return r.Patch(ctx, vm, client.MergeFrom(before))
 }
 
+func stringMapForUnstructured(in map[string]string) map[string]interface{} {
+	out := make(map[string]interface{}, len(in))
+	for k, v := range in {
+		out[k] = v
+	}
+	return out
+}
+
 func vmSpecEqual(a, b *unstructured.Unstructured) bool {
 	if a == nil || b == nil {
 		return a == b
@@ -714,6 +691,26 @@ func vmIsReady(vm *unstructured.Unstructured) bool {
 	}
 	ready, found, _ := unstructured.NestedBool(vm.Object, "status", "ready")
 	return found && ready
+}
+
+func vmiIsRunning(vmi *unstructured.Unstructured) bool {
+	if vmi == nil {
+		return false
+	}
+	phase, _, _ := unstructured.NestedString(vmi.Object, "status", "phase")
+	return phase == "Running"
+}
+
+func (r *RouterReconciler) routerVMIIsRunning(ctx context.Context, obj *kmcv1alpha1.Router) (bool, error) {
+	vmi := newVMIUnstructured(obj.Namespace, obj.Name)
+	err := r.Get(ctx, client.ObjectKey{Namespace: obj.Namespace, Name: obj.Name}, vmi)
+	if apierrors.IsNotFound(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return vmiIsRunning(vmi), nil
 }
 
 // --- cloud-init ---
