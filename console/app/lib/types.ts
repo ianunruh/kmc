@@ -1215,6 +1215,12 @@ export interface TransitGatewayAttachmentInfo {
   message?: string;
 }
 
+export interface TransitGatewayQoSPathInfo {
+  attachments: string[];
+  delay: string;
+  jitter?: string;
+}
+
 export interface TransitGatewaySummary {
   cluster: ClusterId;
   name: string;
@@ -1222,6 +1228,12 @@ export interface TransitGatewaySummary {
   cidr: string;
   vlan?: number;
   vlanPool?: string;
+  /** Default one-way delay from spec.qos (e.g. 50ms). */
+  qosDelay?: string;
+  /** Optional jitter from spec.qos. */
+  qosJitter?: string;
+  /** Pairwise delays from spec.qos.paths. */
+  qosPaths?: TransitGatewayQoSPathInfo[];
   attachmentCount: number;
   readyCount: number;
   /** ISO creation timestamp. */

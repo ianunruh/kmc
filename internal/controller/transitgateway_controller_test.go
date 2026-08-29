@@ -81,6 +81,11 @@ func TestTransitGatewayReconcile_AllocatesAndAttaches(t *testing.T) {
 		Spec: kmcv1alpha1.TransitGatewaySpec{
 			CIDR:        "10.70.0.0/24",
 			VLANPoolRef: corev1.LocalObjectReference{Name: "default"},
+			QoS: &kmcv1alpha1.TransitGatewayQoS{
+				Paths: []kmcv1alpha1.TransitGatewayQoSPath{
+					{Attachments: []string{"iad", "ord"}, Delay: "8ms"},
+				},
+			},
 			Attachments: []kmcv1alpha1.TransitGatewayAttachment{
 				{
 					Name: "ord",
@@ -197,6 +202,18 @@ func TestTransitGatewayReconcile_AllocatesAndAttaches(t *testing.T) {
 	if !saw {
 		t.Fatalf("routes = %+v", doc.Transit[0].Routes)
 	}
+	if doc.Transit[0].QoS == nil {
+		t.Fatal("expected qos on transit policy")
+	}
+	sawDst := false
+	for _, rule := range doc.Transit[0].QoS.Rules {
+		if rule.Destination == "10.41.0.0/16" && rule.Delay == "8ms" {
+			sawDst = true
+		}
+	}
+	if !sawDst {
+		t.Fatalf("qos rules = %+v", doc.Transit[0].QoS.Rules)
+	}
 }
 
 func TestValidateTransitGatewaySpec(t *testing.T) {
@@ -218,6 +235,37 @@ func TestValidateTransitGatewaySpec(t *testing.T) {
 	if err := validateTransitGatewaySpec(obj); err != nil {
 		t.Fatal(err)
 	}
+	obj.Spec.QoS = &kmcv1alpha1.TransitGatewayQoS{Delay: "50ms", Jitter: "5ms"}
+	if err := validateTransitGatewaySpec(obj); err != nil {
+		t.Fatal(err)
+	}
+	obj.Spec.Attachments = append(obj.Spec.Attachments, kmcv1alpha1.TransitGatewayAttachment{
+		Name: "iad",
+		RouterRef: corev1.ObjectReference{
+			Namespace: "k8s-iad-a", Name: "iad",
+		},
+	})
+	obj.Spec.QoS = &kmcv1alpha1.TransitGatewayQoS{
+		Paths: []kmcv1alpha1.TransitGatewayQoSPath{
+			{Attachments: []string{"ord", "iad"}, Delay: "8ms"},
+		},
+	}
+	if err := validateTransitGatewaySpec(obj); err != nil {
+		t.Fatal(err)
+	}
+	obj.Spec.QoS = &kmcv1alpha1.TransitGatewayQoS{Jitter: "5ms"}
+	if err := validateTransitGatewaySpec(obj); err == nil {
+		t.Fatal("expected jitter without delay")
+	}
+	obj.Spec.QoS = &kmcv1alpha1.TransitGatewayQoS{Delay: "11s"}
+	if err := validateTransitGatewaySpec(obj); err == nil {
+		t.Fatal("expected delay over 10s")
+	}
+	obj.Spec.QoS = &kmcv1alpha1.TransitGatewayQoS{Delay: "50"}
+	if err := validateTransitGatewaySpec(obj); err == nil {
+		t.Fatal("expected delay without unit")
+	}
+	obj.Spec.QoS = nil
 	obj.Spec.Attachments[0].RouterRef.Namespace = ""
 	if err := validateTransitGatewaySpec(obj); err == nil {
 		t.Fatal("expected missing router namespace")

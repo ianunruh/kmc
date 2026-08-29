@@ -18,6 +18,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import signal
 import ssl
 import subprocess
@@ -30,7 +31,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-AGENT_VERSION = "13"
+AGENT_VERSION = "14"
 
 ENV_FILE = os.environ.get("KMC_ENV_FILE", "/etc/kmc/router-agent.env")
 STATE_DIR = Path(os.environ.get("KMC_STATE_DIR", "/var/lib/kmc"))
@@ -49,6 +50,13 @@ APPLIED_FILE = STATE_DIR / "applied-router-policy.json"
 LAST_RV_FILE = STATE_DIR / "last-resource-version"
 MANAGED_FLOATS_FILE = STATE_DIR / "managed-floats"
 MANAGED_ROUTES_FILE = STATE_DIR / "managed-routes"
+MANAGED_QOS_FILE = STATE_DIR / "managed-qos"
+
+# tc netem TIME: integer or decimal with us/ms/s (controller already validates).
+_NETEM_TIME_RE = re.compile(r"^\d+(?:\.\d+)?(?:us|ms|s)$")
+_QOS_DST_RE = re.compile(
+    r"^(?:\d{1,3}\.){3}\d{1,3}(?:/(?:[0-9]|[12][0-9]|3[0-2]))?$"
+)
 
 KMC_NAMESPACE = ""
 KMC_POLICY_CM = ""
@@ -660,6 +668,214 @@ def set_managed_routes(dests: list[str]) -> None:
     )
 
 
+def list_managed_qos() -> list[str]:
+    if not MANAGED_QOS_FILE.is_file():
+        return []
+    return [
+        ln.strip()
+        for ln in MANAGED_QOS_FILE.read_text(encoding="utf-8").splitlines()
+        if ln.strip()
+    ]
+
+
+def set_managed_qos(ifaces: list[str]) -> None:
+    MANAGED_QOS_FILE.write_text(
+        ("\n".join(ifaces) + ("\n" if ifaces else "")),
+        encoding="utf-8",
+    )
+
+
+def parse_netem_time(value: Any) -> str | None:
+    """Return a sanitized tc netem TIME token, or None if empty."""
+    v = str(value or "").strip().lower()
+    if not v or v in ("0", "0s", "0ms", "0us"):
+        return None
+    if not _NETEM_TIME_RE.fullmatch(v):
+        raise RuntimeError(f"invalid netem time {value!r} (use us, ms, or s)")
+    return v
+
+
+def apply_netem(iface: str, delay: str | None, jitter: str | None) -> None:
+    """Replace or remove the root netem qdisc on iface (egress delay)."""
+    if not delay:
+        run(["tc", "qdisc", "del", "dev", iface, "root"], check=False)
+        return
+    cmd = ["tc", "qdisc", "replace", "dev", iface, "root", "netem", "delay", delay]
+    if jitter:
+        cmd.append(jitter)
+    tc_check(cmd, f"tc netem delay on {iface}")
+
+
+def tc_check(cmd: list[str], what: str) -> None:
+    result = run(cmd, check=False)
+    if result.returncode != 0:
+        err = (result.stderr or result.stdout or "").strip()
+        raise RuntimeError(f"{what}: {err}")
+
+
+def netem_argv(delay: str, jitter: str | None) -> list[str]:
+    args = ["netem", "delay", delay]
+    if jitter:
+        args.append(jitter)
+    return args
+
+
+def qos_dst_prefix_len(dst: str) -> int:
+    if "/" in dst:
+        try:
+            return int(dst.split("/", 1)[1])
+        except ValueError:
+            return 32
+    return 32
+
+
+def parse_qos_rules(qos: dict[str, Any]) -> list[tuple[str, str | None, str | None]]:
+    """Return (dst, delay|None, jitter|None). delay None means passthrough class."""
+    out: list[tuple[str, str | None, str | None]] = []
+    for raw in qos.get("rules") or []:
+        if not isinstance(raw, dict):
+            continue
+        dst = str(raw.get("dst", "")).strip()
+        if not dst or not _QOS_DST_RE.fullmatch(dst):
+            raise RuntimeError(f"invalid qos dst {dst!r}")
+        if "/" not in dst:
+            dst = f"{dst}/32"
+        delay = parse_netem_time(raw.get("delay"))
+        jitter = parse_netem_time(raw.get("jitter")) if delay else None
+        out.append((dst, delay, jitter))
+    out.sort(key=lambda r: (-qos_dst_prefix_len(r[0]), r[0]))
+    return out
+
+
+def apply_netem_filtered(
+    iface: str,
+    default_delay: str | None,
+    default_jitter: str | None,
+    rules: list[tuple[str, str | None, str | None]],
+) -> None:
+    """HTB root + per-destination netem (u32 match on IP dst)."""
+    run(["tc", "qdisc", "del", "dev", iface, "root"], check=False)
+    tc_check(
+        ["tc", "qdisc", "add", "dev", iface, "root", "handle", "1:", "htb", "default", "1"],
+        f"tc htb root on {iface}",
+    )
+    tc_check(
+        [
+            "tc",
+            "class",
+            "add",
+            "dev",
+            iface,
+            "parent",
+            "1:",
+            "classid",
+            "1:1",
+            "htb",
+            "rate",
+            "10gbit",
+            "ceil",
+            "10gbit",
+        ],
+        f"tc htb default class on {iface}",
+    )
+    if default_delay:
+        tc_check(
+            [
+                "tc",
+                "qdisc",
+                "add",
+                "dev",
+                iface,
+                "parent",
+                "1:1",
+                "handle",
+                "10:",
+                *netem_argv(default_delay, default_jitter),
+            ],
+            f"tc netem default on {iface}",
+        )
+    for i, (dst, delay, jitter) in enumerate(rules):
+        minor = 10 + i
+        classid = f"1:{minor}"
+        nhandle = f"{100 + minor}:"
+        tc_check(
+            [
+                "tc",
+                "class",
+                "add",
+                "dev",
+                iface,
+                "parent",
+                "1:",
+                "classid",
+                classid,
+                "htb",
+                "rate",
+                "10gbit",
+                "ceil",
+                "10gbit",
+            ],
+            f"tc htb class {classid} on {iface}",
+        )
+        if delay:
+            tc_check(
+                [
+                    "tc",
+                    "qdisc",
+                    "add",
+                    "dev",
+                    iface,
+                    "parent",
+                    classid,
+                    "handle",
+                    nhandle,
+                    *netem_argv(delay, jitter),
+                ],
+                f"tc netem {classid} on {iface}",
+            )
+        tc_check(
+            [
+                "tc",
+                "filter",
+                "add",
+                "dev",
+                iface,
+                "protocol",
+                "ip",
+                "parent",
+                "1:",
+                "prio",
+                str(1 + i),
+                "u32",
+                "match",
+                "ip",
+                "dst",
+                dst,
+                "flowid",
+                classid,
+            ],
+            f"tc filter {dst} on {iface}",
+        )
+
+
+def apply_qos(iface: str, qos: Any) -> bool:
+    """Install or remove transit netem. True when a qdisc was left in place."""
+    if not isinstance(qos, dict):
+        run(["tc", "qdisc", "del", "dev", iface, "root"], check=False)
+        return False
+    default_delay = parse_netem_time(qos.get("delay"))
+    default_jitter = parse_netem_time(qos.get("jitter")) if default_delay else None
+    rules = parse_qos_rules(qos)
+    if not rules:
+        if not default_delay:
+            run(["tc", "qdisc", "del", "dev", iface, "root"], check=False)
+            return False
+        apply_netem(iface, default_delay, default_jitter)
+        return True
+    apply_netem_filtered(iface, default_delay, default_jitter, rules)
+    return True
+
+
 def ensure_forward(i_if: str, o_if: str) -> None:
     if (
         iptables("-C", "FORWARD", "-i", i_if, "-o", o_if, "-j", "ACCEPT", check=False).returncode
@@ -688,11 +904,12 @@ def lease_matches(lease: dict[str, Any], vpc: str, ns: str) -> bool:
 def apply_transit(
     doc: dict[str, Any], private_ifaces: list[str]
 ) -> str | None:
-    """Program TransitGateway NICs, static routes, and FORWARD. None when done."""
+    """Program TransitGateway NICs, static routes, QoS, and FORWARD. None when done."""
     transits = doc.get("transit") or []
     desired: list[str] = []
     transit_ifaces: list[str] = []
     pending: list[str] = []
+    qos_ifaces: list[str] = []
 
     for t in transits:
         if not isinstance(t, dict):
@@ -709,6 +926,8 @@ def apply_transit(
             pending.append(f"{gateway}({mac})")
             continue
         transit_ifaces.append(iface)
+        if apply_qos(iface, t.get("qos")):
+            qos_ifaces.append(iface)
         for rte in t.get("routes") or []:
             if not isinstance(rte, dict):
                 continue
@@ -741,10 +960,20 @@ def apply_transit(
         run(["ip", "route", "del", old], check=False)
     set_managed_routes(sorted(desired_set))
 
+    qos_set = set(qos_ifaces)
+    for old in list_managed_qos():
+        if old in qos_set:
+            continue
+        apply_netem(old, None, None)
+    set_managed_qos(sorted(qos_set))
+
     if pending:
         return f"waiting for transit Multus NIC(s): {', '.join(pending)}"
     if transit_ifaces:
-        log(f"transit ifaces={len(transit_ifaces)} routes={len(desired_set)}")
+        log(
+            f"transit ifaces={len(transit_ifaces)} routes={len(desired_set)} "
+            f"qos={len(qos_set)}"
+        )
     return None
 
 

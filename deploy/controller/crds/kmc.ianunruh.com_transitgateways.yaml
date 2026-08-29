@@ -136,6 +136,58 @@ spec:
                   from this range.
                 minLength: 1
                 type: string
+              qos:
+                description: Optional WAN simulation applied on each attachment's
+                  transit NIC.
+                properties:
+                  delay:
+                    description: |-
+                      Default one-way delay for attachment pairs not listed in paths
+                      (tc netem TIME). Examples: "50ms", "1s", "800us". Zero ("0ms") means
+                      no default delay. Pairs in paths always override this.
+                    pattern: ^([0-9]+(\.[0-9]+)?)(us|ms|s)$
+                    type: string
+                  jitter:
+                    description: Optional jitter added to the default delay (tc netem).
+                      Requires delay.
+                    pattern: ^([0-9]+(\.[0-9]+)?)(us|ms|s)$
+                    type: string
+                  paths:
+                    description: |-
+                      Per-pair delays. Each entry is an undirected pair of attachment names;
+                      the same one-way delay is applied in both directions.
+                    items:
+                      description: TransitGatewayQoSPath is a symmetric delay between
+                        two attachments.
+                      properties:
+                        attachments:
+                          description: Two attachment names (spec.attachments[].name).
+                            Order does not matter.
+                          items:
+                            type: string
+                          maxItems: 2
+                          minItems: 2
+                          type: array
+                          x-kubernetes-list-type: atomic
+                        delay:
+                          description: |-
+                            One-way delay for this pair (tc netem TIME). Applied on each side's
+                            egress toward the other. "0ms" overrides spec.qos.delay (no delay).
+                          minLength: 1
+                          pattern: ^([0-9]+(\.[0-9]+)?)(us|ms|s)$
+                          type: string
+                        jitter:
+                          description: Optional jitter added to this path's delay.
+                            Requires a non-zero delay.
+                          pattern: ^([0-9]+(\.[0-9]+)?)(us|ms|s)$
+                          type: string
+                      required:
+                      - attachments
+                      - delay
+                      type: object
+                    type: array
+                    x-kubernetes-list-type: atomic
+                type: object
               vlan:
                 description: Optional pinned VLAN id. Empty (0) means allocate the
                   next free id.

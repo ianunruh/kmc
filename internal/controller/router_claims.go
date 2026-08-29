@@ -13,6 +13,7 @@ import (
 
 	kmcv1alpha1 "github.com/ianunruh/kmc/api/v1alpha1"
 	"github.com/ianunruh/kmc/internal/ipam"
+	rt "github.com/ianunruh/kmc/internal/router"
 )
 
 // resolvedInterface is a fully resolved private attachment for policy + status.
@@ -35,6 +36,7 @@ type resolvedTransit struct {
 	PrimaryCIDR string
 	MAC         string
 	Routes      []resolvedRoute
+	QoS         *rt.PolicyTransitQoS
 }
 
 type resolvedRoute struct {

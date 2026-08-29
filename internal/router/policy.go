@@ -58,11 +58,29 @@ type PolicyInterface struct {
 
 // PolicyTransit is one TransitGateway NIC plus routes via other attachments.
 type PolicyTransit struct {
-	Gateway string        `json:"gateway"`
-	MAC     string        `json:"mac"`
-	Address string        `json:"address"`
-	Network string        `json:"network,omitempty"`
-	Routes  []PolicyRoute `json:"routes"`
+	Gateway string            `json:"gateway"`
+	MAC     string            `json:"mac"`
+	Address string            `json:"address"`
+	Network string            `json:"network,omitempty"`
+	Routes  []PolicyRoute     `json:"routes"`
+	QoS     *PolicyTransitQoS `json:"qos,omitempty"`
+}
+
+// PolicyTransitQoS is WAN simulation applied with tc netem on the transit NIC.
+type PolicyTransitQoS struct {
+	// Default one-way egress delay for unmatched destinations (tc netem TIME).
+	Delay string `json:"delay,omitempty"`
+	// Optional jitter added to the default delay.
+	Jitter string `json:"jitter,omitempty"`
+	// Per-destination overrides (peer prefixes / transit /32).
+	Rules []PolicyTransitQoSRule `json:"rules,omitempty"`
+}
+
+// PolicyTransitQoSRule is one destination prefix with its own netem delay.
+type PolicyTransitQoSRule struct {
+	Destination string `json:"dst"`
+	Delay       string `json:"delay,omitempty"`
+	Jitter      string `json:"jitter,omitempty"`
 }
 
 // PolicyRoute is a static IPv4 route programmed on a transit NIC.
@@ -300,6 +318,11 @@ func sortPolicyLists(doc *PolicyDoc) {
 		}
 		if doc.Transit[i].Routes == nil {
 			doc.Transit[i].Routes = []PolicyRoute{}
+		}
+		if doc.Transit[i].QoS != nil && len(doc.Transit[i].QoS.Rules) > 1 {
+			sort.Slice(doc.Transit[i].QoS.Rules, func(a, b int) bool {
+				return doc.Transit[i].QoS.Rules[a].Destination < doc.Transit[i].QoS.Rules[b].Destination
+			})
 		}
 	}
 	if len(doc.Leases) > 1 {

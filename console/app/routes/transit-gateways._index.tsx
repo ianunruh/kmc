@@ -45,6 +45,8 @@ export default function TransitGatewaysPage({ loaderData }: Route.ComponentProps
         t.cidr,
         t.vlanPool,
         t.vlan != null ? String(t.vlan) : "",
+        t.qosDelay ?? "",
+        ...(t.qosPaths ?? []).flatMap((p) => [...p.attachments, p.delay]),
       ]);
     });
   }, [items, filters.cluster, filters.phase, qDraft]);
@@ -94,7 +96,7 @@ export default function TransitGatewaysPage({ loaderData }: Route.ComponentProps
         <ResourceTable
           isEmpty={filtered.length === 0}
           emptyMessage="No TransitGateways. Apply a cluster-scoped CR to interconnect region routers."
-          headers={["Name", "Phase", "CIDR", "VLAN", "Attachments", "Cluster", "Age"]}
+          headers={["Name", "Phase", "CIDR", "VLAN", "Delay", "Attachments", "Cluster", "Age"]}
         >
           {filtered.map((t) => (
             <Table.Tr key={`${t.cluster}/${t.name}`}>
@@ -126,6 +128,23 @@ export default function TransitGatewaysPage({ loaderData }: Route.ComponentProps
                 <Text size="sm" ff="monospace" c={t.vlan ? undefined : "dimmed"}>
                   {t.vlan ?? "—"}
                 </Text>
+              </Table.Td>
+              <Table.Td>
+                {t.qosPaths && t.qosPaths.length > 0 ? (
+                  <Text size="sm" ff="monospace">
+                    {t.qosPaths.length} path{t.qosPaths.length === 1 ? "" : "s"}
+                    {t.qosDelay ? ` · def ${t.qosDelay}` : ""}
+                  </Text>
+                ) : t.qosDelay ? (
+                  <Text size="sm" ff="monospace">
+                    {t.qosDelay}
+                    {t.qosJitter ? ` ±${t.qosJitter}` : ""}
+                  </Text>
+                ) : (
+                  <Text size="sm" c="dimmed">
+                    —
+                  </Text>
+                )}
               </Table.Td>
               <Table.Td>
                 <Text size="sm" ff="monospace">

@@ -17,6 +17,12 @@ func TestPolicyRoundTrip(t *testing.T) {
 		Routes: []PolicyRoute{
 			{Destination: "10.41.0.0/16", Via: "10.70.0.2"},
 		},
+		QoS: &PolicyTransitQoS{
+			Delay: "50ms",
+			Rules: []PolicyTransitQoSRule{
+				{Destination: "10.41.0.0/16", Delay: "8ms"},
+			},
+		},
 	}}
 	raw, err := MarshalPolicyDoc(&doc)
 	if err != nil {
@@ -32,6 +38,12 @@ func TestPolicyRoundTrip(t *testing.T) {
 	if len(parsed.Transit) != 1 || parsed.Transit[0].Gateway != "lab" ||
 		len(parsed.Transit[0].Routes) != 1 || parsed.Transit[0].Routes[0].Via != "10.70.0.2" {
 		t.Fatalf("transit = %+v", parsed.Transit)
+	}
+	if parsed.Transit[0].QoS == nil || parsed.Transit[0].QoS.Delay != "50ms" ||
+		len(parsed.Transit[0].QoS.Rules) != 1 ||
+		parsed.Transit[0].QoS.Rules[0].Destination != "10.41.0.0/16" ||
+		parsed.Transit[0].QoS.Rules[0].Delay != "8ms" {
+		t.Fatalf("qos = %+v", parsed.Transit[0].QoS)
 	}
 }
 

@@ -58,6 +58,55 @@ type TransitGatewayAttachment struct {
 	Prefixes []string `json:"prefixes,omitempty"`
 }
 
+// TransitGatewayQoS simulates WAN characteristics on the transit fabric.
+// The router agent applies this as egress `tc qdisc ... netem` on each
+// attachment's transit NIC. Omitted or empty means no shaping.
+//
+// Delay is one-way. Each side of a pair delays egress toward the peer, so
+// ping RTT is about 2× the path delay. Use paths for different latencies
+// (iad↔ord vs iad↔pdx); delay is the default for pairs not listed.
+type TransitGatewayQoS struct {
+	// Default one-way delay for attachment pairs not listed in paths
+	// (tc netem TIME). Examples: "50ms", "1s", "800us". Zero ("0ms") means
+	// no default delay. Pairs in paths always override this.
+	// +optional
+	// +kubebuilder:validation:Pattern=`^([0-9]+(\.[0-9]+)?)(us|ms|s)$`
+	Delay string `json:"delay,omitempty"`
+
+	// Optional jitter added to the default delay (tc netem). Requires delay.
+	// +optional
+	// +kubebuilder:validation:Pattern=`^([0-9]+(\.[0-9]+)?)(us|ms|s)$`
+	Jitter string `json:"jitter,omitempty"`
+
+	// Per-pair delays. Each entry is an undirected pair of attachment names;
+	// the same one-way delay is applied in both directions.
+	// +optional
+	// +listType=atomic
+	Paths []TransitGatewayQoSPath `json:"paths,omitempty"`
+}
+
+// TransitGatewayQoSPath is a symmetric delay between two attachments.
+type TransitGatewayQoSPath struct {
+	// Two attachment names (spec.attachments[].name). Order does not matter.
+	// +kubebuilder:validation:Required
+	// +kubebuilder:validation:MinItems=2
+	// +kubebuilder:validation:MaxItems=2
+	// +listType=atomic
+	Attachments []string `json:"attachments"`
+
+	// One-way delay for this pair (tc netem TIME). Applied on each side's
+	// egress toward the other. "0ms" overrides spec.qos.delay (no delay).
+	// +kubebuilder:validation:Required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:Pattern=`^([0-9]+(\.[0-9]+)?)(us|ms|s)$`
+	Delay string `json:"delay"`
+
+	// Optional jitter added to this path's delay. Requires a non-zero delay.
+	// +optional
+	// +kubebuilder:validation:Pattern=`^([0-9]+(\.[0-9]+)?)(us|ms|s)$`
+	Jitter string `json:"jitter,omitempty"`
+}
+
 // TransitGatewaySpec defines a cluster-scoped transit fabric (shared VLAN +
 // per-router IPs + propagated routes). AWS Transit Gateway analogue.
 type TransitGatewaySpec struct {
@@ -76,6 +125,10 @@ type TransitGatewaySpec struct {
 	// +kubebuilder:validation:Minimum=1
 	// +kubebuilder:validation:Maximum=4094
 	VLAN int32 `json:"vlan,omitempty"`
+
+	// Optional WAN simulation applied on each attachment's transit NIC.
+	// +optional
+	QoS *TransitGatewayQoS `json:"qos,omitempty"`
 
 	// Router attachments. Each gets a Multus NIC on the transit VLAN.
 	// +optional

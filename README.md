@@ -93,7 +93,7 @@ make controller-run   # --leader-elect=false
 | **FloatingIP** | Namespaced | `fip` | Public float hold/associate; owns companion `IPAddress` claim; Router projects SNAT/DNAT |
 | **PortForward** | Namespaced | `pf` | Port DNAT rule (Router projects into policy) |
 | **Router** | Namespaced | `rtr` | Shared router: policy ConfigMap, agent RBAC, gateway claims, KubeVirt appliance |
-| **TransitGateway** | Cluster | `tgw` | Shared VLAN + per-router IPs + propagated routes (AWS TGW analogue) |
+| **TransitGateway** | Cluster | `tgw` | Shared VLAN + per-router IPs + propagated routes (AWS TGW analogue); optional `spec.qos.paths` pairwise WAN delay via `tc netem` |
 
 **Router CR** (`routers.kmc.ianunruh.com`, shortName `rtr`) is implemented in the Go controller. It owns:
 
@@ -109,7 +109,7 @@ Policy projection:
 |--------|----------------|
 | `Router.spec.vpcs` + gateway claims | `interfaces[]` (optional `namespace` for cross-ns VPC attach) |
 | `Router.spec.external` | `external` |
-| `TransitGateway` attachments | `transit[]` (NIC + routes; no DHCP) |
+| `TransitGateway` attachments | `transit[]` (NIC + routes + optional pairwise `qos`; no DHCP) |
 | `IPAddress` on attached VPC with `spec.interface.mac` | `leases[]` |
 | `FloatingIP` for attached VPC | `floatingIPs[]` |
 | `PortForward` for attached VPC | `portForwards[]` |

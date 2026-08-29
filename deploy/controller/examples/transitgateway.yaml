@@ -13,6 +13,18 @@ spec:
   vlanPoolRef:
     name: default
   # vlan: 3099  # optional pin; excluded pool ids are allowed if unused
+  # WAN simulation: egress `tc netem` on each attachment's transit NIC.
+  # Delay is one-way; ping RTT is about 2× the path delay. Paths are
+  # undirected pairs so iad↔ord can be faster than iad↔pdx.
+  # qos:
+  #   delay: 50ms          # default for pairs not listed below
+  #   paths:
+  #     - attachments: [iad, ord]
+  #       delay: 8ms
+  #     - attachments: [iad, pdx]
+  #       delay: 35ms
+  #     - attachments: [ord, pdx]
+  #       delay: 25ms
   attachments:
     - name: ord
       routerRef:

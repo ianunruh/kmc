@@ -49,6 +49,7 @@ func (r *RouterReconciler) buildPolicyDoc(
 			Address: t.PrimaryCIDR,
 			Network: t.Network,
 			Routes:  make([]rt.PolicyRoute, 0, len(t.Routes)),
+			QoS:     t.QoS,
 		}
 		for _, rte := range t.Routes {
 			pt.Routes = append(pt.Routes, rt.PolicyRoute{Destination: rte.Destination, Via: rte.Via})

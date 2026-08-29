@@ -595,6 +595,9 @@ func validateTransitGatewaySpec(obj *kmcv1alpha1.TransitGateway) error {
 			}
 		}
 	}
+	if err := validateTransitGatewayQoS(obj.Spec.QoS, seenName); err != nil {
+		return err
+	}
 	return nil
 }
 

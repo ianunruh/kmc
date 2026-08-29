@@ -291,6 +291,11 @@ export type TransitGatewayCr = {
     cidr?: string;
     vlanPoolRef?: LocalObjectRef;
     vlan?: number;
+    qos?: {
+      delay?: string;
+      jitter?: string;
+      paths?: { attachments?: string[]; delay?: string; jitter?: string }[];
+    };
     attachments?: TransitGatewayAttachmentCr[];
   };
   status?: {

@@ -3,6 +3,7 @@ import type {
   ClusterId,
   TransitGatewayAttachmentInfo,
   TransitGatewayDetail,
+  TransitGatewayQoSPathInfo,
   TransitGatewaySummary,
 } from "~/lib/types";
 import { getConfiguredContexts } from "~/lib/k8s/clients.server";
@@ -65,6 +66,15 @@ function mapAttachments(cr: TransitGatewayCr): TransitGatewayAttachmentInfo[] {
 
 function mapSummary(cluster: ClusterId, cr: TransitGatewayCr): TransitGatewaySummary {
   const attachments = mapAttachments(cr);
+  const qosDelay = cr.spec?.qos?.delay?.trim() || undefined;
+  const qosJitter = cr.spec?.qos?.jitter?.trim() || undefined;
+  const qosPaths: TransitGatewayQoSPathInfo[] = (cr.spec?.qos?.paths ?? [])
+    .map((p) => ({
+      attachments: (p.attachments ?? []).map((a) => a.trim()).filter(Boolean),
+      delay: p.delay?.trim() || "",
+      jitter: p.jitter?.trim() || undefined,
+    }))
+    .filter((p) => p.attachments.length === 2 && p.delay);
   return {
     cluster,
     name: cr.metadata?.name ?? "unknown",
@@ -72,6 +82,9 @@ function mapSummary(cluster: ClusterId, cr: TransitGatewayCr): TransitGatewaySum
     cidr: cr.spec?.cidr?.trim() || "",
     vlan: cr.status?.vlan || undefined,
     vlanPool: cr.spec?.vlanPoolRef?.name,
+    qosDelay,
+    qosJitter,
+    qosPaths: qosPaths.length > 0 ? qosPaths : undefined,
     attachmentCount: attachments.length,
     readyCount: attachments.filter((a) => a.ready).length,
     age: cr.metadata?.creationTimestamp ?? "",

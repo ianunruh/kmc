@@ -75,6 +75,7 @@ func (r *RouterReconciler) resolveTransitAttachments(ctx context.Context, obj *k
 			PrimaryCIDR: fmt.Sprintf("%s/%d", strings.TrimSpace(att.Address), prefix),
 			MAC:         mac,
 			Routes:      routes,
+			QoS:         qosForPolicy(tgw, att.Name),
 		})
 	}
 	return out, nil

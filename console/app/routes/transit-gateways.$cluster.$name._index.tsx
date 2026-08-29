@@ -73,6 +73,33 @@ export default function TransitGatewayOverviewTab() {
             value={tgw.network ? <Code>{tgw.network}</Code> : "—"}
           />
           <DetailField
+            label="QoS delay"
+            value={
+              tgw.qosDelay || (tgw.qosPaths && tgw.qosPaths.length > 0) ? (
+                <Stack gap={2}>
+                  {tgw.qosDelay ? (
+                    <Code>{tgw.qosDelay}</Code>
+                  ) : (
+                    <Text size="sm" c="dimmed">
+                      paths only
+                    </Text>
+                  )}
+                  {tgw.qosJitter ? (
+                    <Text size="xs" c="dimmed">
+                      jitter {tgw.qosJitter}
+                    </Text>
+                  ) : (
+                    <Text size="xs" c="dimmed">
+                      one-way egress; RTT ≈ 2× path delay
+                    </Text>
+                  )}
+                </Stack>
+              ) : (
+                "—"
+              )
+            }
+          />
+          <DetailField
             label="Attachments"
             value={
               <Text size="sm" ff="monospace">
@@ -176,6 +203,41 @@ export default function TransitGatewayOverviewTab() {
           </ResourceTable>
         )}
       </DetailSection>
+
+      {(tgw.qosPaths?.length ?? 0) > 0 && (
+        <DetailSection title={`QoS paths (${tgw.qosPaths!.length})`}>
+          <Text size="xs" c="dimmed" mb="sm">
+            One-way delay on each attachment toward the peer. Round-trip is about twice
+            the path delay.
+          </Text>
+          <ResourceTable
+            isEmpty={false}
+            headers={["Pair", "Delay", "Jitter"]}
+          >
+            {tgw.qosPaths!.map((p) => (
+              <Table.Tr key={p.attachments.join("-")}>
+                <Table.Td>
+                  <Text size="sm" ff="monospace">
+                    {p.attachments[0]} ↔ {p.attachments[1]}
+                  </Text>
+                </Table.Td>
+                <Table.Td>
+                  <Code>{p.delay}</Code>
+                </Table.Td>
+                <Table.Td>
+                  {p.jitter ? (
+                    <Code>{p.jitter}</Code>
+                  ) : (
+                    <Text size="sm" c="dimmed">
+                      —
+                    </Text>
+                  )}
+                </Table.Td>
+              </Table.Tr>
+            ))}
+          </ResourceTable>
+        </DetailSection>
+      )}
 
       {labels.length > 0 && (
         <DetailSection title="Labels">
