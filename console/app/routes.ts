@@ -137,6 +137,7 @@ export default [
     "routes/routers.$cluster.$namespace.$name.tsx",
     [
       index("routes/routers.$cluster.$namespace.$name._index.tsx"),
+      route("appliance", "routes/routers.$cluster.$namespace.$name.appliance.tsx"),
       route("leases", "routes/routers.$cluster.$namespace.$name.leases.tsx"),
       route("events", "routes/routers.$cluster.$namespace.$name.events.tsx"),
       route("yaml", "routes/routers.$cluster.$namespace.$name.yaml.tsx"),

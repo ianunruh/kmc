@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Group, Stack, Title } from "@mantine/core";
+import { Alert, Anchor, Badge, Button, Group, Stack, Title } from "@mantine/core";
 import { IconArrowLeft, IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
 import { Link, Outlet, redirect, useFetcher } from "react-router";
@@ -8,7 +8,6 @@ import { notifyActionError, notifyActionSuccess } from "~/lib/action-feedback";
 import { getRequestSession } from "~/lib/auth/middleware.server";
 import { actionFailure } from "~/lib/errors";
 import { detailTabPath, routerPath, routersListPath } from "~/lib/format";
-import { getClusterCatalog } from "~/lib/k8s/catalog.server";
 import { useRefresh } from "~/lib/refresh";
 import { useFetcherResult } from "~/lib/use-fetcher-result";
 import { listSshKeysOrEmpty } from "~/ssh-keys/ssh-keys.server";
@@ -39,16 +38,6 @@ export const loader = tracedLoader(async ({ params }: Route.LoaderArgs) => {
   const session = getRequestSession();
   const { keys: sshKeys } = await listSshKeysOrEmpty(session?.user ?? null);
 
-  let catalog: Awaited<ReturnType<typeof getClusterCatalog>> | null = null;
-  let catalogError: string | null = null;
-  if (router.vmMissing) {
-    try {
-      catalog = await getClusterCatalog(cluster);
-    } catch (err) {
-      catalogError = err instanceof Error ? err.message : String(err);
-    }
-  }
-
   let attachableVpcs: Awaited<ReturnType<typeof listRouterAttachableVpcs>> = [];
   try {
     attachableVpcs = await listRouterAttachableVpcs(cluster, namespace);
@@ -60,8 +49,6 @@ export const loader = tracedLoader(async ({ params }: Route.LoaderArgs) => {
     router,
     publicNetworks,
     attachableVpcs,
-    catalog,
-    catalogError,
     sshKeys: sshKeys.map((k) => ({
       id: k.id,
       name: k.name,
@@ -338,14 +325,18 @@ export default function RouterDetailLayout({ loaderData }: Route.ComponentProps)
       {router.vmMissing && (
         <Alert color="orange" variant="light" title="Appliance VM missing">
           The router policy (leases, floating IPs, interfaces) is still here, but the
-          VirtualMachine was deleted. Recreate the appliance below — do not create a new
-          router with the same name (policy already exists).
+          VirtualMachine was deleted. Recreate it on the{" "}
+          <Anchor component={Link} to={detailTabPath(base, "appliance")} size="sm">
+            Appliance
+          </Anchor>{" "}
+          tab — do not create a new router with the same name (policy already exists).
         </Alert>
       )}
 
       <DetailTabs
         items={[
           { label: "Overview", to: detailTabPath(base, "overview"), end: true },
+          { label: "Appliance", to: detailTabPath(base, "appliance") },
           { label: "DHCP leases", to: detailTabPath(base, "leases") },
           { label: "Events", to: detailTabPath(base, "events") },
           { label: "YAML", to: detailTabPath(base, "yaml") },
