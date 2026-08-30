@@ -34,6 +34,7 @@ type PolicyDoc struct {
 	External     *PolicyExternal     `json:"external"`
 	Transit      []PolicyTransit     `json:"transit"`
 	Tailscale    *PolicyTailscale    `json:"tailscale,omitempty"`
+	BGP          *PolicyBGP          `json:"bgp,omitempty"`
 	Leases       []PolicyLease       `json:"leases"`
 	FloatingIPs  []PolicyFloatingIP  `json:"floatingIPs"`
 	PortForwards []PolicyPortForward `json:"portForwards"`
@@ -45,6 +46,39 @@ type PolicyTailscale struct {
 	AuthKeySecretName string   `json:"authKeySecretName"`
 	AuthKeySecretKey  string   `json:"authKeySecretKey"`
 	AdvertiseRoutes   []string `json:"advertiseRoutes"`
+}
+
+// Policy BGP neighbor kinds compiled by the controller (not user-authored).
+const (
+	BGPNeighborListenRange = "listenRange"
+	BGPNeighborEBGP        = "ebgp"
+)
+
+// PolicyBGP is the compiled ToR/PE BGP block (no raw FRR config).
+type PolicyBGP struct {
+	ASN       int32               `json:"asn"`
+	RouterID  string              `json:"routerId"`
+	BFD       bool                `json:"bfd,omitempty"`
+	Neighbors []PolicyBGPNeighbor `json:"neighbors"`
+}
+
+// PolicyBGPNeighbor is one listen-range (VPC guests) or eBGP (transit) session.
+type PolicyBGPNeighbor struct {
+	Name      string   `json:"name"`
+	Kind      string   `json:"kind"`
+	MAC       string   `json:"mac,omitempty"`
+	Range     string   `json:"range,omitempty"`
+	Address   string   `json:"address,omitempty"`
+	PeerASN   int32    `json:"peerASN"`
+	Import    []string `json:"import"`
+	Export    []string `json:"export"`
+	MaxPrefix int32    `json:"maxPrefix,omitempty"`
+	BFD       bool     `json:"bfd,omitempty"`
+	// Local IPv4 used as BGP update-source (VPC gateway or transit address).
+	UpdateSource string `json:"updateSource,omitempty"`
+	// Secret in the router namespace; agent reads it. Never the secret value.
+	PasswordSecretName string `json:"passwordSecretName,omitempty"`
+	PasswordSecretKey  string `json:"passwordSecretKey,omitempty"`
 }
 
 // PolicyMetadata is embedded in policy.json (not Kubernetes metadata).
@@ -239,6 +273,7 @@ func ParsePolicyDoc(raw string) (*PolicyDoc, error) {
 	if doc.Tailscale != nil && doc.Tailscale.AdvertiseRoutes == nil {
 		doc.Tailscale.AdvertiseRoutes = []string{}
 	}
+	normalizeBGP(&doc)
 	return &doc, nil
 }
 
@@ -280,6 +315,24 @@ func normalizePolicySlices(doc *PolicyDoc) {
 	}
 	if doc.Tailscale != nil && doc.Tailscale.AdvertiseRoutes == nil {
 		doc.Tailscale.AdvertiseRoutes = []string{}
+	}
+	normalizeBGP(doc)
+}
+
+func normalizeBGP(doc *PolicyDoc) {
+	if doc == nil || doc.BGP == nil {
+		return
+	}
+	if doc.BGP.Neighbors == nil {
+		doc.BGP.Neighbors = []PolicyBGPNeighbor{}
+	}
+	for i := range doc.BGP.Neighbors {
+		if doc.BGP.Neighbors[i].Import == nil {
+			doc.BGP.Neighbors[i].Import = []string{}
+		}
+		if doc.BGP.Neighbors[i].Export == nil {
+			doc.BGP.Neighbors[i].Export = []string{}
+		}
 	}
 }
 
@@ -393,5 +446,24 @@ func sortPolicyLists(doc *PolicyDoc) {
 		sort.Slice(doc.Tailscale.AdvertiseRoutes, func(i, j int) bool {
 			return doc.Tailscale.AdvertiseRoutes[i] < doc.Tailscale.AdvertiseRoutes[j]
 		})
+	}
+	if doc.BGP != nil && len(doc.BGP.Neighbors) > 1 {
+		sort.Slice(doc.BGP.Neighbors, func(i, j int) bool {
+			return doc.BGP.Neighbors[i].Name < doc.BGP.Neighbors[j].Name
+		})
+	}
+	if doc.BGP != nil {
+		for i := range doc.BGP.Neighbors {
+			if len(doc.BGP.Neighbors[i].Import) > 1 {
+				sort.Slice(doc.BGP.Neighbors[i].Import, func(a, b int) bool {
+					return doc.BGP.Neighbors[i].Import[a] < doc.BGP.Neighbors[i].Import[b]
+				})
+			}
+			if len(doc.BGP.Neighbors[i].Export) > 1 {
+				sort.Slice(doc.BGP.Neighbors[i].Export, func(a, b int) bool {
+					return doc.BGP.Neighbors[i].Export[a] < doc.BGP.Neighbors[i].Export[b]
+				})
+			}
+		}
 	}
 }

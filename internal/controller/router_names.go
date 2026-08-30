@@ -30,6 +30,9 @@ func validateRouterSpec(obj *kmcv1alpha1.Router) error {
 	if err := validateRouterTailscaleSpec(obj); err != nil {
 		return err
 	}
+	if err := validateRouterBGPSpec(obj); err != nil {
+		return err
+	}
 
 	app := obj.Spec.Appliance
 	if strings.TrimSpace(app.Image.Name) == "" || strings.TrimSpace(app.Image.Namespace) == "" {
@@ -83,6 +86,28 @@ func validateRouterTailscaleSpec(obj *kmcv1alpha1.Router) error {
 	}
 	if _, err := rt.CollectTailscaleRoutes(nil, ts.ExtraRoutes, false); err != nil {
 		return fmt.Errorf("spec.tailscale.extraRoutes: %w", err)
+	}
+	return nil
+}
+
+func validateRouterBGPSpec(obj *kmcv1alpha1.Router) error {
+	bgp := obj.Spec.BGP
+	if bgp == nil {
+		return nil
+	}
+	if !rt.IsPrivateASN(bgp.ASN) {
+		return fmt.Errorf("spec.bgp.asn must be a 16-bit private ASN (%d–%d)", kmcv1alpha1.BGPASNMin, kmcv1alpha1.BGPASNMax)
+	}
+	if id := strings.TrimSpace(bgp.RouterID); id != "" {
+		if err := ipam.ValidateIPv4Address(id); err != nil {
+			return fmt.Errorf("spec.bgp.routerId: %w", err)
+		}
+	}
+	if _, err := rt.CollectBGPImportPrefixes(bgp.Import.Prefixes); err != nil {
+		return fmt.Errorf("spec.bgp.import.prefixes: %w", err)
+	}
+	if bgp.Import.MaxPrefix < 0 {
+		return fmt.Errorf("spec.bgp.import.maxPrefix must be >= 0")
 	}
 	return nil
 }

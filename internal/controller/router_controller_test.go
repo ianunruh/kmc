@@ -94,6 +94,35 @@ func TestValidateRouterSpec(t *testing.T) {
 	if err := validateRouterSpec(ts); err == nil {
 		t.Fatal("expected error for invalid hostname")
 	}
+
+	bgp := base.DeepCopy()
+	bgp.Spec.BGP = &kmcv1alpha1.RouterBGPSpec{
+		ASN: 65041,
+		Import: kmcv1alpha1.RouterBGPImportSpec{
+			Prefixes: []string{"10.50.0.0/24"},
+		},
+	}
+	if err := validateRouterSpec(bgp); err != nil {
+		t.Fatalf("valid bgp: %v", err)
+	}
+	bgp.Spec.BGP.ASN = 64496
+	if err := validateRouterSpec(bgp); err == nil {
+		t.Fatal("expected error for public ASN")
+	}
+	bgp.Spec.BGP.ASN = 65041
+	bgp.Spec.BGP.Import.Prefixes = nil
+	if err := validateRouterSpec(bgp); err == nil {
+		t.Fatal("expected error for empty import")
+	}
+	bgp.Spec.BGP.Import.Prefixes = []string{"0.0.0.0/0"}
+	if err := validateRouterSpec(bgp); err == nil {
+		t.Fatal("expected error for default import")
+	}
+	bgp.Spec.BGP.Import.Prefixes = []string{"10.50.0.0/24"}
+	bgp.Spec.BGP.RouterID = "not-an-ip"
+	if err := validateRouterSpec(bgp); err == nil {
+		t.Fatal("expected error for invalid router-id")
+	}
 }
 
 func TestValidateRouterAttachmentSpec(t *testing.T) {
@@ -126,6 +155,25 @@ func TestValidateRouterAttachmentSpec(t *testing.T) {
 	cross.Spec.RouterRef.Namespace = "region"
 	if err := validateRouterAttachmentSpec(cross); err != nil {
 		t.Fatalf("cross-ns routerRef should be ok: %v", err)
+	}
+	bgp := att.DeepCopy()
+	bgp.Spec.BGP = &kmcv1alpha1.RouterAttachmentBGPSpec{Enabled: true, PeerASN: 65141}
+	if err := validateRouterAttachmentSpec(bgp); err != nil {
+		t.Fatalf("valid attachment bgp: %v", err)
+	}
+	bgp.Spec.BGP.PeerASN = 1
+	if err := validateRouterAttachmentSpec(bgp); err == nil {
+		t.Fatal("expected error for public peer ASN")
+	}
+	bgp.Spec.BGP.PeerASN = 65141
+	bgp.Spec.BGP.ListenRange = "not-a-cidr"
+	if err := validateRouterAttachmentSpec(bgp); err == nil {
+		t.Fatal("expected error for invalid listenRange")
+	}
+	bgp.Spec.BGP.ListenRange = ""
+	bgp.Spec.BGP.PasswordSecretRef = &kmcv1alpha1.RouterSecretKeyRef{Name: "pw", Key: ""}
+	if err := validateRouterAttachmentSpec(bgp); err == nil {
+		t.Fatal("expected error for empty password key")
 	}
 }
 

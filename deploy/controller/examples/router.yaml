@@ -26,6 +26,18 @@ spec:
   #   # hostname: kmc-default-shared
   #   # extraRoutes:
   #   #   - 10.99.0.0/16
+  # Optional ToR/PE BGP. Omit for static-only. Import is fail-closed:
+  # never "accept anything from the VPC." Speakers (e.g. MetalLB) peer at
+  # the VPC gateway via RouterAttachment.spec.bgp (listen-range, not per-node).
+  # Reserved local ASNs: controller --reserved-asns (e.g. 64600,64700,65533,65534).
+  # bgp:
+  #   asn: 65041
+  #   # routerId: 10.70.0.2   # default: transit address, else first VPC gateway
+  #   bfd: true
+  #   import:
+  #     prefixes:
+  #       - 10.50.0.0/24
+  #     maxPrefix: 64
   appliance:
     image:
       kind: pvc
@@ -53,3 +65,12 @@ spec:
   vpcRef:
     name: app-net
   # gateway: 10.40.1.1  # optional; defaults to first usable host / VPC gateway
+  # Listen-range toward guests (MetalLB speakers on DHCP .10+). Requires
+  # Router.spec.bgp. MD5 secret must live in the Router namespace.
+  # bgp:
+  #   enabled: true
+  #   peerASN: 65141
+  #   # listenRange: 10.40.1.0/24  # default: VPC CIDR
+  #   # passwordSecretRef:
+  #   #   name: app-net-bgp
+  #   #   key: password

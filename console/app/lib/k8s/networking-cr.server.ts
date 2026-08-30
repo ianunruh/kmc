@@ -112,6 +112,13 @@ export type RouterTailscaleSpec = {
   extraRoutes?: string[];
 };
 
+export type RouterBGPSpec = {
+  asn: number;
+  routerId?: string;
+  bfd?: boolean;
+  import: { prefixes: string[]; maxPrefix?: number };
+};
+
 export type RouterTailscaleStatus = {
   backendState?: string;
   tailnetIPv4?: string;
@@ -120,6 +127,24 @@ export type RouterTailscaleStatus = {
   approvedRoutes?: string[];
   online?: boolean;
   needsApproval?: boolean;
+  lastError?: string;
+};
+
+export type RouterBGPStatus = {
+  asn?: number;
+  routerId?: string;
+  summary?: string;
+  neighbors?: Array<{
+    name?: string;
+    state?: string;
+    peerAddress?: string;
+    prefixesReceived?: number;
+  }>;
+  prefixes?: Array<{
+    cidr?: string;
+    nextHops?: string[];
+    path?: string;
+  }>;
   lastError?: string;
 };
 
@@ -147,6 +172,7 @@ export type RouterCr = {
   spec?: {
     external?: RouterExternalSpec | null;
     tailscale?: RouterTailscaleSpec | null;
+    bgp?: RouterBGPSpec | null;
     appliance?: RouterApplianceSpec;
   };
   status?: {
@@ -169,6 +195,7 @@ export type RouterCr = {
       snat?: boolean;
     };
     tailscale?: RouterTailscaleStatus;
+    bgp?: RouterBGPStatus;
     transit?: Array<{
       gateway?: string;
       network?: string;
@@ -213,6 +240,12 @@ export type RouterAttachmentCr = {
     routerRef?: { name: string; namespace?: string };
     vpcRef?: LocalObjectRef;
     gateway?: string;
+    bgp?: {
+      enabled?: boolean;
+      peerASN?: number;
+      listenRange?: string;
+      passwordSecretRef?: { name: string; key: string };
+    };
   };
   status?: {
     phase?: string;
@@ -353,6 +386,7 @@ export type TransitGatewayCr = {
       jitter?: string;
       paths?: { attachments?: string[]; delay?: string; jitter?: string }[];
     };
+    bgp?: { enabled?: boolean; exportLearned?: boolean };
     attachments?: TransitGatewayAttachmentCr[];
   };
   status?: {

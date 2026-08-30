@@ -154,6 +154,7 @@ function mapRouterSummary(
       cr.spec?.external?.multusNetwork?.trim(),
     ),
     hasTailscale: Boolean(cr.spec?.tailscale?.authKeySecretRef?.name?.trim()),
+    hasBGP: Boolean(cr.spec?.bgp?.asn),
     agentStatus: agentStatusFromRouter(cr),
     agentHeartbeatAt: cr.status?.agent?.heartbeatAt,
     age: cr.metadata?.creationTimestamp ? formatAge(cr.metadata.creationTimestamp) : "—",
@@ -480,6 +481,7 @@ export async function getRouter(
           }
         : undefined,
     tailscale: mapRouterTailscale(cr),
+    bgp: mapRouterBGP(cr),
     leases,
     floatingIps,
     portForwards,
@@ -645,6 +647,41 @@ export async function deleteRouter(
   name: string,
 ): Promise<void> {
   await deleteNamespacedCustomObject(cluster, namespace, PLURAL_ROUTERS, name);
+}
+
+function mapRouterBGP(cr: RouterCr): RouterDetail["bgp"] {
+  const spec = cr.spec?.bgp;
+  const st = cr.status?.bgp;
+  if (!spec?.asn && !st?.asn && !st?.routerId && !st?.summary) {
+    return undefined;
+  }
+  return {
+    enabled: Boolean(spec?.asn),
+    asn: spec?.asn ?? st?.asn,
+    routerId: spec?.routerId ?? st?.routerId,
+    bfd: spec?.bfd,
+    importPrefixes: spec?.import?.prefixes,
+    maxPrefix: spec?.import?.maxPrefix,
+    summary: st?.summary,
+    neighbors: (st?.neighbors ?? []).flatMap((n) => {
+      const name = n.name?.trim();
+      if (!name) return [];
+      return [
+        {
+          name,
+          state: n.state,
+          peerAddress: n.peerAddress,
+          prefixesReceived: n.prefixesReceived,
+        },
+      ];
+    }),
+    prefixes: (st?.prefixes ?? []).flatMap((p) => {
+      const cidr = p.cidr?.trim();
+      if (!cidr) return [];
+      return [{ cidr, nextHops: p.nextHops, path: p.path }];
+    }),
+    lastError: st?.lastError,
+  };
 }
 
 function mapRouterTailscale(cr: RouterCr): RouterDetail["tailscale"] {

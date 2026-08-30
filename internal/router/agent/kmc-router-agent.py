@@ -5,7 +5,8 @@ Stdlib only. Watches the router policy ConfigMap, owns Multus L3
 (``ip addr`` by MAC) for private VPC gateways, transit NICs, **and** the
 external primary, renders dnsmasq static leases per VPC interface, applies
 FORWARD/SNAT/floating IPs/port forwards/transit routes, optionally joins
-Tailscale as a subnet router, reports status/heartbeat, and self-updates
+Tailscale as a subnet router, optionally runs FRR (zebra+bgpd) from a
+compiled ``bgp`` policy block, reports status/heartbeat, and self-updates
 when the ConfigMap data key ``agent.py`` changes.
 
 Multus addresses are **not** configured by cloud-init netplan on the
@@ -33,7 +34,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-AGENT_VERSION = "16"
+AGENT_VERSION = "17"
 
 ENV_FILE = os.environ.get("KMC_ENV_FILE", "/etc/kmc/router-agent.env")
 STATE_DIR = Path(os.environ.get("KMC_STATE_DIR", "/var/lib/kmc"))
@@ -87,9 +88,15 @@ _last_private_ifaces: list[str] = []
 # Last Tailscale status payload written to the policy ConfigMap annotation.
 _last_tailscale: dict[str, Any] | None = None
 _tailscale_install_at: float = 0.0
+# Last BGP/FRR status payload written to the policy ConfigMap annotation.
+_last_bgp: dict[str, Any] | None = None
+_frr_install_at: float = 0.0
 
 TAILSCALE_INSTALL_URL = "https://tailscale.com/install.sh"
 TAILSCALE_IFACE = "tailscale0"
+FRR_CONF = Path("/etc/frr/frr.conf")
+FRR_DAEMONS = Path("/etc/frr/daemons")
+FRR_VTSH = "vtysh"
 
 
 def log(msg: str) -> None:
@@ -363,6 +370,12 @@ def patch_status(
     else:
         ann["kmc.ianunruh.com/agent-tailscale"] = json.dumps(
             _last_tailscale, separators=(",", ":")
+        )
+    if _last_bgp is None:
+        ann["kmc.ianunruh.com/agent-bgp"] = ""
+    else:
+        ann["kmc.ianunruh.com/agent-bgp"] = json.dumps(
+            _last_bgp, separators=(",", ":")
         )
 
     body = json.dumps({"metadata": {"annotations": ann}}).encode("utf-8")
@@ -691,6 +704,32 @@ def set_managed_routes(dests: list[str]) -> None:
     )
 
 
+def delete_managed_route(entry: str) -> None:
+    """Remove an agent-installed static route without touching zebra/BGP.
+
+    New entries are ``dst via via`` installed with ``proto static``. Legacy
+    files stored destination-only; those are still deleted with proto static
+    then proto boot, never a bare ``ip route del dst`` (that would drop ECMP).
+    """
+    entry = (entry or "").strip()
+    if not entry:
+        return
+    dst = entry
+    via = ""
+    if " via " in entry:
+        dst, via = entry.split(" via ", 1)
+        dst, via = dst.strip(), via.strip()
+    variants: list[list[str]] = []
+    if via:
+        variants.append(["ip", "route", "del", dst, "via", via, "proto", "static"])
+        variants.append(["ip", "route", "del", dst, "via", via, "proto", "boot"])
+    else:
+        variants.append(["ip", "route", "del", dst, "proto", "static"])
+        variants.append(["ip", "route", "del", dst, "proto", "boot"])
+    for cmd in variants:
+        run(cmd, check=False)
+
+
 def list_managed_qos() -> list[str]:
     if not MANAGED_QOS_FILE.is_file():
         return []
@@ -914,10 +953,10 @@ def get_secret_key(name: str, key: str) -> str:
         sec = api_request("GET", path, timeout=30) or {}
     except urllib.error.HTTPError as e:
         if e.code == 404:
-            raise RuntimeError(f"auth key secret {name} not found") from e
+            raise RuntimeError(f"secret {name} not found") from e
         if e.code in (401, 403):
             raise RuntimeError(
-                f"cannot read auth key secret {name} (HTTP {e.code})"
+                f"cannot read secret {name} (HTTP {e.code})"
             ) from e
         raise RuntimeError(f"read secret {name}: HTTP {e.code}") from e
     data = sec.get("data") or {}
@@ -1163,6 +1202,552 @@ def refresh_tailscale_on_heartbeat() -> None:
     apply_tailscale(_last_policy_doc, _last_private_ifaces)
 
 
+_FRR_IDENT_RE = re.compile(r"[^A-Za-z0-9]+")
+
+
+def frr_ident(name: str) -> str:
+    s = _FRR_IDENT_RE.sub("-", str(name or "")).strip("-")
+    if not s:
+        s = "peer"
+    if s[0].isdigit():
+        s = "n-" + s
+    return s[:48]
+
+
+def frr_password_token(raw: str) -> str:
+    """Quote a TCP MD5 password for frr.conf. Rejects newlines."""
+    if any(c in raw for c in "\n\r"):
+        raise RuntimeError("BGP password must not contain newlines")
+    escaped = raw.replace("\\", "\\\\").replace('"', '\\"')
+    return f'"{escaped}"'
+
+
+def ipv4_in_cidr(address: str, cidr: str) -> bool:
+    addr = (address or "").strip().split("/")[0].strip()
+    cidr = (cidr or "").strip()
+    if not addr or "/" not in cidr:
+        return False
+    try:
+        net_s, pref_s = cidr.split("/", 1)
+        pref = int(pref_s)
+        parts = [int(x) for x in net_s.split(".")]
+        ap = [int(x) for x in addr.split(".")]
+        if len(parts) != 4 or len(ap) != 4 or pref < 0 or pref > 32:
+            return False
+        mask = (0xFFFFFFFF << (32 - pref)) & 0xFFFFFFFF if pref else 0
+        n = (parts[0] << 24) | (parts[1] << 16) | (parts[2] << 8) | parts[3]
+        a = (ap[0] << 24) | (ap[1] << 16) | (ap[2] << 8) | ap[3]
+        return (n & mask) == (a & mask)
+    except (ValueError, AttributeError):
+        return False
+
+
+def ensure_frr_installed() -> str | None:
+    global _frr_install_at
+    if shutil.which("vtysh") and (
+        shutil.which("bgpd") or Path("/usr/lib/frr/bgpd").is_file()
+    ):
+        return None
+    now = time.time()
+    if _frr_install_at and now - _frr_install_at < 60:
+        return "frr not installed"
+    _frr_install_at = now
+    log("installing frr")
+    result = run(
+        [
+            "bash",
+            "-c",
+            "DEBIAN_FRONTEND=noninteractive apt-get update -qq && "
+            "DEBIAN_FRONTEND=noninteractive apt-get install -y -qq frr frr-pythontools",
+        ],
+        check=False,
+    )
+    if result.returncode != 0:
+        err = (result.stderr or result.stdout or "").strip()
+        return f"frr install failed: {err[:500]}"
+    if shutil.which("vtysh"):
+        return None
+    return "frr not installed after apt-get"
+
+
+def render_frr_daemons(*, bfd: bool) -> str:
+    lines = [
+        "zebra=yes",
+        "bgpd=yes",
+        "ospfd=no",
+        "ospf6d=no",
+        "ripd=no",
+        "ripngd=no",
+        "isisd=no",
+        "pimd=no",
+        "ldpd=no",
+        "nhrpd=no",
+        "eigrpd=no",
+        "babeld=no",
+        "sharpd=no",
+        "pbrd=no",
+        f"bfdd={'yes' if bfd else 'no'}",
+        "fabricd=no",
+        "vrrpd=no",
+        "pathd=no",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def render_frr_conf(bgp: dict[str, Any], hostname: str) -> str:
+    asn = int(bgp.get("asn") or 0)
+    router_id = str(bgp.get("routerId") or "").strip()
+    bfd = bool(bgp.get("bfd"))
+    neighbors = bgp.get("neighbors") or []
+    if not isinstance(neighbors, list):
+        neighbors = []
+
+    prefix_blocks: list[str] = []
+    rmap_blocks: list[str] = []
+    router_lines: list[str] = [
+        f"router bgp {asn}",
+        f" bgp router-id {router_id}",
+        " no bgp default ipv4-unicast",
+        " bgp bestpath as-path multipath-relax",
+    ]
+    af_lines: list[str] = [" address-family ipv4 unicast"]
+    seen_ident: set[str] = set()
+    deny_all = False
+
+    for n in neighbors:
+        if not isinstance(n, dict):
+            continue
+        name = str(n.get("name") or "").strip()
+        ident = frr_ident(name)
+        if ident in seen_ident:
+            ident = f"{ident}-{len(seen_ident)}"
+        seen_ident.add(ident)
+        kind = str(n.get("kind") or "").strip()
+        peer_asn = int(n.get("peerASN") or 0)
+        max_prefix = int(n.get("maxPrefix") or 32)
+        if max_prefix < 1:
+            max_prefix = 32
+        n_bfd = bool(n.get("bfd")) or bfd
+        update_source = str(n.get("updateSource") or "").strip()
+        password = str(n.get("_password") or "")
+        imports = [
+            str(x).strip()
+            for x in (n.get("import") or [])
+            if str(x).strip()
+        ]
+        exports = [
+            str(x).strip()
+            for x in (n.get("export") or [])
+            if str(x).strip()
+        ]
+
+        def prefix_list(pl_name: str, cidrs: list[str], *, permit: bool) -> None:
+            if not cidrs:
+                prefix_blocks.append(f"ip prefix-list {pl_name} seq 5 deny any")
+                return
+            seq = 5
+            for c in cidrs:
+                verb = "permit" if permit else "deny"
+                prefix_blocks.append(
+                    f"ip prefix-list {pl_name} seq {seq} {verb} {c} le 32"
+                )
+                seq += 5
+
+        pl_in = f"PL-{ident}-IN"
+        rm_in = f"RM-{ident}-IN"
+        prefix_list(pl_in, imports, permit=True)
+        rmap_blocks.append(f"route-map {rm_in} permit 10")
+        rmap_blocks.append(f" match ip address prefix-list {pl_in}")
+
+        if exports:
+            pl_out = f"PL-{ident}-OUT"
+            rm_out = f"RM-{ident}-OUT"
+            prefix_list(pl_out, exports, permit=True)
+            rmap_blocks.append(f"route-map {rm_out} permit 10")
+            rmap_blocks.append(f" match ip address prefix-list {pl_out}")
+        else:
+            deny_all = True
+            rm_out = "RM-DENY-ALL"
+
+        if kind == "listenRange":
+            rng = str(n.get("range") or "").strip()
+            router_lines.append(f" neighbor {ident} peer-group")
+            router_lines.append(f" neighbor {ident} remote-as {peer_asn}")
+            if update_source:
+                router_lines.append(f" neighbor {ident} update-source {update_source}")
+            if n_bfd:
+                router_lines.append(f" neighbor {ident} bfd")
+            if password:
+                router_lines.append(
+                    f" neighbor {ident} password {frr_password_token(password)}"
+                )
+            if rng:
+                router_lines.append(f" bgp listen range {rng} peer-group {ident}")
+            af_lines.append(f"  neighbor {ident} activate")
+            af_lines.append(f"  neighbor {ident} soft-reconfiguration inbound")
+            af_lines.append(f"  neighbor {ident} route-map {rm_in} in")
+            af_lines.append(f"  neighbor {ident} route-map {rm_out} out")
+            af_lines.append(f"  neighbor {ident} maximum-prefix {max_prefix}")
+        else:
+            addr = str(n.get("address") or "").strip().split("/")[0].strip()
+            if not addr:
+                continue
+            router_lines.append(f" neighbor {addr} remote-as {peer_asn}")
+            if name:
+                desc = name.replace("\n", " ").replace('"', "")[:80]
+                router_lines.append(f' neighbor {addr} description "{desc}"')
+            if update_source:
+                router_lines.append(f" neighbor {addr} update-source {update_source}")
+            if n_bfd:
+                router_lines.append(f" neighbor {addr} bfd")
+            if password:
+                router_lines.append(
+                    f" neighbor {addr} password {frr_password_token(password)}"
+                )
+            af_lines.append(f"  neighbor {addr} activate")
+            af_lines.append(f"  neighbor {addr} soft-reconfiguration inbound")
+            af_lines.append(f"  neighbor {addr} route-map {rm_in} in")
+            af_lines.append(f"  neighbor {addr} route-map {rm_out} out")
+            af_lines.append(f"  neighbor {addr} maximum-prefix {max_prefix}")
+
+    if deny_all:
+        prefix_blocks.append("ip prefix-list PL-DENY-ALL seq 5 deny any")
+        rmap_blocks.append("route-map RM-DENY-ALL deny 10")
+        rmap_blocks.append(" match ip address prefix-list PL-DENY-ALL")
+
+    af_lines.append(" exit-address-family")
+    host = hostname.strip() or "kmc-router"
+    parts = [
+        "frr defaults traditional",
+        f"hostname {host}",
+        "log syslog informational",
+        "service integrated-vtysh-config",
+        "!",
+        "ip nht resolve-via-default",
+        "!",
+    ]
+    parts.extend(router_lines)
+    parts.append(" !")
+    parts.extend(af_lines)
+    parts.append("exit")
+    parts.append("!")
+    if prefix_blocks:
+        parts.extend(prefix_blocks)
+        parts.append("!")
+    if rmap_blocks:
+        parts.extend(rmap_blocks)
+        parts.append("!")
+    parts.append("line vty")
+    parts.append("!")
+    parts.append("")
+    return "\n".join(parts)
+
+
+def write_if_changed(path: Path, body: str, mode: int = 0o640) -> bool:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    prev = ""
+    if path.is_file():
+        prev = path.read_text(encoding="utf-8")
+    if prev == body:
+        return False
+    path.write_text(body, encoding="utf-8")
+    os.chmod(path, mode)
+    return True
+
+
+def load_bgp_passwords(bgp: dict[str, Any]) -> str | None:
+    for n in bgp.get("neighbors") or []:
+        if not isinstance(n, dict):
+            continue
+        sec = str(n.get("passwordSecretName") or "").strip()
+        key = str(n.get("passwordSecretKey") or "").strip()
+        if not sec or not key:
+            continue
+        try:
+            n["_password"] = get_secret_key(sec, key)
+        except Exception as e:  # noqa: BLE001
+            return str(e)[:500]
+    return None
+
+
+def vtysh_json(command: str) -> Any:
+    if not shutil.which("vtysh"):
+        return None
+    result = run(["vtysh", "-c", command], check=False)
+    if result.returncode != 0:
+        return None
+    raw = (result.stdout or "").strip()
+    if not raw:
+        return None
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError:
+        return None
+
+
+def bgp_summary_peers(raw: Any) -> tuple[int, str, dict[str, dict[str, Any]]]:
+    if not isinstance(raw, dict):
+        return 0, "", {}
+    block = raw
+    for k in ("ipv4Unicast", "IPv4 Unicast", "ipv4UnicastPeers"):
+        inner = raw.get(k)
+        if isinstance(inner, dict):
+            block = inner
+            break
+    asn = 0
+    for key in ("as", "asn", "localAS"):
+        try:
+            v = int(block.get(key) or raw.get(key) or 0)
+        except (TypeError, ValueError):
+            v = 0
+        if v:
+            asn = v
+            break
+    router_id = str(block.get("routerId") or raw.get("routerId") or "").strip()
+    peers_raw = block.get("peers") or raw.get("peers") or {}
+    peers: dict[str, dict[str, Any]] = {}
+    if isinstance(peers_raw, dict):
+        for addr, info in peers_raw.items():
+            if isinstance(info, dict):
+                peers[str(addr).strip()] = info
+    return asn, router_id, peers
+
+
+def peer_state(info: dict[str, Any]) -> str:
+    for k in ("state", "peerState", "nbrState"):
+        s = str(info.get(k) or "").strip()
+        if s:
+            return s
+    return ""
+
+
+def peer_pfx_rcd(info: dict[str, Any]) -> int:
+    for k in ("pfxRcd", "prefixesReceived", "recvPrefixCounter"):
+        try:
+            return int(info.get(k) or 0)
+        except (TypeError, ValueError):
+            continue
+    return 0
+
+
+def peer_remote_as(info: dict[str, Any]) -> int:
+    for k in ("remoteAs", "peerAs"):
+        try:
+            return int(info.get(k) or 0)
+        except (TypeError, ValueError):
+            continue
+    return 0
+
+
+def collect_bgp_prefixes(raw: Any) -> list[dict[str, Any]]:
+    if not isinstance(raw, dict):
+        return []
+    routes = raw.get("routes") or {}
+    if not isinstance(routes, dict):
+        return []
+    out: list[dict[str, Any]] = []
+    for cidr, paths in routes.items():
+        if not isinstance(paths, list):
+            continue
+        hops: list[str] = []
+        path_s = ""
+        seen: set[str] = set()
+        for p in paths:
+            if not isinstance(p, dict):
+                continue
+            if not path_s:
+                aspath = p.get("aspath")
+                if isinstance(aspath, dict):
+                    path_s = str(aspath.get("string") or "").strip()
+                if not path_s:
+                    path_s = str(p.get("path") or p.get("asPath") or "").strip()
+            nhs = p.get("nexthops") or []
+            if isinstance(nhs, list):
+                for nh in nhs:
+                    if not isinstance(nh, dict):
+                        continue
+                    ip = str(nh.get("ip") or nh.get("ipAddr") or "").strip()
+                    used = nh.get("used")
+                    if ip and ip not in seen and used is not False:
+                        seen.add(ip)
+                        hops.append(ip)
+        hops.sort()
+        out.append({"cidr": cidr, "nextHops": hops, "path": path_s})
+    out.sort(key=lambda x: str(x.get("cidr") or ""))
+    return out
+
+
+def match_policy_neighbors(
+    neighbors: list[Any],
+    peers: dict[str, dict[str, Any]],
+) -> list[dict[str, Any]]:
+    used: set[str] = set()
+    out: list[dict[str, Any]] = []
+    for n in neighbors:
+        if not isinstance(n, dict):
+            continue
+        name = str(n.get("name") or "").strip()
+        kind = str(n.get("kind") or "").strip()
+        entry: dict[str, Any] = {
+            "name": name,
+            "state": "Idle",
+            "peerAddress": "",
+            "prefixesReceived": 0,
+        }
+        if kind == "ebgp":
+            addr = str(n.get("address") or "").strip().split("/")[0].strip()
+            info = peers.get(addr) if addr else None
+            if info:
+                used.add(addr)
+                entry["state"] = peer_state(info) or "Idle"
+                entry["peerAddress"] = addr
+                entry["prefixesReceived"] = peer_pfx_rcd(info)
+        else:
+            rng = str(n.get("range") or "").strip()
+            want_asn = int(n.get("peerASN") or 0)
+            matched: list[tuple[str, dict[str, Any]]] = []
+            for addr, info in peers.items():
+                if addr in used:
+                    continue
+                if want_asn and peer_remote_as(info) and peer_remote_as(info) != want_asn:
+                    continue
+                if rng and not ipv4_in_cidr(addr, rng):
+                    continue
+                matched.append((addr, info))
+            established = [
+                (a, i) for a, i in matched if peer_state(i).lower() == "established"
+            ]
+            pick = established or matched
+            pfx = 0
+            for a, i in pick:
+                used.add(a)
+                pfx += peer_pfx_rcd(i)
+            if pick:
+                pick.sort(key=lambda t: t[0])
+                addr, info = pick[0]
+                entry["state"] = (
+                    "Established" if established else (peer_state(info) or "Idle")
+                )
+                entry["peerAddress"] = addr
+                entry["prefixesReceived"] = pfx
+        out.append(entry)
+    return out
+
+
+def fill_bgp_status(info: dict[str, Any], bgp: dict[str, Any]) -> None:
+    summary = vtysh_json("show bgp summary json")
+    routes = vtysh_json("show ip bgp json")
+    asn, router_id, peers = bgp_summary_peers(summary)
+    if asn:
+        info["asn"] = asn
+    if router_id:
+        info["routerId"] = router_id
+    info["neighbors"] = match_policy_neighbors(bgp.get("neighbors") or [], peers)
+    info["prefixes"] = collect_bgp_prefixes(routes)
+
+
+def reload_frr(*, restart: bool) -> str | None:
+    if restart:
+        run(["systemctl", "enable", "frr"], check=False)
+        result = run(["systemctl", "restart", "frr"], check=False)
+        if result.returncode != 0:
+            err = (result.stderr or result.stdout or "").strip()
+            return f"frr restart: {err[:500]}"
+        return None
+    reload_py = Path("/usr/lib/frr/frr-reload.py")
+    if reload_py.is_file():
+        result = run(
+            ["python3", str(reload_py), "--reload", str(FRR_CONF)],
+            check=False,
+        )
+        if result.returncode == 0:
+            return None
+    result = run(["systemctl", "reload", "frr"], check=False)
+    if result.returncode != 0:
+        result = run(["systemctl", "restart", "frr"], check=False)
+        if result.returncode != 0:
+            err = (result.stderr or result.stdout or "").strip()
+            return f"frr reload: {err[:500]}"
+    return None
+
+
+def disable_bgp() -> None:
+    if not shutil.which("vtysh") and not FRR_CONF.exists():
+        return
+    run(["systemctl", "stop", "frr"], check=False)
+    run(["systemctl", "disable", "frr"], check=False)
+
+
+def apply_bgp(doc: dict[str, Any]) -> None:
+    """Render FRR from policy.bgp. Failures stay in the BGP annotation."""
+    global _last_bgp
+    bgp = doc.get("bgp") if isinstance(doc, dict) else None
+    if not isinstance(bgp, dict) or not bgp or int(bgp.get("asn") or 0) == 0:
+        disable_bgp()
+        _last_bgp = None
+        return
+    meta = doc.get("metadata") or {}
+    hostname = str(meta.get("name") or "kmc-router")
+    info: dict[str, Any] = {
+        "asn": int(bgp.get("asn") or 0),
+        "routerId": str(bgp.get("routerId") or "").strip(),
+        "neighbors": [],
+        "prefixes": [],
+        "lastError": "",
+    }
+    try:
+        err = ensure_frr_installed()
+        if err:
+            info["lastError"] = err
+            _last_bgp = info
+            return
+        pw_err = load_bgp_passwords(bgp)
+        if pw_err:
+            info["lastError"] = pw_err
+            _last_bgp = info
+            return
+        daemons = render_frr_daemons(bfd=bool(bgp.get("bfd")))
+        conf = render_frr_conf(bgp, hostname)
+        daemons_changed = write_if_changed(FRR_DAEMONS, daemons, 0o640)
+        conf_changed = write_if_changed(FRR_CONF, conf, 0o600)
+        run(
+            ["sysctl", "-w", "net.ipv4.fib_multipath_hash_policy=1"],
+            check=False,
+        )
+        if daemons_changed:
+            reload_err = reload_frr(restart=True)
+        elif conf_changed:
+            reload_err = reload_frr(restart=False)
+        else:
+            run(["systemctl", "enable", "--now", "frr"], check=False)
+            reload_err = None
+        if reload_err:
+            info["lastError"] = reload_err
+        fill_bgp_status(info, bgp)
+    except Exception as e:  # noqa: BLE001
+        info["lastError"] = str(e)[:500]
+        log(f"bgp apply failed: {e}")
+        traceback.print_exc()
+    _last_bgp = info
+
+
+def refresh_bgp_on_heartbeat() -> None:
+    if _last_policy_doc is None:
+        return
+    bgp = _last_policy_doc.get("bgp")
+    if not isinstance(bgp, dict) or not bgp:
+        return
+    if _last_bgp is None:
+        apply_bgp(_last_policy_doc)
+        return
+    last_err = str((_last_bgp or {}).get("lastError") or "")
+    if last_err:
+        apply_bgp(_last_policy_doc)
+        return
+    fill_bgp_status(_last_bgp, bgp)
+
+
 def ensure_forward(i_if: str, o_if: str) -> None:
     if (
         iptables("-C", "FORWARD", "-i", i_if, "-o", o_if, "-j", "ACCEPT", check=False).returncode
@@ -1223,13 +1808,24 @@ def apply_transit(
             if not dst or not via:
                 continue
             result = run(
-                ["ip", "route", "replace", dst, "via", via, "dev", iface],
+                [
+                    "ip",
+                    "route",
+                    "replace",
+                    dst,
+                    "via",
+                    via,
+                    "dev",
+                    iface,
+                    "proto",
+                    "static",
+                ],
                 check=False,
             )
             if result.returncode != 0:
                 err = (result.stderr or result.stdout or "").strip()
                 raise RuntimeError(f"ip route replace {dst} via {via} dev {iface}: {err}")
-            desired.append(dst)
+            desired.append(f"{dst} via {via}")
         for priv in private_ifaces:
             ensure_forward(priv, iface)
             ensure_forward(iface, priv)
@@ -1244,7 +1840,7 @@ def apply_transit(
     for old in list_managed_routes():
         if old in desired_set:
             continue
-        run(["ip", "route", "del", old], check=False)
+        delete_managed_route(old)
     set_managed_routes(sorted(desired_set))
 
     qos_set = set(qos_ifaces)
@@ -1770,6 +2366,8 @@ def apply_policy(doc: dict[str, Any]) -> tuple[str, str, str]:
     # After external L3 so tailscaled has a default route. Failures stay in
     # the Tailscale annotation — do not mark the whole agent Error.
     apply_tailscale(doc, private_ifaces)
+    # FRR after L3 so listen-range/eBGP bind to VPC and transit addresses.
+    apply_bgp(doc)
     reload_dnsmasq(leases_all if isinstance(leases_all, list) else [])
 
     if pending_macs:
@@ -1986,6 +2584,11 @@ def watch_loop() -> None:
                     refresh_tailscale_on_heartbeat()
                 except Exception as e:  # noqa: BLE001
                     log(f"tailscale heartbeat failed: {e}")
+                    traceback.print_exc()
+                try:
+                    refresh_bgp_on_heartbeat()
+                except Exception as e:  # noqa: BLE001
+                    log(f"bgp heartbeat failed: {e}")
                     traceback.print_exc()
                 patch_status(heartbeat_only=True, peer_latency=latency)
         except Exception as e:  # noqa: BLE001

@@ -65,6 +65,46 @@ spec:
               The object lives in the VPC's namespace. A VPC may have at most one
               non-deleting attachment.
             properties:
+              bgp:
+                description: |-
+                  Optional BGP listen-range toward guests on this VPC (e.g. MetalLB
+                  speakers). Requires Router.spec.bgp. Node IPs are DHCP and are not
+                  listed here.
+                properties:
+                  enabled:
+                    description: Enable the listen-range session. Requires Router.spec.bgp.
+                    type: boolean
+                  listenRange:
+                    description: Listen range. Empty means the attachment CIDR (VPC
+                      /24).
+                    type: string
+                  passwordSecretRef:
+                    description: |-
+                      Optional TCP MD5 password. The Secret must live in the Router
+                      namespace (the agent ServiceAccount is namespaced there). Never
+                      projected into policy.json — name/key only.
+                    properties:
+                      key:
+                        description: Key within the Secret (e.g. TS_AUTHKEY).
+                        minLength: 1
+                        type: string
+                      name:
+                        description: Secret name in the router namespace.
+                        minLength: 1
+                        type: string
+                    required:
+                    - key
+                    - name
+                    type: object
+                  peerASN:
+                    description: Remote ASN (guest speakers). Must differ from Router.spec.bgp.asn.
+                    format: int32
+                    maximum: 65534
+                    minimum: 64512
+                    type: integer
+                required:
+                - enabled
+                type: object
               gateway:
                 description: |-
                   Optional gateway IPv4 inside the VPC CIDR. Empty means the VPC gateway

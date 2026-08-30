@@ -1150,6 +1150,36 @@ export interface RouterTransitInfo {
   peers?: RouterTransitPeerInfo[];
 }
 
+/** One compiled BGP session as reported by the agent. */
+export interface RouterBGPNeighborInfo {
+  name: string;
+  state?: string;
+  peerAddress?: string;
+  prefixesReceived?: number;
+}
+
+/** One learned BGP prefix. */
+export interface RouterBGPPrefixInfo {
+  cidr: string;
+  nextHops?: string[];
+  path?: string;
+}
+
+/** BGP ToR/PE programmed on the appliance (FRR is an implementation detail). */
+export interface RouterBGPInfo {
+  /** spec.bgp is set. */
+  enabled: boolean;
+  asn?: number;
+  routerId?: string;
+  bfd?: boolean;
+  importPrefixes?: string[];
+  maxPrefix?: number;
+  summary?: string;
+  neighbors?: RouterBGPNeighborInfo[];
+  prefixes?: RouterBGPPrefixInfo[];
+  lastError?: string;
+}
+
 /** Tailscale subnet router programmed on the appliance. */
 export interface RouterTailscaleInfo {
   /** spec.tailscale is set. */
@@ -1198,6 +1228,8 @@ export interface RouterSummary {
   hasExternal: boolean;
   /** True when spec.tailscale is set (subnet router). */
   hasTailscale: boolean;
+  /** True when spec.bgp is set. */
+  hasBGP: boolean;
   agentStatus?: RouterAgentStatus;
   agentHeartbeatAt?: string;
   age: string;
@@ -1211,6 +1243,7 @@ export interface RouterDetail extends RouterSummary {
   interfaces: RouterInterfaceInfo[];
   external?: RouterExternalInfo;
   tailscale?: RouterTailscaleInfo;
+  bgp?: RouterBGPInfo;
   transit: RouterTransitInfo[];
   leases: RouterLease[];
   floatingIps: FloatingIpAssociation[];

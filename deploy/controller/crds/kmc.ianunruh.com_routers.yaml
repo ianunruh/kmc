@@ -29,6 +29,9 @@ spec:
     - jsonPath: .status.tailscale.tailnetIPv4
       name: Tailscale
       type: string
+    - jsonPath: .status.bgp.summary
+      name: BGP
+      type: string
     - jsonPath: .status.agent.status
       name: Agent
       type: string
@@ -45,7 +48,9 @@ spec:
           RouterAttachment objects that reference this Router. FloatingIP and
           PortForward CRs are projected into the policy document; DHCP leases
           project from IPAddress.spec.interface. Optional spec.tailscale makes the
-          appliance a Tailscale subnet router for attached VPC CIDRs.
+          appliance a Tailscale subnet router for attached VPC CIDRs. Optional
+          spec.bgp makes the appliance a ToR/PE: listen-range toward VPC guests and
+          eBGP on TransitGateway for learned more-specifics. FRR is not a CR.
 
           GVK: routers.kmc.ianunruh.com (shortName rtr).
         properties:
@@ -133,6 +138,56 @@ spec:
                 - diskSize
                 - image
                 - sshPublicKeys
+                type: object
+              bgp:
+                description: |-
+                  Optional BGP ToR/PE identity (local AS, import allow-list). Omit for
+                  static-only. Sessions come from RouterAttachment (listen-range) and
+                  TransitGateway.spec.bgp (eBGP on the transit fabric).
+                properties:
+                  asn:
+                    description: |-
+                      Local AS number. Must be a 16-bit private ASN (64512–65534) and not in
+                      the controller --reserved-asns list.
+                    format: int32
+                    maximum: 65534
+                    minimum: 64512
+                    type: integer
+                  bfd:
+                    description: Enable BFD on sessions. Defaults to false; holdtime
+                      still applies.
+                    type: boolean
+                  import:
+                    description: Fail-closed import allow-list. Required when this
+                      block is set.
+                    properties:
+                      maxPrefix:
+                        description: Maximum prefixes accepted from any one neighbor.
+                          Defaults to 32.
+                        format: int32
+                        maximum: 4096
+                        minimum: 1
+                        type: integer
+                      prefixes:
+                        description: |-
+                          IPv4 prefixes that may be accepted. More-specifics (e.g. /32 inside a
+                          /24) are allowed up to maxPrefix. Required; at least one entry.
+                        items:
+                          type: string
+                        minItems: 1
+                        type: array
+                        x-kubernetes-list-type: atomic
+                    required:
+                    - prefixes
+                    type: object
+                  routerId:
+                    description: |-
+                      BGP router-id (IPv4). Empty means the first TransitGateway address,
+                      else the first attached VPC gateway.
+                    type: string
+                required:
+                - asn
+                - import
                 type: object
               external:
                 description: Optional public Multus external gateway.
@@ -226,6 +281,69 @@ spec:
                   set to a different value, the controller tears down the appliance VM and
                   cloud-init Secret, then rebuilds them.
                 type: string
+              bgp:
+                description: Observed BGP/FRR status (omitted when spec.bgp is unset).
+                properties:
+                  asn:
+                    description: Local AS.
+                    format: int32
+                    type: integer
+                  lastError:
+                    description: Last agent error while installing or configuring
+                      FRR.
+                    type: string
+                  neighbors:
+                    description: Compiled neighbors with last-known session state.
+                    items:
+                      description: RouterBGPNeighborStatus is one compiled session
+                        as reported by the agent.
+                      properties:
+                        name:
+                          description: Policy neighbor name (vpc:<ns>/<att> or tgw:<gw>/<att>).
+                          type: string
+                        peerAddress:
+                          description: Remote IPv4 when known (DHCP speaker or transit
+                            peer).
+                          type: string
+                        prefixesReceived:
+                          description: Prefixes received from this neighbor (summed
+                            for listen-range).
+                          format: int32
+                          type: integer
+                        state:
+                          description: FRR peer state (Established, Active, Idle,
+                            …).
+                          type: string
+                      type: object
+                    type: array
+                  prefixes:
+                    description: Learned prefixes (more-specifics inside the import
+                      allow-list).
+                    items:
+                      description: RouterBGPPrefixStatus is one prefix in the loc-RIB.
+                      properties:
+                        cidr:
+                          description: Learned IPv4 prefix (often a /32 inside the
+                            import cover).
+                          type: string
+                        nextHops:
+                          description: ECMP next hops.
+                          items:
+                            type: string
+                          type: array
+                          x-kubernetes-list-type: atomic
+                        path:
+                          description: AS_PATH as a string (e.g. "65141").
+                          type: string
+                      type: object
+                    type: array
+                  routerId:
+                    description: Router-id in use.
+                    type: string
+                  summary:
+                    description: Print-column summary (e.g. "2/3 1 pfx").
+                    type: string
+                type: object
               conditions:
                 description: Conditions represent the latest available observations.
                 items:

@@ -20,6 +20,7 @@ const (
 	RouterConditionAppliance    = "ApplianceReady"
 	RouterConditionAgent        = "AgentReady"
 	RouterConditionTailscale    = "TailscaleReady"
+	RouterConditionBGP          = "BGPReady"
 )
 
 // Finalizer written by the Router controller.
@@ -50,6 +51,9 @@ const (
 	// AnnotationAgentTailscale is JSON of Tailscale subnet-router status written
 	// by the agent; projected into status.tailscale.
 	AnnotationAgentTailscale = "kmc.ianunruh.com/agent-tailscale"
+	// AnnotationAgentBGP is JSON of FRR/BGP session and prefix status written
+	// by the agent; projected into status.bgp.
+	AnnotationAgentBGP = "kmc.ianunruh.com/agent-bgp"
 
 	// AnnotationRecreateAppliance requests a full appliance rebuild: delete the
 	// KubeVirt VirtualMachine and cloud-init Secret so the next reconcile remints
@@ -109,6 +113,63 @@ func (s *RouterTailscaleSpec) AdvertiseAttachedVPCs() bool {
 		return true
 	}
 	return *s.AdvertiseVpcCIDRs
+}
+
+// Private 16-bit ASN range and the default per-neighbor prefix cap.
+const (
+	BGPASNMin           int32 = 64512
+	BGPASNMax           int32 = 65534
+	DefaultBGPMaxPrefix int32 = 32
+)
+
+// RouterBGPImportSpec is the fail-closed allow-list of prefixes guests (and
+// TransitGateway peers) may announce. Empty import does not enable BGP.
+type RouterBGPImportSpec struct {
+	// IPv4 prefixes that may be accepted. More-specifics (e.g. /32 inside a
+	// /24) are allowed up to maxPrefix. Required; at least one entry.
+	// +kubebuilder:validation:Required
+	// +kubebuilder:validation:MinItems=1
+	// +listType=atomic
+	Prefixes []string `json:"prefixes"`
+
+	// Maximum prefixes accepted from any one neighbor. Defaults to 32.
+	// +optional
+	// +kubebuilder:validation:Minimum=1
+	// +kubebuilder:validation:Maximum=4096
+	MaxPrefix int32 `json:"maxPrefix,omitempty"`
+}
+
+// RouterBGPSpec is optional ToR/PE BGP identity. Omit for today's static-only
+// router. The controller compiles this plus RouterAttachment/TransitGateway
+// knobs into policy.json; FRR is an appliance implementation detail.
+type RouterBGPSpec struct {
+	// Local AS number. Must be a 16-bit private ASN (64512–65534) and not in
+	// the controller --reserved-asns list.
+	// +kubebuilder:validation:Required
+	// +kubebuilder:validation:Minimum=64512
+	// +kubebuilder:validation:Maximum=65534
+	ASN int32 `json:"asn"`
+
+	// BGP router-id (IPv4). Empty means the first TransitGateway address,
+	// else the first attached VPC gateway.
+	// +optional
+	RouterID string `json:"routerId,omitempty"`
+
+	// Enable BFD on sessions. Defaults to false; holdtime still applies.
+	// +optional
+	BFD bool `json:"bfd,omitempty"`
+
+	// Fail-closed import allow-list. Required when this block is set.
+	// +kubebuilder:validation:Required
+	Import RouterBGPImportSpec `json:"import"`
+}
+
+// MaxPrefixOrDefault is spec.import.maxPrefix, or DefaultBGPMaxPrefix.
+func (s *RouterBGPSpec) MaxPrefixOrDefault() int32 {
+	if s == nil || s.Import.MaxPrefix < 1 {
+		return DefaultBGPMaxPrefix
+	}
+	return s.Import.MaxPrefix
 }
 
 // RouterExternalSpec configures the optional public Multus gateway (SNAT + FIPs).
@@ -196,6 +257,12 @@ type RouterSpec struct {
 	// Requires External. Omit (or set null) to disable.
 	// +optional
 	Tailscale *RouterTailscaleSpec `json:"tailscale,omitempty"`
+
+	// Optional BGP ToR/PE identity (local AS, import allow-list). Omit for
+	// static-only. Sessions come from RouterAttachment (listen-range) and
+	// TransitGateway.spec.bgp (eBGP on the transit fabric).
+	// +optional
+	BGP *RouterBGPSpec `json:"bgp,omitempty"`
 
 	// Appliance sizing, image, and access.
 	// +kubebuilder:validation:Required
@@ -312,6 +379,68 @@ type RouterTransitStatus struct {
 	Peers []RouterTransitPeerStatus `json:"peers,omitempty"`
 }
 
+// RouterBGPNeighborStatus is one compiled session as reported by the agent.
+type RouterBGPNeighborStatus struct {
+	// Policy neighbor name (vpc:<ns>/<att> or tgw:<gw>/<att>).
+	// +optional
+	Name string `json:"name,omitempty"`
+
+	// FRR peer state (Established, Active, Idle, …).
+	// +optional
+	State string `json:"state,omitempty"`
+
+	// Remote IPv4 when known (DHCP speaker or transit peer).
+	// +optional
+	PeerAddress string `json:"peerAddress,omitempty"`
+
+	// Prefixes received from this neighbor (summed for listen-range).
+	// +optional
+	PrefixesReceived int32 `json:"prefixesReceived,omitempty"`
+}
+
+// RouterBGPPrefixStatus is one prefix in the loc-RIB.
+type RouterBGPPrefixStatus struct {
+	// Learned IPv4 prefix (often a /32 inside the import cover).
+	// +optional
+	CIDR string `json:"cidr,omitempty"`
+
+	// ECMP next hops.
+	// +optional
+	// +listType=atomic
+	NextHops []string `json:"nextHops,omitempty"`
+
+	// AS_PATH as a string (e.g. "65141").
+	// +optional
+	Path string `json:"path,omitempty"`
+}
+
+// RouterBGPStatus is observed FRR/BGP state from the agent.
+type RouterBGPStatus struct {
+	// Local AS.
+	// +optional
+	ASN int32 `json:"asn,omitempty"`
+
+	// Router-id in use.
+	// +optional
+	RouterID string `json:"routerId,omitempty"`
+
+	// Print-column summary (e.g. "2/3 1 pfx").
+	// +optional
+	Summary string `json:"summary,omitempty"`
+
+	// Compiled neighbors with last-known session state.
+	// +optional
+	Neighbors []RouterBGPNeighborStatus `json:"neighbors,omitempty"`
+
+	// Learned prefixes (more-specifics inside the import allow-list).
+	// +optional
+	Prefixes []RouterBGPPrefixStatus `json:"prefixes,omitempty"`
+
+	// Last agent error while installing or configuring FRR.
+	// +optional
+	LastError string `json:"lastError,omitempty"`
+}
+
 // RouterTailscaleStatus is observed Tailscale subnet-router state from the agent.
 type RouterTailscaleStatus struct {
 	// BackendState from `tailscale status` (Running, NeedsLogin, Stopped, …).
@@ -404,6 +533,10 @@ type RouterStatus struct {
 	// +optional
 	Tailscale *RouterTailscaleStatus `json:"tailscale,omitempty"`
 
+	// Observed BGP/FRR status (omitted when spec.bgp is unset).
+	// +optional
+	BGP *RouterBGPStatus `json:"bgp,omitempty"`
+
 	// Appliance VirtualMachine name (same namespace).
 	// +optional
 	VMName string `json:"vmName,omitempty"`
@@ -449,6 +582,7 @@ type RouterStatus struct {
 // +kubebuilder:printcolumn:name="VPCs",type=string,JSONPath=`.status.interfaces[*].vpc`
 // +kubebuilder:printcolumn:name="External",type=string,JSONPath=`.status.external.primaryCidr`
 // +kubebuilder:printcolumn:name="Tailscale",type=string,JSONPath=`.status.tailscale.tailnetIPv4`
+// +kubebuilder:printcolumn:name="BGP",type=string,JSONPath=`.status.bgp.summary`
 // +kubebuilder:printcolumn:name="Agent",type=string,JSONPath=`.status.agent.status`
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
 
@@ -458,7 +592,9 @@ type RouterStatus struct {
 // RouterAttachment objects that reference this Router. FloatingIP and
 // PortForward CRs are projected into the policy document; DHCP leases
 // project from IPAddress.spec.interface. Optional spec.tailscale makes the
-// appliance a Tailscale subnet router for attached VPC CIDRs.
+// appliance a Tailscale subnet router for attached VPC CIDRs. Optional
+// spec.bgp makes the appliance a ToR/PE: listen-range toward VPC guests and
+// eBGP on TransitGateway for learned more-specifics. FRR is not a CR.
 //
 // GVK: routers.kmc.ianunruh.com (shortName rtr).
 type Router struct {

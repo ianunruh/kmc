@@ -60,11 +60,11 @@ func (r *RouterReconciler) ensureRouterControlPlane(ctx context.Context, obj *km
 				Verbs:     []string{"list", "watch"},
 			},
 		}
-		if sec := tailscaleAuthSecretName(obj); sec != "" {
+		if secs := agentSecretNames(obj, doc); len(secs) > 0 {
 			role.Rules = append(role.Rules, rbacv1.PolicyRule{
 				APIGroups:     []string{""},
 				Resources:     []string{"secrets"},
-				ResourceNames: []string{sec},
+				ResourceNames: secs,
 				Verbs:         []string{"get"},
 			})
 		}
@@ -284,6 +284,81 @@ func tailscaleStatusFromConfigMap(cm *corev1.ConfigMap) *kmcv1alpha1.RouterTails
 		return nil
 	}
 	return &st
+}
+
+func bgpStatusFromConfigMap(cm *corev1.ConfigMap) *kmcv1alpha1.RouterBGPStatus {
+	if cm == nil || cm.Annotations == nil {
+		return nil
+	}
+	raw := strings.TrimSpace(cm.Annotations[kmcv1alpha1.AnnotationAgentBGP])
+	if raw == "" {
+		return nil
+	}
+	var st kmcv1alpha1.RouterBGPStatus
+	if err := json.Unmarshal([]byte(raw), &st); err != nil {
+		return nil
+	}
+	return &st
+}
+
+func bgpSummary(st *kmcv1alpha1.RouterBGPStatus) string {
+	if st == nil {
+		return ""
+	}
+	est := 0
+	for _, n := range st.Neighbors {
+		if strings.EqualFold(strings.TrimSpace(n.State), "Established") {
+			est++
+		}
+	}
+	return fmt.Sprintf("%d/%d %d pfx", est, len(st.Neighbors), len(st.Prefixes))
+}
+
+func setBGPCondition(o *kmcv1alpha1.Router, st *kmcv1alpha1.RouterBGPStatus) {
+	if o.Spec.BGP == nil {
+		o.Status.BGP = nil
+		meta.RemoveStatusCondition(&o.Status.Conditions, kmcv1alpha1.RouterConditionBGP)
+		return
+	}
+	if st != nil {
+		st.Summary = bgpSummary(st)
+		if st.ASN == 0 {
+			st.ASN = o.Spec.BGP.ASN
+		}
+		o.Status.BGP = st
+	} else {
+		o.Status.BGP = &kmcv1alpha1.RouterBGPStatus{
+			ASN:     o.Spec.BGP.ASN,
+			Summary: "pending",
+		}
+	}
+	status := metav1.ConditionFalse
+	reason := "Pending"
+	msg := "waiting for agent to configure BGP"
+	if st != nil {
+		switch {
+		case strings.TrimSpace(st.LastError) != "":
+			reason = "Error"
+			msg = st.LastError
+		case st.Summary != "":
+			status = metav1.ConditionTrue
+			reason = "Ready"
+			msg = st.Summary
+			if st.RouterID != "" {
+				msg = st.RouterID + " " + msg
+			}
+		default:
+			reason = "Pending"
+			msg = "FRR not reporting yet"
+		}
+	}
+	meta.SetStatusCondition(&o.Status.Conditions, metav1.Condition{
+		Type:               kmcv1alpha1.RouterConditionBGP,
+		Status:             status,
+		Reason:             reason,
+		Message:            msg,
+		ObservedGeneration: o.Generation,
+	})
 }
 
 func setTailscaleCondition(o *kmcv1alpha1.Router, ts *kmcv1alpha1.RouterTailscaleStatus) {

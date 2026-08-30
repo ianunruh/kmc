@@ -4,6 +4,7 @@ import (
 	"crypto/tls"
 	"flag"
 	"os"
+	"strconv"
 	"strings"
 
 	// Import all Kubernetes client auth plugins (e.g. Azure, GCP, OIDC, …)
@@ -47,6 +48,23 @@ func splitCSV(s string) []string {
 	return out
 }
 
+func parseASNs(s string) []int32 {
+	parts := splitCSV(s)
+	if len(parts) == 0 {
+		return nil
+	}
+	out := make([]int32, 0, len(parts))
+	for _, p := range parts {
+		n, err := strconv.ParseInt(p, 10, 32)
+		if err != nil || n < 0 {
+			setupLog.Error(err, "invalid --reserved-asns value", "value", p)
+			os.Exit(1)
+		}
+		out = append(out, int32(n))
+	}
+	return out
+}
+
 func main() {
 	var (
 		metricsAddr          string
@@ -55,6 +73,7 @@ func main() {
 		secureMetrics        bool
 		clusterPodCIDRs      string
 		clusterServiceCIDRs  string
+		reservedASNs         string
 		apiServerURL         string
 	)
 	flag.StringVar(&metricsAddr, "metrics-bind-address", ":8080", "The address the metric endpoint binds to.")
@@ -63,6 +82,7 @@ func main() {
 	flag.BoolVar(&secureMetrics, "metrics-secure", false, "If true, serve metrics via HTTPS.")
 	flag.StringVar(&clusterPodCIDRs, "cluster-pod-cidrs", "", "Comma-separated cluster pod CIDRs for router appliance cloud-init routes.")
 	flag.StringVar(&clusterServiceCIDRs, "cluster-service-cidrs", "", "Comma-separated cluster service CIDRs for router appliance cloud-init routes.")
+	flag.StringVar(&reservedASNs, "reserved-asns", "", "Comma-separated ASNs routers may not use as spec.bgp.asn (e.g. 64600,64700,65533,65534).")
 	flag.StringVar(&apiServerURL, "apiserver-url", "", "Optional Kubernetes API server URL embedded in router agent kubeconfig (default: in-cluster).")
 	opts := zap.Options{Development: true}
 	opts.BindFlags(flag.CommandLine)
@@ -165,6 +185,7 @@ func main() {
 		Recorder:            mgr.GetEventRecorderFor("router-controller"),
 		ClusterPodCIDRs:     splitCSV(clusterPodCIDRs),
 		ClusterServiceCIDRs: splitCSV(clusterServiceCIDRs),
+		ReservedASNs:        parseASNs(reservedASNs),
 		APIServerURL:        apiServerURL,
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "unable to create controller", "controller", "Router")

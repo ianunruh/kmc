@@ -37,6 +37,9 @@ type RouterReconciler struct {
 	// (pod NIC routes so the agent can reach the apiserver).
 	ClusterPodCIDRs     []string
 	ClusterServiceCIDRs []string
+	// ReservedASNs are local AS numbers routers may not use (same spirit as
+	// cluster pod CIDRs for Tailscale). Empty means only the private-range check.
+	ReservedASNs []int32
 	// APIServerURL overrides in-cluster discovery (optional).
 	APIServerURL string
 	// ClusterCAData is base64-encoded PEM (optional; defaults to in-cluster CA file).
@@ -160,6 +163,7 @@ func (r *RouterReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctr
 	_ = r.Get(ctx, client.ObjectKey{Namespace: obj.Namespace, Name: cmName}, &cm)
 	agentInfo := agentStatusFromConfigMap(&cm)
 	tsInfo := tailscaleStatusFromConfigMap(&cm)
+	bgpInfo := bgpStatusFromConfigMap(&cm)
 
 	vmReady, vmStatus, vmMissing := false, "", true
 	if !r.SkipAppliance {
@@ -188,6 +192,7 @@ func (r *RouterReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctr
 				o.Status.Agent = agentInfo
 				o.Status.ObservedGeneration = o.Generation
 				setTailscaleCondition(o, tsInfo)
+				setBGPCondition(o, bgpInfo)
 				meta.SetStatusCondition(&o.Status.Conditions, metav1.Condition{
 					Type:               kmcv1alpha1.RouterConditionControlPlane,
 					Status:             metav1.ConditionTrue,
@@ -255,6 +260,7 @@ func (r *RouterReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctr
 		o.Status.Agent = agentInfo
 		o.Status.ObservedGeneration = o.Generation
 		setTailscaleCondition(o, tsInfo)
+		setBGPCondition(o, bgpInfo)
 		meta.SetStatusCondition(&o.Status.Conditions, metav1.Condition{
 			Type:               kmcv1alpha1.RouterConditionControlPlane,
 			Status:             metav1.ConditionTrue,
@@ -408,6 +414,8 @@ func (r *RouterReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		Watches(&kmcv1alpha1.TransitGateway{}, handler.EnqueueRequestsFromMapFunc(r.mapTGWToRouter)).
 		Watches(&kmcv1alpha1.RouterAttachment{}, handler.EnqueueRequestsFromMapFunc(r.mapAttachmentToRouter)).
 		Watches(&kmcv1alpha1.VPC{}, handler.EnqueueRequestsFromMapFunc(r.mapVPCToRouter)).
+		Watches(&kmcv1alpha1.Router{}, handler.EnqueueRequestsFromMapFunc(r.mapPeerRoutersViaTGW),
+			builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		Complete(r)
 }
 
@@ -521,6 +529,59 @@ func (r *RouterReconciler) mapAttachmentToRouter(_ context.Context, obj client.O
 	return []reconcile.Request{{
 		NamespacedName: types.NamespacedName{Namespace: ns, Name: name},
 	}}
+}
+
+func specHasRouter(tgw *kmcv1alpha1.TransitGateway, namespace, name string) bool {
+	for _, att := range tgw.Spec.Attachments {
+		if strings.TrimSpace(att.RouterRef.Namespace) == namespace &&
+			strings.TrimSpace(att.RouterRef.Name) == name {
+			return true
+		}
+	}
+	return false
+}
+
+func (r *RouterReconciler) mapPeerRoutersViaTGW(ctx context.Context, obj client.Object) []reconcile.Request {
+	rtObj, ok := obj.(*kmcv1alpha1.Router)
+	if !ok {
+		return nil
+	}
+	var list kmcv1alpha1.TransitGatewayList
+	if err := r.List(ctx, &list); err != nil {
+		return nil
+	}
+	selfNS := strings.TrimSpace(rtObj.Namespace)
+	selfName := strings.TrimSpace(rtObj.Name)
+	var reqs []reconcile.Request
+	seen := map[string]struct{}{}
+	add := func(ns, name string) {
+		ns = strings.TrimSpace(ns)
+		name = strings.TrimSpace(name)
+		if ns == "" || name == "" || (ns == selfNS && name == selfName) {
+			return
+		}
+		key := ns + "/" + name
+		if _, ok := seen[key]; ok {
+			return
+		}
+		seen[key] = struct{}{}
+		reqs = append(reqs, reconcile.Request{
+			NamespacedName: types.NamespacedName{Namespace: ns, Name: name},
+		})
+	}
+	for i := range list.Items {
+		tgw := &list.Items[i]
+		if attachmentForRouter(tgw, selfNS, selfName) == nil && !specHasRouter(tgw, selfNS, selfName) {
+			continue
+		}
+		for _, att := range tgw.Spec.Attachments {
+			add(att.RouterRef.Namespace, att.RouterRef.Name)
+		}
+		for _, st := range tgw.Status.Attachments {
+			add(st.RouterNamespace, st.RouterName)
+		}
+	}
+	return reqs
 }
 
 func (r *RouterReconciler) mapVPCToRouter(ctx context.Context, obj client.Object) []reconcile.Request {

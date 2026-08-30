@@ -17,6 +17,35 @@ func TestPolicyRoundTrip(t *testing.T) {
 		AuthKeySecretKey:  "TS_AUTHKEY",
 		AdvertiseRoutes:   []string{"10.40.2.0/24", "10.40.1.0/24"},
 	}
+	doc.BGP = &PolicyBGP{
+		ASN:      65041,
+		RouterID: "10.70.0.2",
+		BFD:      true,
+		Neighbors: []PolicyBGPNeighbor{
+			{
+				Name:         "vpc:k8s-iad-a/iad-a",
+				Kind:         BGPNeighborListenRange,
+				MAC:          "02:00:00:00:00:01",
+				Range:        "10.41.1.0/24",
+				PeerASN:      65141,
+				Import:       []string{"10.50.0.0/24"},
+				Export:       []string{},
+				MaxPrefix:    64,
+				BFD:          true,
+				UpdateSource: "10.41.1.1",
+			},
+			{
+				Name:         "tgw:lab/ord",
+				Kind:         BGPNeighborEBGP,
+				MAC:          "02:00:00:00:00:99",
+				Address:      "10.70.0.1",
+				PeerASN:      65040,
+				Import:       []string{"10.50.0.0/24"},
+				Export:       []string{"10.50.0.0/24"},
+				UpdateSource: "10.70.0.2",
+			},
+		},
+	}
 	doc.Transit = []PolicyTransit{{
 		Gateway: "lab", MAC: "02:00:00:00:00:99", Address: "10.70.0.1/24",
 		Network: "tgw-lab",
@@ -61,6 +90,18 @@ func TestPolicyRoundTrip(t *testing.T) {
 		parsed.Tailscale.AdvertiseRoutes[0] != "10.40.1.0/24" {
 		t.Fatalf("tailscale = %+v", parsed.Tailscale)
 	}
+	if parsed.BGP == nil || parsed.BGP.ASN != 65041 || parsed.BGP.RouterID != "10.70.0.2" ||
+		len(parsed.BGP.Neighbors) != 2 {
+		t.Fatalf("bgp = %+v", parsed.BGP)
+	}
+	if parsed.BGP.Neighbors[0].Name != "tgw:lab/ord" || parsed.BGP.Neighbors[0].Kind != BGPNeighborEBGP {
+		t.Fatalf("neighbors sorted = %+v", parsed.BGP.Neighbors)
+	}
+	if parsed.BGP.Neighbors[1].Name != "vpc:k8s-iad-a/iad-a" ||
+		parsed.BGP.Neighbors[1].Range != "10.41.1.0/24" ||
+		parsed.BGP.Neighbors[1].Export == nil {
+		t.Fatalf("listen-range = %+v", parsed.BGP.Neighbors[1])
+	}
 	if parsed.Transit[0].QoS == nil || parsed.Transit[0].QoS.Delay != "50ms" ||
 		len(parsed.Transit[0].QoS.Rules) != 1 ||
 		parsed.Transit[0].QoS.Rules[0].Destination != "10.41.0.0/16" ||
@@ -83,6 +124,42 @@ func TestPolicyEqualDesiredTailscale(t *testing.T) {
 	}
 	if PolicyEqualDesired(&a, &b) {
 		t.Fatal("adding tailscale must change desired policy")
+	}
+}
+
+func TestPolicyEqualDesiredBGP(t *testing.T) {
+	a := EmptyPolicyDoc("r", "ns")
+	b := EmptyPolicyDoc("r", "ns")
+	b.BGP = &PolicyBGP{
+		ASN:      65041,
+		RouterID: "10.70.0.2",
+		Neighbors: []PolicyBGPNeighbor{{
+			Name:    "vpc:ns/a",
+			Kind:    BGPNeighborListenRange,
+			Range:   "10.41.1.0/24",
+			PeerASN: 65141,
+			Import:  []string{"10.50.0.0/24"},
+			Export:  []string{},
+		}},
+	}
+	if PolicyEqualDesired(&a, &b) {
+		t.Fatal("adding bgp must change desired policy")
+	}
+	c := b
+	c.BGP = &PolicyBGP{
+		ASN:      65041,
+		RouterID: "10.70.0.2",
+		Neighbors: []PolicyBGPNeighbor{{
+			Name:    "vpc:ns/a",
+			Kind:    BGPNeighborListenRange,
+			Range:   "10.41.1.0/24",
+			PeerASN: 65141,
+			Import:  []string{"10.50.0.0/24"},
+			Export:  nil,
+		}},
+	}
+	if !PolicyEqualDesired(&b, &c) {
+		t.Fatal("nil vs empty export should be equal")
 	}
 }
 

@@ -25,6 +25,12 @@ spec:
   #       delay: 35ms
   #     - attachments: [ord, pdx]
   #       delay: 25ms
+  # eBGP mesh on the transit CIDR for learned more-specifics (the global LB).
+  # Static prefixes: below still apply. Do not also BGP-export those aggregates.
+  # Neighbors form only when both this router and the peer have spec.bgp.asn.
+  # bgp:
+  #   enabled: true
+  #   # exportLearned: true  # default; re-advertise Router.spec.bgp.import
   attachments:
     - name: ord
       routerRef:

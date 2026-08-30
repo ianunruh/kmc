@@ -21,6 +21,7 @@ import (
 
 	kmcv1alpha1 "github.com/ianunruh/kmc/api/v1alpha1"
 	"github.com/ianunruh/kmc/internal/ipam"
+	rt "github.com/ianunruh/kmc/internal/router"
 )
 
 // RouterAttachmentReconciler validates RouterAttachment objects and mirrors
@@ -123,6 +124,26 @@ func (r *RouterAttachmentReconciler) Reconcile(ctx context.Context, req ctrl.Req
 				fmt.Sprintf("waiting for Router %s/%s", routerNS, routerName))
 		}
 		return ctrl.Result{}, err
+	}
+
+	if obj.Spec.BGP != nil && obj.Spec.BGP.Enabled && router.Spec.BGP == nil {
+		msg := fmt.Sprintf("spec.bgp requires Router %s/%s spec.bgp", routerNS, routerName)
+		_ = r.patchStatus(ctx, &obj, func(o *kmcv1alpha1.RouterAttachment) {
+			o.Status.Phase = kmcv1alpha1.RouterAttachmentPhaseError
+			o.Status.Programmed = false
+			o.Status.ObservedGeneration = o.Generation
+			meta.SetStatusCondition(&o.Status.Conditions, metav1.Condition{
+				Type:               kmcv1alpha1.RouterAttachmentConditionReady,
+				Status:             metav1.ConditionFalse,
+				Reason:             "RouterBGPDisabled",
+				Message:            msg,
+				ObservedGeneration: o.Generation,
+			})
+		})
+		if r.Recorder != nil {
+			r.Recorder.Event(&obj, corev1.EventTypeWarning, "RouterBGPDisabled", msg)
+		}
+		return ctrl.Result{}, nil
 	}
 
 	vpcName := attachmentVPCName(&obj)
@@ -281,6 +302,38 @@ func validateRouterAttachmentSpec(obj *kmcv1alpha1.RouterAttachment) error {
 	if gw := strings.TrimSpace(obj.Spec.Gateway); gw != "" {
 		if err := ipam.ValidateIPv4Address(gw); err != nil {
 			return fmt.Errorf("spec.gateway: %w", err)
+		}
+	}
+	if err := validateRouterAttachmentBGPSpec(obj); err != nil {
+		return err
+	}
+	return nil
+}
+
+func validateRouterAttachmentBGPSpec(obj *kmcv1alpha1.RouterAttachment) error {
+	bgp := obj.Spec.BGP
+	if bgp == nil || !bgp.Enabled {
+		return nil
+	}
+	if !rt.IsPrivateASN(bgp.PeerASN) {
+		return fmt.Errorf("spec.bgp.peerASN must be a 16-bit private ASN (%d–%d)", kmcv1alpha1.BGPASNMin, kmcv1alpha1.BGPASNMax)
+	}
+	if r := strings.TrimSpace(bgp.ListenRange); r != "" {
+		if err := ipam.ValidateIPv4CIDR(r); err != nil {
+			return fmt.Errorf("spec.bgp.listenRange: %w", err)
+		}
+		c, err := ipam.ParseIPv4CIDR(r)
+		if err != nil {
+			return fmt.Errorf("spec.bgp.listenRange: %w", err)
+		}
+		ones, _ := c.Mask.Size()
+		if ones < 1 || ones > 32 {
+			return fmt.Errorf("spec.bgp.listenRange prefix length must be 1–32")
+		}
+	}
+	if ref := bgp.PasswordSecretRef; ref != nil {
+		if strings.TrimSpace(ref.Name) == "" || strings.TrimSpace(ref.Key) == "" {
+			return fmt.Errorf("spec.bgp.passwordSecretRef.name and key are required")
 		}
 	}
 	return nil

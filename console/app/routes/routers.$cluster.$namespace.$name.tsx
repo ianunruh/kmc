@@ -332,6 +332,11 @@ export default function RouterDetailLayout({ loaderData }: Route.ComponentProps)
                 Tailscale
               </Badge>
             )}
+            {router.hasBGP && (
+              <Badge variant="light" color="cyan">
+                BGP
+              </Badge>
+            )}
             {router.vmMissing && (
               <Badge variant="light" color="orange">
                 VM missing
@@ -385,6 +390,7 @@ export default function RouterDetailLayout({ loaderData }: Route.ComponentProps)
         items={[
           { label: "Overview", to: detailTabPath(base, "overview"), end: true },
           { label: "Appliance", to: detailTabPath(base, "appliance") },
+          { label: "BGP", to: detailTabPath(base, "bgp") },
           { label: "Tailscale", to: detailTabPath(base, "tailscale") },
           { label: "DHCP leases", to: detailTabPath(base, "leases") },
           { label: "Events", to: detailTabPath(base, "events") },

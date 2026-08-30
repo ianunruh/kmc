@@ -51,6 +51,35 @@ type RouterAttachmentSpec struct {
 	// or the first usable host.
 	// +optional
 	Gateway string `json:"gateway,omitempty"`
+
+	// Optional BGP listen-range toward guests on this VPC (e.g. MetalLB
+	// speakers). Requires Router.spec.bgp. Node IPs are DHCP and are not
+	// listed here.
+	// +optional
+	BGP *RouterAttachmentBGPSpec `json:"bgp,omitempty"`
+}
+
+// RouterAttachmentBGPSpec is a tenant-side BGP session on the VPC NIC.
+// The controller compiles a listen range on the gateway (.1), not a
+// neighbor per node.
+type RouterAttachmentBGPSpec struct {
+	// Enable the listen-range session. Requires Router.spec.bgp.
+	Enabled bool `json:"enabled"`
+
+	// Remote ASN (guest speakers). Must differ from Router.spec.bgp.asn.
+	// +kubebuilder:validation:Minimum=64512
+	// +kubebuilder:validation:Maximum=65534
+	PeerASN int32 `json:"peerASN,omitempty"`
+
+	// Listen range. Empty means the attachment CIDR (VPC /24).
+	// +optional
+	ListenRange string `json:"listenRange,omitempty"`
+
+	// Optional TCP MD5 password. The Secret must live in the Router
+	// namespace (the agent ServiceAccount is namespaced there). Never
+	// projected into policy.json — name/key only.
+	// +optional
+	PasswordSecretRef *RouterSecretKeyRef `json:"passwordSecretRef,omitempty"`
 }
 
 // RouterAttachmentStatus is the observed state of a VPC↔Router join.

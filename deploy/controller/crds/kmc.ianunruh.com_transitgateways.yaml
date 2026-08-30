@@ -79,6 +79,7 @@ spec:
                       description: |-
                         Extra CIDRs advertised to other attachments (e.g. a region aggregate).
                         The router's attached VPC CIDRs are always advertised in addition.
+                        Static prefixes stay on the ip-route path; they are never BGP-exported.
                       items:
                         type: string
                       type: array
@@ -130,6 +131,23 @@ spec:
                   - routerRef
                   type: object
                 type: array
+              bgp:
+                description: |-
+                  Optional eBGP mesh on the transit CIDR for learned more-specifics.
+                  Omit to keep static-only prefix propagation.
+                properties:
+                  enabled:
+                    description: Form eBGP sessions on the transit fabric between
+                      BGP-capable routers.
+                    type: boolean
+                  exportLearned:
+                    description: |-
+                      Re-advertise imported prefixes (Router.spec.bgp.import) to other
+                      attachments. Defaults to true. Static aggregates are never exported.
+                    type: boolean
+                required:
+                - enabled
+                type: object
               cidr:
                 description: |-
                   Transit IPv4 CIDR (e.g. 10.70.0.0/24). Attachment addresses are taken

@@ -85,6 +85,12 @@ func (r *RouterReconciler) buildPolicyDoc(
 	}
 	doc.Tailscale = ts
 
+	bgp, err := r.buildBGPPolicy(ctx, obj, ifaces, transits)
+	if err != nil {
+		return nil, err
+	}
+	doc.BGP = bgp
+
 	leases, err := r.projectLeases(ctx, ifaces)
 	if err != nil {
 		return nil, err

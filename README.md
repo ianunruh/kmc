@@ -92,9 +92,9 @@ make controller-run   # --leader-elect=false
 | **IPAddress** | Namespaced | `ipaddr` | Single IPv4 claim (create = allocate race via name); status.gateway/dns filled from IPPool/VPC when present |
 | **FloatingIP** | Namespaced | `fip` | Public float hold/associate; owns companion `IPAddress` claim; Router projects SNAT/DNAT |
 | **PortForward** | Namespaced | `pf` | Port DNAT rule (Router projects into policy) |
-| **Router** | Namespaced | `rtr` | Shared router: policy ConfigMap, agent RBAC, gateway claims, KubeVirt appliance; optional Tailscale subnet router |
-| **RouterAttachment** | Namespaced | `rtratt` | Join a VPC to a Router (private NIC + DHCP/DNS); lives in the VPC namespace |
-| **TransitGateway** | Cluster | `tgw` | Shared VLAN + per-router IPs + propagated routes (AWS TGW analogue); optional `spec.qos.paths` pairwise WAN delay via `tc netem` |
+| **Router** | Namespaced | `rtr` | Shared router: policy ConfigMap, agent RBAC, gateway claims, KubeVirt appliance; optional Tailscale subnet router; optional ToR/PE BGP (`spec.bgp`) |
+| **RouterAttachment** | Namespaced | `rtratt` | Join a VPC to a Router (private NIC + DHCP/DNS); optional `spec.bgp` listen-range toward guests; lives in the VPC namespace |
+| **TransitGateway** | Cluster | `tgw` | Shared VLAN + per-router IPs + propagated static routes (AWS TGW analogue); optional `spec.qos.paths` pairwise WAN delay via `tc netem`; optional `spec.bgp` eBGP for learned more-specifics |
 
 **Router CR** (`routers.kmc.ianunruh.com`, shortName `rtr`) is implemented in the Go controller. It owns:
 
@@ -111,7 +111,8 @@ Policy projection:
 | `RouterAttachment` + gateway claims | `interfaces[]` (attachment lives in the VPC namespace; `spec.routerRef.namespace` for cross-ns) |
 | `Router.spec.external` | `external` |
 | `Router.spec.tailscale` | `tailscale` (hostname, Secret ref, advertised VPC CIDRs + extraRoutes; no auth key) |
-| `TransitGateway` attachments | `transit[]` (NIC + routes + optional pairwise `qos`; no DHCP) |
+| `Router.spec.bgp` + `RouterAttachment.spec.bgp` + `TransitGateway.spec.bgp` | `bgp` (local AS, router-id, listen-range and eBGP neighbors, import/export allow-list; no raw FRR, no secret values) |
+| `TransitGateway` attachments | `transit[]` (NIC + static routes + optional pairwise `qos`; no DHCP) |
 | `IPAddress` on attached VPC with `spec.interface.mac` | `leases[]` |
 | `FloatingIP` for attached VPC | `floatingIPs[]` |
 | `PortForward` for attached VPC | `portForwards[]` |
@@ -127,8 +128,11 @@ Controller flags for appliance cloud-init (pod NIC routes):
 ```text
 --cluster-pod-cidrs=10.19.0.0/16
 --cluster-service-cidrs=10.20.0.0/16
+--reserved-asns=64600,64700,65533,65534   # optional; local ASNs routers may not use
 --apiserver-url=https://…   # optional; default in-cluster
 ```
+
+**BGP** is compiled into `policy.json` the same way Tailscale is: CRs describe intent, the Router controller writes neighbors, the guest agent renders FRR (`zebra` + `bgpd`). There is no BGPPeer CR. Import prefixes are fail-closed (required; never accept the default route, cluster pod/service CIDRs, or attached VPC CIDRs). Static TGW aggregates stay on `ip route`; BGP carries more-specifics. Tailscale `extraRoutes` can pin a covering prefix for laptop ingress — KMC does not advertise learned /32s into the tailnet.
 
 Examples:
 

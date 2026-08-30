@@ -54,8 +54,32 @@ type TransitGatewayAttachment struct {
 
 	// Extra CIDRs advertised to other attachments (e.g. a region aggregate).
 	// The router's attached VPC CIDRs are always advertised in addition.
+	// Static prefixes stay on the ip-route path; they are never BGP-exported.
 	// +optional
 	Prefixes []string `json:"prefixes,omitempty"`
+}
+
+// TransitGatewayBGPSpec enables eBGP among attachments whose Routers have
+// spec.bgp.asn. Static spec.attachments[].prefixes still apply. Learned
+// more-specifics (exportLearned) ride BGP; do not also list those covers
+// as static prefixes.
+type TransitGatewayBGPSpec struct {
+	// Form eBGP sessions on the transit fabric between BGP-capable routers.
+	Enabled bool `json:"enabled"`
+
+	// Re-advertise imported prefixes (Router.spec.bgp.import) to other
+	// attachments. Defaults to true. Static aggregates are never exported.
+	// +optional
+	ExportLearned *bool `json:"exportLearned,omitempty"`
+}
+
+// ReexportLearned reports whether learned prefixes should be advertised to
+// other TGW attachments. Defaults to true when the BGP block is set.
+func (s *TransitGatewayBGPSpec) ReexportLearned() bool {
+	if s == nil || s.ExportLearned == nil {
+		return true
+	}
+	return *s.ExportLearned
 }
 
 // TransitGatewayQoS simulates WAN characteristics on the transit fabric.
@@ -129,6 +153,11 @@ type TransitGatewaySpec struct {
 	// Optional WAN simulation applied on each attachment's transit NIC.
 	// +optional
 	QoS *TransitGatewayQoS `json:"qos,omitempty"`
+
+	// Optional eBGP mesh on the transit CIDR for learned more-specifics.
+	// Omit to keep static-only prefix propagation.
+	// +optional
+	BGP *TransitGatewayBGPSpec `json:"bgp,omitempty"`
 
 	// Router attachments. Each gets a Multus NIC on the transit VLAN.
 	// +optional
