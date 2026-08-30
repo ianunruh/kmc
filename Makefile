@@ -44,8 +44,9 @@ controller-build: ## Build kmc-controller binary to bin/
 	go build -o bin/kmc-controller ./cmd/kmc-controller
 
 .PHONY: controller-test
-controller-test: ## Run Go tests
+controller-test: ## Run Go tests + router agent unit tests
 	go test ./...
+	python3 internal/router/agent/kmc-router-agent_test.py
 
 .PHONY: controller-run
 controller-run: controller-build ## Run controller against current kubeconfig (no leader election)

@@ -67,6 +67,12 @@ func (r *RouterReconciler) buildPolicyDoc(
 		doc.Transit = append(doc.Transit, pt)
 	}
 
+	clusterRoutes, err := rt.CollectClusterRoutes(r.ClusterPodCIDRs, r.ClusterServiceCIDRs)
+	if err != nil {
+		return nil, fmt.Errorf("cluster routes: %w", err)
+	}
+	doc.ClusterRoutes = clusterRoutes
+
 	if ext != nil {
 		doc.External = &rt.PolicyExternal{
 			MultusNetwork: ext.MultusNetwork,

@@ -2,6 +2,23 @@ package router
 
 import "testing"
 
+func TestCollectClusterRoutes(t *testing.T) {
+	got, err := CollectClusterRoutes(
+		[]string{"10.19.0.0/16", ""},
+		[]string{"10.20.0.0/16", "10.19.0.0/16"},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"10.19.0.0/16", "10.20.0.0/16"}
+	if len(got) != 2 || got[0] != want[0] || got[1] != want[1] {
+		t.Fatalf("got %v want %v", got, want)
+	}
+	if _, err := CollectClusterRoutes([]string{"0.0.0.0/0"}, nil); err == nil {
+		t.Fatal("expected error for default route")
+	}
+}
+
 func TestIsPrivateASN(t *testing.T) {
 	if !IsPrivateASN(65041) || IsPrivateASN(64511) || IsPrivateASN(65535) {
 		t.Fatal("private ASN range")

@@ -749,6 +749,11 @@ func TestRouterReconcile_TailscalePolicy(t *testing.T) {
 		doc.Tailscale.AdvertiseRoutes[1] != want[1] {
 		t.Fatalf("advertiseRoutes = %v want %v", doc.Tailscale.AdvertiseRoutes, want)
 	}
+	if len(doc.ClusterRoutes) != 2 ||
+		doc.ClusterRoutes[0] != "10.19.0.0/16" ||
+		doc.ClusterRoutes[1] != "10.20.0.0/16" {
+		t.Fatalf("clusterRoutes = %v", doc.ClusterRoutes)
+	}
 
 	var role rbacv1.Role
 	if err := c.Get(context.Background(), client.ObjectKey{

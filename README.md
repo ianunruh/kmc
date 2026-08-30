@@ -112,6 +112,7 @@ Policy projection:
 | `Router.spec.external` | `external` |
 | `Router.spec.tailscale` | `tailscale` (hostname, Secret ref, advertised VPC CIDRs + extraRoutes; no auth key) |
 | `Router.spec.bgp` + `RouterAttachment.spec.bgp` + `TransitGateway.spec.bgp` | `bgp` (local AS, router-id, listen-range and eBGP neighbors, import/export allow-list; no raw FRR, no secret values) |
+| controller `--cluster-pod-cidrs` / `--cluster-service-cidrs` | `clusterRoutes` (agent installs via the masquerade NIC before the external default) |
 | `TransitGateway` attachments | `transit[]` (NIC + static routes + optional pairwise `qos`; no DHCP) |
 | `IPAddress` on attached VPC with `spec.interface.mac` | `leases[]` |
 | `FloatingIP` for attached VPC | `floatingIPs[]` |
@@ -480,8 +481,10 @@ addresses are not released).
 - Bootstrap copy is written by cloud-init; runtime source of truth is ConfigMap `agent.py`
 - **Owns Multus L3** (not cloud-init netplan):
   - Private VPC ifaces: wait for MAC, `ip link set up`, `ip addr replace gateway/prefix`
+  - Cluster CIDRs (`clusterRoutes`): via the KubeVirt masquerade NIC (`10.0.2.0/24`) **before** the external default, so `https://<ClusterIP>:443` does not blackhole out SNAT
   - External primary: wait for MAC, `ip addr replace primaryCidr`, default route via pool gateway, GARP
   - Secondary floating IPs / port-forward host addresses: `/32` on the public NIC
+  - BGP/FRR before Tailscale; `tailscale up --auth-key=…` so a NeedsLogin cannot stall FRR
 - Reports **Pending** while Multus NICs (private or external) are missing; **Ready** when L3 + dnsmasq are applied
 - Watches the policy ConfigMap and applies DHCP/DNS, SNAT, 1:1 DNAT/SNAT floating IPs, port-level DNAT, and optional Tailscale subnet routing
 - On each apply: rewrites static `dhcp-host` entries, **stops** dnsmasq, prunes the lease DB to MAC+IP pairs still in policy, then starts dnsmasq — so deleting a VM and recreating it can reuse the IPAM address with a new MAC (without this, dnsmasq keeps the old lease and logs `not using configured address … because it is leased to <old-mac>`)

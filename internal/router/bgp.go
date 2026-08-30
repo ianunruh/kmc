@@ -47,6 +47,41 @@ func CanonicalIPv4CIDR(raw, src string) (string, error) {
 	return c.String(), nil
 }
 
+// CollectClusterRoutes canonicalizes controller --cluster-pod-cidrs and
+// --cluster-service-cidrs for policy.json (agent installs these via the
+// masquerade NIC so the apiserver stays reachable after the external default).
+func CollectClusterRoutes(podCIDRs, serviceCIDRs []string) ([]string, error) {
+	seen := map[string]struct{}{}
+	out := make([]string, 0, len(podCIDRs)+len(serviceCIDRs))
+	add := func(raw, src string) error {
+		if strings.TrimSpace(raw) == "" {
+			return nil
+		}
+		c, err := CanonicalIPv4CIDR(raw, src)
+		if err != nil {
+			return err
+		}
+		if _, ok := seen[c]; ok {
+			return nil
+		}
+		seen[c] = struct{}{}
+		out = append(out, c)
+		return nil
+	}
+	for _, p := range podCIDRs {
+		if err := add(p, "cluster pod cidr"); err != nil {
+			return nil, err
+		}
+	}
+	for _, p := range serviceCIDRs {
+		if err := add(p, "cluster service cidr"); err != nil {
+			return nil, err
+		}
+	}
+	sort.Strings(out)
+	return out, nil
+}
+
 // CollectBGPImportPrefixes canonicalizes, dedups, and sorts import prefixes.
 // 0.0.0.0/0 is rejected.
 func CollectBGPImportPrefixes(raw []string) ([]string, error) {

@@ -34,7 +34,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-AGENT_VERSION = "17"
+AGENT_VERSION = "18"
 
 ENV_FILE = os.environ.get("KMC_ENV_FILE", "/etc/kmc/router-agent.env")
 STATE_DIR = Path(os.environ.get("KMC_STATE_DIR", "/var/lib/kmc"))
@@ -224,6 +224,81 @@ def api_request(
     return json.loads(raw.decode("utf-8"))
 
 
+KUBE_MASQUERADE_PREFIX = "10.0.2."
+POD_GW_FALLBACK = "10.0.2.1"
+SKIP_POD_IFACES = frozenset({"lo", TAILSCALE_IFACE})
+
+
+def policy_multus_macs(doc: dict[str, Any]) -> set[str]:
+    """MACs of policy-owned Multus NICs (VPC, external, transit)."""
+    macs: set[str] = set()
+    for iface in doc.get("interfaces") or []:
+        if not isinstance(iface, dict):
+            continue
+        mac = str(iface.get("mac") or "").strip().lower()
+        if mac:
+            macs.add(mac)
+    ext = doc.get("external")
+    if isinstance(ext, dict):
+        mac = str(ext.get("mac") or "").strip().lower()
+        if mac:
+            macs.add(mac)
+    for t in doc.get("transit") or []:
+        if not isinstance(t, dict):
+            continue
+        mac = str(t.get("mac") or "").strip().lower()
+        if mac:
+            macs.add(mac)
+    return macs
+
+
+def pick_pod_iface_from(
+    ifaces: list[tuple[str, str, list[str]]],
+    skip_macs: set[str],
+    *,
+    masquerade_prefix: str = KUBE_MASQUERADE_PREFIX,
+) -> str | None:
+    """Pick the KubeVirt masquerade NIC.
+
+    Prefer an address in 10.0.2.0/24. Do not use "first MAC not in policy":
+    a hotplugged VPC whose MAC is not yet in KNOWN_MACS / policy would win
+    and cluster routes would fail to install.
+    """
+    skip = {m.strip().lower() for m in skip_macs if m}
+    prefix = masquerade_prefix
+    for name, _mac, cidrs in ifaces:
+        if name in SKIP_POD_IFACES:
+            continue
+        for c in cidrs:
+            host = str(c).split("/")[0].strip()
+            if host.startswith(prefix):
+                return name
+    for name, mac, _cidrs in ifaces:
+        if name in SKIP_POD_IFACES:
+            continue
+        if str(mac or "").strip().lower() in skip:
+            continue
+        return name
+    return None
+
+
+def tailscale_up_argv(
+    *, hostname: str, route_flag: str, auth_key: str
+) -> list[str]:
+    args = [
+        "tailscale",
+        "up",
+        f"--auth-key={auth_key}",
+        f"--advertise-routes={route_flag}",
+        "--accept-dns=false",
+        "--accept-routes=false",
+        "--timeout=60s",
+    ]
+    if hostname:
+        args.append(f"--hostname={hostname}")
+    return args
+
+
 def if_by_mac(want: str) -> str | None:
     want = want.lower()
     net = Path("/sys/class/net")
@@ -242,6 +317,65 @@ def if_by_mac(want: str) -> str | None:
 
 def run(cmd: list[str], *, check: bool = True) -> subprocess.CompletedProcess[str]:
     return subprocess.run(cmd, check=check, text=True, capture_output=True)
+
+
+def list_net_ifaces() -> list[tuple[str, str, list[str]]]:
+    """Return (name, mac, ipv4 cidrs) for non-loopback NICs."""
+    net = Path("/sys/class/net")
+    out: list[tuple[str, str, list[str]]] = []
+    if not net.is_dir():
+        return out
+    for path in sorted(net.iterdir(), key=lambda p: p.name):
+        name = path.name
+        if name in SKIP_POD_IFACES:
+            continue
+        addr_file = path / "address"
+        mac = ""
+        if addr_file.is_file():
+            mac = addr_file.read_text(encoding="utf-8").strip().lower()
+        out.append((name, mac, iface_ipv4_cidrs(name)))
+    return out
+
+
+def pod_gateway(iface: str) -> str:
+    result = run(["ip", "-4", "route", "show", "dev", iface], check=False)
+    for line in (result.stdout or "").splitlines():
+        parts = line.split()
+        if parts and parts[0] == "default" and "via" in parts:
+            i = parts.index("via")
+            if i + 1 < len(parts):
+                return parts[i + 1]
+    return POD_GW_FALLBACK
+
+
+def ensure_cluster_routes(doc: dict[str, Any]) -> None:
+    """Install den1 pod/service CIDRs via the masquerade NIC.
+
+    Must run before (and stay in place after) the external default route, or
+    kubeconfig https://<ClusterIP>:443 blackholes out the public NIC.
+    """
+    cidrs = [
+        str(x).strip()
+        for x in (doc.get("clusterRoutes") or [])
+        if str(x).strip()
+    ]
+    if not cidrs:
+        return
+    iface = pick_pod_iface_from(list_net_ifaces(), policy_multus_macs(doc))
+    if not iface:
+        log("cluster routes: pod NIC not found")
+        return
+    gw = pod_gateway(iface)
+    for cidr in cidrs:
+        result = run(
+            ["ip", "route", "replace", cidr, "via", gw, "dev", iface],
+            check=False,
+        )
+        if result.returncode != 0:
+            err = (result.stderr or result.stdout or "").strip()
+            log(f"cluster route {cidr} via {gw} dev {iface}: {err}")
+            continue
+        log(f"cluster route {cidr} via {gw} dev {iface}")
 
 
 def prefix_from_cidr(cidr: str) -> int:
@@ -1097,21 +1231,22 @@ def join_or_set_tailscale(ts: dict[str, Any]) -> str | None:
     if not auth_key:
         return f"secret {secret_name} key {secret_key} is empty"
 
-    args = [
-        "tailscale",
-        "up",
-        f"--advertise-routes={route_flag}",
-        "--accept-dns=false",
-        "--accept-routes=false",
-        "--timeout=60s",
-    ]
-    if hostname:
-        args.append(f"--hostname={hostname}")
+    args = tailscale_up_argv(
+        hostname=hostname, route_flag=route_flag, auth_key=auth_key
+    )
     env = os.environ.copy()
     env["TS_AUTHKEY"] = auth_key
-    result = subprocess.run(
-        args, check=False, text=True, capture_output=True, env=env
-    )
+    try:
+        result = subprocess.run(
+            args,
+            check=False,
+            text=True,
+            capture_output=True,
+            env=env,
+            timeout=75,
+        )
+    except subprocess.TimeoutExpired:
+        return "tailscale up: timed out"
     if result.returncode != 0:
         err = (result.stderr or result.stdout or "").strip()
         return f"tailscale up: {err[:500]}"
@@ -2359,15 +2494,18 @@ def apply_policy(doc: dict[str, Any]) -> tuple[str, str, str]:
                 continue
             ensure_forward(a, b)
 
+    # Cluster CIDRs before the external default. The masquerade default is
+    # metric 100; SNAT default has none and would steal 10.20.0.1 otherwise.
+    ensure_cluster_routes(doc)
     ext_pending = apply_external_and_floats(doc, private_ifaces)
     transit_pending = apply_transit(doc, private_ifaces)
     global _last_private_ifaces
     _last_private_ifaces = list(private_ifaces)
+    # FRR before Tailscale so a NeedsLogin `tailscale up` cannot stall BGP.
+    apply_bgp(doc)
     # After external L3 so tailscaled has a default route. Failures stay in
     # the Tailscale annotation — do not mark the whole agent Error.
     apply_tailscale(doc, private_ifaces)
-    # FRR after L3 so listen-range/eBGP bind to VPC and transit addresses.
-    apply_bgp(doc)
     reload_dnsmasq(leases_all if isinstance(leases_all, list) else [])
 
     if pending_macs:

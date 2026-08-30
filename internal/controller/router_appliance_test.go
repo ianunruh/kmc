@@ -2,6 +2,7 @@ package controller
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	corev1 "k8s.io/api/core/v1"
@@ -75,6 +76,35 @@ func vmNetworkNames(t *testing.T, vm *unstructured.Unstructured) (ifaces, nets [
 		nets = append(nets, m["name"].(string))
 	}
 	return ifaces, nets
+}
+
+func TestBuildRouterCloudInit_PrefersMasqueradeNIC(t *testing.T) {
+	got := buildRouterCloudInit(routerCloudInitInput{
+		SSHPublicKeys:   []string{"ssh-ed25519 AAAA"},
+		KnownMultusMACs: []string{"aa:bb:cc:dd:ee:01"},
+		PodCIDRs:        []string{"10.19.0.0/16"},
+		ServiceCIDRs:    []string{"10.20.0.0/16"},
+		Namespace:       "k8s-lab",
+		PolicyConfigMap: "kmc-router-iad",
+		APIServer:       "https://10.20.0.1:443",
+		CAData:          "YWJj",
+		AgentToken:      "token",
+		AgentScript:     "#!/usr/bin/env python3\nprint(1)\n",
+	})
+	for _, want := range []string{
+		`inet 10.0.2.`,
+		`CLUSTER_CIDRS="10.19.0.0/16 10.20.0.0/16"`,
+		`ip route replace "$cidr" via "$POD_GW" dev "$POD_IF"`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("cloud-init missing %q", want)
+		}
+	}
+	idxRoute := strings.Index(got, `ip route replace "$cidr" via "$POD_GW"`)
+	idxDel := strings.Index(got, `ip route del default dev "$POD_IF"`)
+	if idxRoute < 0 || idxDel < 0 || idxRoute > idxDel {
+		t.Fatalf("cluster routes must be installed before deleting the pod default")
+	}
 }
 
 func TestBuildRouterVM_PodNetworkOnly(t *testing.T) {

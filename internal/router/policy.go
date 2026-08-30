@@ -27,17 +27,18 @@ const (
 // PolicyDoc is the JSON document stored in the router policy ConfigMap (policy.json).
 // Shape matches console RouterPolicyDoc so the same in-guest agent can apply it.
 type PolicyDoc struct {
-	APIVersion   string              `json:"apiVersion"`
-	Kind         string              `json:"kind"`
-	Metadata     PolicyMetadata      `json:"metadata"`
-	Interfaces   []PolicyInterface   `json:"interfaces"`
-	External     *PolicyExternal     `json:"external"`
-	Transit      []PolicyTransit     `json:"transit"`
-	Tailscale    *PolicyTailscale    `json:"tailscale,omitempty"`
-	BGP          *PolicyBGP          `json:"bgp,omitempty"`
-	Leases       []PolicyLease       `json:"leases"`
-	FloatingIPs  []PolicyFloatingIP  `json:"floatingIPs"`
-	PortForwards []PolicyPortForward `json:"portForwards"`
+	APIVersion    string              `json:"apiVersion"`
+	Kind          string              `json:"kind"`
+	Metadata      PolicyMetadata      `json:"metadata"`
+	Interfaces    []PolicyInterface   `json:"interfaces"`
+	External      *PolicyExternal     `json:"external"`
+	Transit       []PolicyTransit     `json:"transit"`
+	Tailscale     *PolicyTailscale    `json:"tailscale,omitempty"`
+	BGP           *PolicyBGP          `json:"bgp,omitempty"`
+	ClusterRoutes []string            `json:"clusterRoutes"`
+	Leases        []PolicyLease       `json:"leases"`
+	FloatingIPs   []PolicyFloatingIP  `json:"floatingIPs"`
+	PortForwards  []PolicyPortForward `json:"portForwards"`
 }
 
 // PolicyTailscale is the subnet-router block (no auth key).
@@ -230,12 +231,13 @@ func EmptyPolicyDoc(routerName, namespace string) PolicyDoc {
 			Namespace:  strings.TrimSpace(namespace),
 			Generation: 1,
 		},
-		Interfaces:   []PolicyInterface{},
-		External:     nil,
-		Transit:      []PolicyTransit{},
-		Leases:       []PolicyLease{},
-		FloatingIPs:  []PolicyFloatingIP{},
-		PortForwards: []PolicyPortForward{},
+		Interfaces:    []PolicyInterface{},
+		External:      nil,
+		Transit:       []PolicyTransit{},
+		ClusterRoutes: []string{},
+		Leases:        []PolicyLease{},
+		FloatingIPs:   []PolicyFloatingIP{},
+		PortForwards:  []PolicyPortForward{},
 	}
 }
 
@@ -260,6 +262,9 @@ func ParsePolicyDoc(raw string) (*PolicyDoc, error) {
 	}
 	if doc.Transit == nil {
 		doc.Transit = []PolicyTransit{}
+	}
+	if doc.ClusterRoutes == nil {
+		doc.ClusterRoutes = []string{}
 	}
 	if doc.Leases == nil {
 		doc.Leases = []PolicyLease{}
@@ -303,6 +308,9 @@ func normalizePolicySlices(doc *PolicyDoc) {
 	}
 	if doc.Transit == nil {
 		doc.Transit = []PolicyTransit{}
+	}
+	if doc.ClusterRoutes == nil {
+		doc.ClusterRoutes = []string{}
 	}
 	if doc.Leases == nil {
 		doc.Leases = []PolicyLease{}
@@ -417,6 +425,9 @@ func sortPolicyLists(doc *PolicyDoc) {
 				return doc.Transit[i].QoS.Rules[a].Destination < doc.Transit[i].QoS.Rules[b].Destination
 			})
 		}
+	}
+	if len(doc.ClusterRoutes) > 1 {
+		sort.Strings(doc.ClusterRoutes)
 	}
 	if len(doc.Leases) > 1 {
 		sort.Slice(doc.Leases, func(i, j int) bool {
