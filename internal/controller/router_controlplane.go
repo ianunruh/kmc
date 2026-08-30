@@ -9,6 +9,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/util/retry"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -58,6 +59,14 @@ func (r *RouterReconciler) ensureRouterControlPlane(ctx context.Context, obj *km
 				Resources: []string{"configmaps"},
 				Verbs:     []string{"list", "watch"},
 			},
+		}
+		if sec := tailscaleAuthSecretName(obj); sec != "" {
+			role.Rules = append(role.Rules, rbacv1.PolicyRule{
+				APIGroups:     []string{""},
+				Resources:     []string{"secrets"},
+				ResourceNames: []string{sec},
+				Verbs:         []string{"get"},
+			})
 		}
 		return controllerutil.SetControllerReference(obj, role, r.Scheme)
 	}); err != nil {
@@ -253,6 +262,71 @@ type agentPeerSample struct {
 	Loss      *int32 `json:"loss"`
 	Reachable bool   `json:"reachable"`
 	CheckedAt string `json:"checkedAt"`
+}
+
+func tailscaleAuthSecretName(obj *kmcv1alpha1.Router) string {
+	if obj == nil || obj.Spec.Tailscale == nil {
+		return ""
+	}
+	return strings.TrimSpace(obj.Spec.Tailscale.AuthKeySecretRef.Name)
+}
+
+func tailscaleStatusFromConfigMap(cm *corev1.ConfigMap) *kmcv1alpha1.RouterTailscaleStatus {
+	if cm == nil || cm.Annotations == nil {
+		return nil
+	}
+	raw := strings.TrimSpace(cm.Annotations[kmcv1alpha1.AnnotationAgentTailscale])
+	if raw == "" {
+		return nil
+	}
+	var st kmcv1alpha1.RouterTailscaleStatus
+	if err := json.Unmarshal([]byte(raw), &st); err != nil {
+		return nil
+	}
+	return &st
+}
+
+func setTailscaleCondition(o *kmcv1alpha1.Router, ts *kmcv1alpha1.RouterTailscaleStatus) {
+	if o.Spec.Tailscale == nil {
+		o.Status.Tailscale = nil
+		meta.RemoveStatusCondition(&o.Status.Conditions, kmcv1alpha1.RouterConditionTailscale)
+		return
+	}
+	o.Status.Tailscale = ts
+	status := metav1.ConditionFalse
+	reason := "Pending"
+	msg := "waiting for agent to join tailnet"
+	if ts != nil {
+		switch {
+		case strings.EqualFold(ts.BackendState, "Running") && !ts.NeedsApproval:
+			status = metav1.ConditionTrue
+			reason = "Ready"
+			if ts.TailnetIPv4 != "" {
+				msg = "tailnet " + ts.TailnetIPv4
+			} else {
+				msg = "connected"
+			}
+			if n := len(ts.AdvertisedRoutes); n > 0 {
+				msg = fmt.Sprintf("%s advertising %d route(s)", msg, n)
+			}
+		case ts.NeedsApproval:
+			reason = "NeedsApproval"
+			msg = "advertised routes waiting for Tailscale ACL approval"
+		case strings.TrimSpace(ts.LastError) != "":
+			reason = "Error"
+			msg = ts.LastError
+		case strings.TrimSpace(ts.BackendState) != "":
+			reason = ts.BackendState
+			msg = ts.BackendState
+		}
+	}
+	meta.SetStatusCondition(&o.Status.Conditions, metav1.Condition{
+		Type:               kmcv1alpha1.RouterConditionTailscale,
+		Status:             status,
+		Reason:             reason,
+		Message:            msg,
+		ObservedGeneration: o.Generation,
+	})
 }
 
 func peerLatencyFromConfigMap(cm *corev1.ConfigMap) []agentPeerSample {

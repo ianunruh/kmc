@@ -27,6 +27,9 @@ func validateRouterSpec(obj *kmcv1alpha1.Router) error {
 			}
 		}
 	}
+	if err := validateRouterTailscaleSpec(obj); err != nil {
+		return err
+	}
 
 	app := obj.Spec.Appliance
 	if strings.TrimSpace(app.Image.Name) == "" || strings.TrimSpace(app.Image.Namespace) == "" {
@@ -55,6 +58,31 @@ func validateRouterSpec(obj *kmcv1alpha1.Router) error {
 		if strings.TrimSpace(app.Memory) == "" {
 			return fmt.Errorf("spec.appliance: provide instanceType or memory")
 		}
+	}
+	return nil
+}
+
+func validateRouterTailscaleSpec(obj *kmcv1alpha1.Router) error {
+	ts := obj.Spec.Tailscale
+	if ts == nil {
+		return nil
+	}
+	if obj.Spec.External == nil || strings.TrimSpace(obj.Spec.External.MultusNetwork) == "" {
+		return fmt.Errorf("spec.tailscale requires spec.external (appliance has no default route without an external gateway)")
+	}
+	if strings.TrimSpace(ts.AuthKeySecretRef.Name) == "" {
+		return fmt.Errorf("spec.tailscale.authKeySecretRef.name is required")
+	}
+	if strings.TrimSpace(ts.AuthKeySecretRef.Key) == "" {
+		return fmt.Errorf("spec.tailscale.authKeySecretRef.key is required")
+	}
+	if host := strings.TrimSpace(ts.Hostname); host != "" {
+		if len(host) > 63 || !dns1123Label.MatchString(host) {
+			return fmt.Errorf("spec.tailscale.hostname must be a DNS-1123 label (≤63 chars)")
+		}
+	}
+	if _, err := rt.CollectTailscaleRoutes(nil, ts.ExtraRoutes, false); err != nil {
+		return fmt.Errorf("spec.tailscale.extraRoutes: %w", err)
 	}
 	return nil
 }

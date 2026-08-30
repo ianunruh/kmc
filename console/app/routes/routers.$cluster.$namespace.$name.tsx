@@ -13,12 +13,14 @@ import { useFetcherResult } from "~/lib/use-fetcher-result";
 import { listSshKeysOrEmpty } from "~/ssh-keys/ssh-keys.server";
 import {
   attachRouterVpc,
+  clearRouterTailscale,
   deleteRouter,
   detachRouterVpc,
   getRouter,
   listRouterAttachableVpcs,
   recreateRouterVm,
   setRouterExternalGateway,
+  setRouterTailscale,
 } from "~/vpcs/routers.server";
 import { listPublicEgressNetworks } from "~/vpcs/vpcs.server";
 import { restartVm } from "~/vms/vms.server";
@@ -160,6 +162,43 @@ export async function action({ request, params }: Route.ActionArgs) {
       });
     }
   }
+  if (intent === "set-tailscale") {
+    try {
+      const extraRaw = String(form.get("extraRoutes") ?? "");
+      const extraRoutes = extraRaw
+        .split(/[\s,]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      await setRouterTailscale({
+        cluster,
+        namespace,
+        routerName: name,
+        secretName: String(form.get("secretName") ?? ""),
+        secretKey: String(form.get("secretKey") ?? ""),
+        hostname: String(form.get("hostname") ?? ""),
+        extraRoutes,
+      });
+      return { ok: true, intent: "set-tailscale" };
+    } catch (err) {
+      return actionFailure("router.setTailscale", err, {
+        cluster,
+        namespace,
+        name,
+      });
+    }
+  }
+  if (intent === "clear-tailscale") {
+    try {
+      await clearRouterTailscale(cluster, namespace, name);
+      return { ok: true, intent: "clear-tailscale" };
+    } catch (err) {
+      return actionFailure("router.clearTailscale", err, {
+        cluster,
+        namespace,
+        name,
+      });
+    }
+  }
   if (intent === "attach-vpc") {
     try {
       const vpcName = String(form.get("vpcName") ?? "").trim();
@@ -251,6 +290,10 @@ export default function RouterDetailLayout({ loaderData }: Route.ComponentProps)
     if (data.ok) {
       if (data.intent === "set-external") {
         notifyActionSuccess("Done", "External gateway updated");
+      } else if (data.intent === "set-tailscale") {
+        notifyActionSuccess("Done", "Tailscale subnet router enabled");
+      } else if (data.intent === "clear-tailscale") {
+        notifyActionSuccess("Done", "Tailscale subnet router disabled");
       } else if (data.intent === "recreate-vm") {
         notifyActionSuccess("Done", "Appliance VM recreate requested");
       } else if (data.intent === "restart-vm") {
@@ -282,6 +325,11 @@ export default function RouterDetailLayout({ loaderData }: Route.ComponentProps)
             {router.hasExternal && (
               <Badge variant="light" color="teal">
                 External
+              </Badge>
+            )}
+            {router.hasTailscale && (
+              <Badge variant="light" color="indigo">
+                Tailscale
               </Badge>
             )}
             {router.vmMissing && (
@@ -337,6 +385,7 @@ export default function RouterDetailLayout({ loaderData }: Route.ComponentProps)
         items={[
           { label: "Overview", to: detailTabPath(base, "overview"), end: true },
           { label: "Appliance", to: detailTabPath(base, "appliance") },
+          { label: "Tailscale", to: detailTabPath(base, "tailscale") },
           { label: "DHCP leases", to: detailTabPath(base, "leases") },
           { label: "Events", to: detailTabPath(base, "events") },
           { label: "YAML", to: detailTabPath(base, "yaml") },

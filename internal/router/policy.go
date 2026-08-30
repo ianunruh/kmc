@@ -33,9 +33,18 @@ type PolicyDoc struct {
 	Interfaces   []PolicyInterface   `json:"interfaces"`
 	External     *PolicyExternal     `json:"external"`
 	Transit      []PolicyTransit     `json:"transit"`
+	Tailscale    *PolicyTailscale    `json:"tailscale,omitempty"`
 	Leases       []PolicyLease       `json:"leases"`
 	FloatingIPs  []PolicyFloatingIP  `json:"floatingIPs"`
 	PortForwards []PolicyPortForward `json:"portForwards"`
+}
+
+// PolicyTailscale is the subnet-router block (no auth key).
+type PolicyTailscale struct {
+	Hostname          string   `json:"hostname"`
+	AuthKeySecretName string   `json:"authKeySecretName"`
+	AuthKeySecretKey  string   `json:"authKeySecretKey"`
+	AdvertiseRoutes   []string `json:"advertiseRoutes"`
 }
 
 // PolicyMetadata is embedded in policy.json (not Kubernetes metadata).
@@ -227,6 +236,9 @@ func ParsePolicyDoc(raw string) (*PolicyDoc, error) {
 	if doc.PortForwards == nil {
 		doc.PortForwards = []PolicyPortForward{}
 	}
+	if doc.Tailscale != nil && doc.Tailscale.AdvertiseRoutes == nil {
+		doc.Tailscale.AdvertiseRoutes = []string{}
+	}
 	return &doc, nil
 }
 
@@ -265,6 +277,9 @@ func normalizePolicySlices(doc *PolicyDoc) {
 	}
 	if doc.PortForwards == nil {
 		doc.PortForwards = []PolicyPortForward{}
+	}
+	if doc.Tailscale != nil && doc.Tailscale.AdvertiseRoutes == nil {
+		doc.Tailscale.AdvertiseRoutes = []string{}
 	}
 }
 
@@ -372,6 +387,11 @@ func sortPolicyLists(doc *PolicyDoc) {
 	if len(doc.PortForwards) > 1 {
 		sort.Slice(doc.PortForwards, func(i, j int) bool {
 			return doc.PortForwards[i].ID < doc.PortForwards[j].ID
+		})
+	}
+	if doc.Tailscale != nil && len(doc.Tailscale.AdvertiseRoutes) > 1 {
+		sort.Slice(doc.Tailscale.AdvertiseRoutes, func(i, j int) bool {
+			return doc.Tailscale.AdvertiseRoutes[i] < doc.Tailscale.AdvertiseRoutes[j]
 		})
 	}
 }

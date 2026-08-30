@@ -2,6 +2,7 @@ package controller
 
 import (
 	"context"
+	"fmt"
 	"sort"
 	"strings"
 
@@ -77,6 +78,12 @@ func (r *RouterReconciler) buildPolicyDoc(
 	} else {
 		doc.External = nil
 	}
+
+	ts, err := r.buildTailscalePolicy(obj, ifaces)
+	if err != nil {
+		return nil, err
+	}
+	doc.Tailscale = ts
 
 	leases, err := r.projectLeases(ctx, ifaces)
 	if err != nil {
@@ -414,6 +421,38 @@ func statusExternal(ext *resolvedExternal) *kmcv1alpha1.RouterExternalStatus {
 		MAC:           ext.MAC,
 		SNAT:          ext.SNAT,
 	}
+}
+
+func (r *RouterReconciler) buildTailscalePolicy(obj *kmcv1alpha1.Router, ifaces []resolvedInterface) (*rt.PolicyTailscale, error) {
+	spec := obj.Spec.Tailscale
+	if spec == nil {
+		return nil, nil
+	}
+	vpcCIDRs := make([]string, 0, len(ifaces))
+	for _, iface := range ifaces {
+		if c := strings.TrimSpace(iface.CIDR); c != "" {
+			vpcCIDRs = append(vpcCIDRs, c)
+		}
+	}
+	routes, err := rt.CollectTailscaleRoutes(vpcCIDRs, spec.ExtraRoutes, spec.AdvertiseAttachedVPCs())
+	if err != nil {
+		return nil, fmt.Errorf("tailscale routes: %w", err)
+	}
+	forbidden := append([]string{}, r.ClusterPodCIDRs...)
+	forbidden = append(forbidden, r.ClusterServiceCIDRs...)
+	if err := rt.RejectForbiddenTailscaleRoutes(routes, forbidden); err != nil {
+		return nil, fmt.Errorf("tailscale routes: %w", err)
+	}
+	host := strings.TrimSpace(spec.Hostname)
+	if host == "" {
+		host = rt.DefaultTailscaleHostname(obj.Namespace, obj.Name)
+	}
+	return &rt.PolicyTailscale{
+		Hostname:          host,
+		AuthKeySecretName: strings.TrimSpace(spec.AuthKeySecretRef.Name),
+		AuthKeySecretKey:  strings.TrimSpace(spec.AuthKeySecretRef.Key),
+		AdvertiseRoutes:   routes,
+	}, nil
 }
 
 func ifaceSummary(ifaces []resolvedInterface) string {

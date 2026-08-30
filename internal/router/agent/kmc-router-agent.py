@@ -4,9 +4,9 @@
 Stdlib only. Watches the router policy ConfigMap, owns Multus L3
 (``ip addr`` by MAC) for private VPC gateways, transit NICs, **and** the
 external primary, renders dnsmasq static leases per VPC interface, applies
-FORWARD/SNAT/floating IPs/port forwards/transit routes, reports
-status/heartbeat, and self-updates when the ConfigMap data key ``agent.py``
-changes.
+FORWARD/SNAT/floating IPs/port forwards/transit routes, optionally joins
+Tailscale as a subnet router, reports status/heartbeat, and self-updates
+when the ConfigMap data key ``agent.py`` changes.
 
 Multus addresses are **not** configured by cloud-init netplan on the
 controller-owned appliance path; this agent is the L3 owner so FIPs/port
@@ -15,6 +15,7 @@ forwards and Multus hotplug work without relying on netplan.
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import os
@@ -32,7 +33,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-AGENT_VERSION = "15"
+AGENT_VERSION = "16"
 
 ENV_FILE = os.environ.get("KMC_ENV_FILE", "/etc/kmc/router-agent.env")
 STATE_DIR = Path(os.environ.get("KMC_STATE_DIR", "/var/lib/kmc"))
@@ -81,6 +82,14 @@ _last_apply_status = "Pending"
 _pending_since: float | None = None
 # Last successfully parsed policy (for heartbeat peer probes).
 _last_policy_doc: dict[str, Any] | None = None
+# Private iface names from the last apply (Tailscale FORWARD + heartbeat retry).
+_last_private_ifaces: list[str] = []
+# Last Tailscale status payload written to the policy ConfigMap annotation.
+_last_tailscale: dict[str, Any] | None = None
+_tailscale_install_at: float = 0.0
+
+TAILSCALE_INSTALL_URL = "https://tailscale.com/install.sh"
+TAILSCALE_IFACE = "tailscale0"
 
 
 def log(msg: str) -> None:
@@ -348,6 +357,12 @@ def patch_status(
     if peer_latency is not None:
         ann["kmc.ianunruh.com/agent-peer-latency"] = json.dumps(
             peer_latency, separators=(",", ":")
+        )
+    if _last_tailscale is None:
+        ann["kmc.ianunruh.com/agent-tailscale"] = ""
+    else:
+        ann["kmc.ianunruh.com/agent-tailscale"] = json.dumps(
+            _last_tailscale, separators=(",", ":")
         )
 
     body = json.dumps({"metadata": {"annotations": ann}}).encode("utf-8")
@@ -882,6 +897,270 @@ def apply_qos(iface: str, qos: Any) -> bool:
         return True
     apply_netem_filtered(iface, default_delay, default_jitter, rules)
     return True
+
+
+def drop_forward(i_if: str, o_if: str) -> None:
+    iptables(
+        "-D", "FORWARD", "-i", i_if, "-o", o_if, "-j", "ACCEPT", check=False
+    )
+
+
+def get_secret_key(name: str, key: str) -> str:
+    path = (
+        f"/api/v1/namespaces/{urllib.parse.quote(KMC_NAMESPACE)}"
+        f"/secrets/{urllib.parse.quote(name)}"
+    )
+    try:
+        sec = api_request("GET", path, timeout=30) or {}
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            raise RuntimeError(f"auth key secret {name} not found") from e
+        if e.code in (401, 403):
+            raise RuntimeError(
+                f"cannot read auth key secret {name} (HTTP {e.code})"
+            ) from e
+        raise RuntimeError(f"read secret {name}: HTTP {e.code}") from e
+    data = sec.get("data") or {}
+    raw = data.get(key)
+    if not raw or not isinstance(raw, str):
+        raise RuntimeError(f"secret {name} missing key {key}")
+    try:
+        return base64.b64decode(raw).decode("utf-8").strip()
+    except Exception as e:  # noqa: BLE001
+        raise RuntimeError(f"secret {name} key {key} is not valid base64") from e
+
+
+def wait_iface(name: str, timeout: float = 15.0) -> bool:
+    deadline = time.time() + timeout
+    path = Path("/sys/class/net") / name
+    while time.time() < deadline:
+        if path.is_dir():
+            return True
+        time.sleep(0.4)
+    return path.is_dir()
+
+
+def tailscale_status_json() -> dict[str, Any] | None:
+    if not shutil.which("tailscale"):
+        return None
+    result = run(["tailscale", "status", "--json"], check=False)
+    if result.returncode != 0:
+        return None
+    try:
+        doc = json.loads(result.stdout or "{}")
+    except json.JSONDecodeError:
+        return None
+    return doc if isinstance(doc, dict) else None
+
+
+def ipv4_from_tailscale_ips(values: Any) -> str:
+    if not isinstance(values, list):
+        return ""
+    for item in values:
+        s = str(item).strip()
+        if s and ":" not in s:
+            return s
+    return ""
+
+
+def fill_tailscale_status(info: dict[str, Any]) -> None:
+    st = tailscale_status_json()
+    if not st:
+        return
+    info["backendState"] = str(st.get("BackendState") or "")
+    self = st.get("Self") if isinstance(st.get("Self"), dict) else {}
+    info["online"] = bool(self.get("Online"))
+    info["dnsName"] = str(self.get("DNSName") or "").rstrip(".")
+    info["tailnetIPv4"] = ipv4_from_tailscale_ips(
+        st.get("TailscaleIPs")
+    ) or ipv4_from_tailscale_ips(self.get("TailscaleIPs"))
+    approved: list[str] = []
+    for p in self.get("PrimaryRoutes") or []:
+        s = str(p).strip()
+        if s:
+            approved.append(s)
+    info["approvedRoutes"] = approved
+    advertised = [str(x).strip() for x in (info.get("advertisedRoutes") or []) if str(x).strip()]
+    info["needsApproval"] = any(r not in approved for r in advertised)
+
+
+def ensure_tailscale_installed() -> str | None:
+    """Return None when the CLI is present, else a short error."""
+    global _tailscale_install_at
+    if shutil.which("tailscale") and shutil.which("tailscaled"):
+        return None
+    now = time.time()
+    if _tailscale_install_at and now - _tailscale_install_at < 60:
+        return "tailscale CLI not installed"
+    _tailscale_install_at = now
+    log("installing Tailscale from tailscale.com/install.sh")
+    script_path = STATE_DIR / "tailscale-install.sh"
+    try:
+        STATE_DIR.mkdir(parents=True, exist_ok=True)
+        req = urllib.request.Request(
+            TAILSCALE_INSTALL_URL,
+            headers={"User-Agent": "kmc-router-agent"},
+        )
+        ctx = ssl.create_default_context()
+        with urllib.request.urlopen(req, context=ctx, timeout=60) as resp:
+            body = resp.read()
+        script_path.write_bytes(body)
+        script_path.chmod(0o755)
+        result = run(["bash", str(script_path)], check=False)
+        if result.returncode != 0:
+            err = (result.stderr or result.stdout or "").strip()
+            return f"tailscale install failed: {err[:500]}"
+    except Exception as e:  # noqa: BLE001
+        return f"tailscale install failed: {e}"
+    if shutil.which("tailscale") and shutil.which("tailscaled"):
+        return None
+    return "tailscale CLI not installed after install.sh"
+
+
+def start_tailscaled() -> None:
+    run(["systemctl", "enable", "--now", "tailscaled"], check=False)
+
+
+def advertise_routes_flag(routes: list[str]) -> str:
+    return ",".join(r for r in routes if r)
+
+
+def join_or_set_tailscale(ts: dict[str, Any]) -> str | None:
+    hostname = str(ts.get("hostname") or "").strip()
+    routes = [
+        str(x).strip()
+        for x in (ts.get("advertiseRoutes") or [])
+        if isinstance(x, str) and str(x).strip()
+    ]
+    route_flag = advertise_routes_flag(routes)
+    st = tailscale_status_json()
+    backend = str((st or {}).get("BackendState") or "")
+    if backend == "Running":
+        args = [
+            "tailscale",
+            "set",
+            f"--advertise-routes={route_flag}",
+            "--accept-dns=false",
+        ]
+        if hostname:
+            args.append(f"--hostname={hostname}")
+        result = run(args, check=False)
+        if result.returncode != 0:
+            err = (result.stderr or result.stdout or "").strip()
+            return f"tailscale set: {err[:500]}"
+        return None
+
+    secret_name = str(ts.get("authKeySecretName") or "").strip()
+    secret_key = str(ts.get("authKeySecretKey") or "").strip()
+    if not secret_name or not secret_key:
+        return "tailscale authKeySecretName/key missing from policy"
+    auth_key = get_secret_key(secret_name, secret_key)
+    if not auth_key:
+        return f"secret {secret_name} key {secret_key} is empty"
+
+    args = [
+        "tailscale",
+        "up",
+        f"--advertise-routes={route_flag}",
+        "--accept-dns=false",
+        "--accept-routes=false",
+        "--timeout=60s",
+    ]
+    if hostname:
+        args.append(f"--hostname={hostname}")
+    env = os.environ.copy()
+    env["TS_AUTHKEY"] = auth_key
+    result = subprocess.run(
+        args, check=False, text=True, capture_output=True, env=env
+    )
+    if result.returncode != 0:
+        err = (result.stderr or result.stdout or "").strip()
+        return f"tailscale up: {err[:500]}"
+    wait_iface(TAILSCALE_IFACE, timeout=15)
+    return None
+
+
+def ensure_tailscale_forward(private_ifaces: list[str]) -> None:
+    if not Path(f"/sys/class/net/{TAILSCALE_IFACE}").is_dir():
+        return
+    run(["sysctl", "-w", f"net.ipv4.conf.{TAILSCALE_IFACE}.rp_filter=2"], check=False)
+    for priv in private_ifaces:
+        if not priv:
+            continue
+        ensure_forward(TAILSCALE_IFACE, priv)
+        ensure_forward(priv, TAILSCALE_IFACE)
+
+
+def disable_tailscale(private_ifaces: list[str]) -> None:
+    if shutil.which("tailscale"):
+        run(["tailscale", "set", "--advertise-routes="], check=False)
+        run(["tailscale", "down"], check=False)
+    for priv in private_ifaces:
+        if not priv:
+            continue
+        drop_forward(TAILSCALE_IFACE, priv)
+        drop_forward(priv, TAILSCALE_IFACE)
+
+
+def apply_tailscale(doc: dict[str, Any], private_ifaces: list[str]) -> None:
+    """Join/advertise or tear down. Never raises — errors go to status JSON."""
+    global _last_tailscale
+    ts = doc.get("tailscale") if isinstance(doc, dict) else None
+    if not isinstance(ts, dict) or not ts:
+        disable_tailscale(private_ifaces)
+        _last_tailscale = None
+        return
+    advertised = [
+        str(x).strip()
+        for x in (ts.get("advertiseRoutes") or [])
+        if str(x).strip()
+    ]
+    info: dict[str, Any] = {
+        "backendState": "",
+        "tailnetIPv4": "",
+        "dnsName": "",
+        "advertisedRoutes": advertised,
+        "approvedRoutes": [],
+        "online": False,
+        "needsApproval": False,
+        "lastError": "",
+    }
+    try:
+        err = ensure_tailscale_installed()
+        if err:
+            info["lastError"] = err
+            info["backendState"] = "NeedsInstall"
+            _last_tailscale = info
+            return
+        start_tailscaled()
+        join_err = join_or_set_tailscale(ts)
+        if join_err:
+            info["lastError"] = join_err
+        fill_tailscale_status(info)
+        ensure_tailscale_forward(private_ifaces)
+        if info.get("backendState") == "Running" and not info.get("lastError"):
+            if not Path(f"/sys/class/net/{TAILSCALE_IFACE}").is_dir():
+                info["lastError"] = f"waiting for {TAILSCALE_IFACE}"
+    except Exception as e:  # noqa: BLE001
+        info["lastError"] = str(e)[:500]
+        log(f"tailscale apply failed: {e}")
+        traceback.print_exc()
+    _last_tailscale = info
+
+
+def refresh_tailscale_on_heartbeat() -> None:
+    """Retry join / refresh status without re-applying the full dataplane."""
+    if _last_policy_doc is None:
+        return
+    ts = _last_policy_doc.get("tailscale")
+    if not isinstance(ts, dict) or not ts:
+        return
+    state = str((_last_tailscale or {}).get("backendState") or "")
+    last_err = str((_last_tailscale or {}).get("lastError") or "")
+    if state == "Running" and not last_err and _last_tailscale is not None:
+        fill_tailscale_status(_last_tailscale)
+        return
+    apply_tailscale(_last_policy_doc, _last_private_ifaces)
 
 
 def ensure_forward(i_if: str, o_if: str) -> None:
@@ -1486,6 +1765,11 @@ def apply_policy(doc: dict[str, Any]) -> tuple[str, str, str]:
 
     ext_pending = apply_external_and_floats(doc, private_ifaces)
     transit_pending = apply_transit(doc, private_ifaces)
+    global _last_private_ifaces
+    _last_private_ifaces = list(private_ifaces)
+    # After external L3 so tailscaled has a default route. Failures stay in
+    # the Tailscale annotation — do not mark the whole agent Error.
+    apply_tailscale(doc, private_ifaces)
     reload_dnsmasq(leases_all if isinstance(leases_all, list) else [])
 
     if pending_macs:
@@ -1698,6 +1982,11 @@ def watch_loop() -> None:
                     and (_last_policy_doc.get("transit") or [])
                 ):
                     latency = probe_peer_latency(_last_policy_doc)
+                try:
+                    refresh_tailscale_on_heartbeat()
+                except Exception as e:  # noqa: BLE001
+                    log(f"tailscale heartbeat failed: {e}")
+                    traceback.print_exc()
                 patch_status(heartbeat_only=True, peer_latency=latency)
         except Exception as e:  # noqa: BLE001
             log(f"watch/reconcile error: {e}")

@@ -11,6 +11,12 @@ func TestPolicyRoundTrip(t *testing.T) {
 		VPC: "app-net", CIDR: "10.40.1.0/24", Gateway: "10.40.1.1",
 		MAC: "02:00:00:00:00:01", Domain: DefaultDomain("app-net"), DHCP: DefaultDHCP(),
 	}}
+	doc.Tailscale = &PolicyTailscale{
+		Hostname:          "kmc-default-shared",
+		AuthKeySecretName: "kmc-tailscale-auth",
+		AuthKeySecretKey:  "TS_AUTHKEY",
+		AdvertiseRoutes:   []string{"10.40.2.0/24", "10.40.1.0/24"},
+	}
 	doc.Transit = []PolicyTransit{{
 		Gateway: "lab", MAC: "02:00:00:00:00:99", Address: "10.70.0.1/24",
 		Network: "tgw-lab",
@@ -48,11 +54,35 @@ func TestPolicyRoundTrip(t *testing.T) {
 		parsed.Transit[0].Peers[0].Router != "iad-router" {
 		t.Fatalf("peers = %+v", parsed.Transit[0].Peers)
 	}
+	if parsed.Tailscale == nil ||
+		parsed.Tailscale.Hostname != "kmc-default-shared" ||
+		parsed.Tailscale.AuthKeySecretName != "kmc-tailscale-auth" ||
+		len(parsed.Tailscale.AdvertiseRoutes) != 2 ||
+		parsed.Tailscale.AdvertiseRoutes[0] != "10.40.1.0/24" {
+		t.Fatalf("tailscale = %+v", parsed.Tailscale)
+	}
 	if parsed.Transit[0].QoS == nil || parsed.Transit[0].QoS.Delay != "50ms" ||
 		len(parsed.Transit[0].QoS.Rules) != 1 ||
 		parsed.Transit[0].QoS.Rules[0].Destination != "10.41.0.0/16" ||
 		parsed.Transit[0].QoS.Rules[0].Delay != "8ms" {
 		t.Fatalf("qos = %+v", parsed.Transit[0].QoS)
+	}
+}
+
+func TestPolicyEqualDesiredTailscale(t *testing.T) {
+	a := EmptyPolicyDoc("r", "ns")
+	b := EmptyPolicyDoc("r", "ns")
+	if !PolicyEqualDesired(&a, &b) {
+		t.Fatal("empty equal")
+	}
+	b.Tailscale = &PolicyTailscale{
+		Hostname:          "h",
+		AuthKeySecretName: "s",
+		AuthKeySecretKey:  "k",
+		AdvertiseRoutes:   []string{"10.0.0.0/24"},
+	}
+	if PolicyEqualDesired(&a, &b) {
+		t.Fatal("adding tailscale must change desired policy")
 	}
 }
 

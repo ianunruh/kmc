@@ -14,6 +14,18 @@ spec:
   #   multusNetwork: bridge-external
   #   # address: 74.82.62.10
   #   snat: true
+  # Tailscale subnet router (requires external). Auth key stays in a Secret:
+  #   kubectl create secret generic kmc-tailscale-auth \
+  #     --from-literal=TS_AUTHKEY=tskey-auth-... -n default
+  # Tagged reusable keys + ACL autoApprovers recommended; new CIDRs still need
+  # approval in the admin console otherwise.
+  # tailscale:
+  #   authKeySecretRef:
+  #     name: kmc-tailscale-auth
+  #     key: TS_AUTHKEY
+  #   # hostname: kmc-default-shared
+  #   # extraRoutes:
+  #   #   - 10.99.0.0/16
   appliance:
     image:
       kind: pvc

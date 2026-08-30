@@ -92,7 +92,7 @@ make controller-run   # --leader-elect=false
 | **IPAddress** | Namespaced | `ipaddr` | Single IPv4 claim (create = allocate race via name); status.gateway/dns filled from IPPool/VPC when present |
 | **FloatingIP** | Namespaced | `fip` | Public float hold/associate; owns companion `IPAddress` claim; Router projects SNAT/DNAT |
 | **PortForward** | Namespaced | `pf` | Port DNAT rule (Router projects into policy) |
-| **Router** | Namespaced | `rtr` | Shared router: policy ConfigMap, agent RBAC, gateway claims, KubeVirt appliance |
+| **Router** | Namespaced | `rtr` | Shared router: policy ConfigMap, agent RBAC, gateway claims, KubeVirt appliance; optional Tailscale subnet router |
 | **RouterAttachment** | Namespaced | `rtratt` | Join a VPC to a Router (private NIC + DHCP/DNS); lives in the VPC namespace |
 | **TransitGateway** | Cluster | `tgw` | Shared VLAN + per-router IPs + propagated routes (AWS TGW analogue); optional `spec.qos.paths` pairwise WAN delay via `tc netem` |
 
@@ -110,6 +110,7 @@ Policy projection:
 |--------|----------------|
 | `RouterAttachment` + gateway claims | `interfaces[]` (attachment lives in the VPC namespace; `spec.routerRef.namespace` for cross-ns) |
 | `Router.spec.external` | `external` |
+| `Router.spec.tailscale` | `tailscale` (hostname, Secret ref, advertised VPC CIDRs + extraRoutes; no auth key) |
 | `TransitGateway` attachments | `transit[]` (NIC + routes + optional pairwise `qos`; no DHCP) |
 | `IPAddress` on attached VPC with `spec.interface.mac` | `leases[]` |
 | `FloatingIP` for attached VPC | `floatingIPs[]` |
@@ -406,6 +407,34 @@ OpenStack-style **shared routers** provide per-VPC gateway, DHCP, and DNS withou
 - **Port forward** = map `publicIP:port` → `privateIP:port` (TCP/UDP) without giving the VM an entire public IP — multiple guests can share the router external primary (or a held public address)
 - Requires cluster `network.podCIDR` / `serviceCIDR` (and CA) so the agent can reach the apiserver over the pod NIC
 
+**Tailscale subnet router**
+
+Advertise attached VPC CIDRs to a tailnet so clients on KCloud Tailscale can reach guests at their private IPs (no floating IP / port forward). The appliance is the subnet router — same L3 path as DHCP/SNAT.
+
+- Requires **external gateway** (the appliance deletes the pod-NIC default route; `tailscaled` needs internet for control plane / DERP)
+- `spec.tailscale.authKeySecretRef` names a Secret in the router namespace (never copied into `policy.json`). Agent Role is `get` on that Secret only
+- Controller projects attached VPC CIDRs (plus optional `extraRoutes`) into `policy.json`; the agent installs Tailscale if missing, `tailscale up` / `set --advertise-routes`, and FORWARD `tailscale0` ↔ VPC NICs
+- `--accept-dns=false` so MagicDNS does not fight dnsmasq; `--snat-subnet-routes` stays Tailscale default (guests see the VPC gateway as source)
+- Does **not** advertise cluster pod/service CIDRs, the public pool, or `0.0.0.0/0`. Router `Ready` does not wait on Tailscale (`TailscaleReady` is a separate condition)
+- New prefixes need Tailscale ACL approval unless `autoApprovers` is set for a tagged auth key (`tag:kmc-router`). Appliance recreate mints a new node (disk is a fresh golden clone)
+
+```yaml
+spec:
+  external:
+    multusNetwork: bridge-external
+  tailscale:
+    authKeySecretRef:
+      name: kmc-tailscale-auth
+      key: TS_AUTHKEY
+```
+
+```bash
+kubectl create secret generic kmc-tailscale-auth \
+  --from-literal=TS_AUTHKEY=tskey-auth-... -n default
+```
+
+Enable from **Routers → detail → Tailscale** after the external gateway is up. Disable stops advertising and runs `tailscale down` (the node remains in the tailnet until removed in the admin console).
+
 ```yaml
 network:
   podCIDR: 10.19.0.0/16
@@ -417,7 +446,7 @@ On create (or when enabling external), the console creates a **Router** CR only.
 The **controller** provisions:
 
 - ConfigMap `kmc-router-<name>` with `policy.json` + `agent.py` (self-update target)
-- ServiceAccount + Role/RoleBinding (get/list/watch/patch that ConfigMap)
+- ServiceAccount + Role/RoleBinding (get/list/watch/patch that ConfigMap; `get` the Tailscale auth Secret when `spec.tailscale` is set)
 - Gateway (and optional public) `IPAddress` claims
 - KubeVirt appliance VirtualMachine + cloud-init Secret (agent token on the pod NIC)
 
@@ -450,7 +479,7 @@ addresses are not released).
   - External primary: wait for MAC, `ip addr replace primaryCidr`, default route via pool gateway, GARP
   - Secondary floating IPs / port-forward host addresses: `/32` on the public NIC
 - Reports **Pending** while Multus NICs (private or external) are missing; **Ready** when L3 + dnsmasq are applied
-- Watches the policy ConfigMap and applies DHCP/DNS, SNAT, 1:1 DNAT/SNAT floating IPs, and port-level DNAT
+- Watches the policy ConfigMap and applies DHCP/DNS, SNAT, 1:1 DNAT/SNAT floating IPs, port-level DNAT, and optional Tailscale subnet routing
 - On each apply: rewrites static `dhcp-host` entries, **stops** dnsmasq, prunes the lease DB to MAC+IP pairs still in policy, then starts dnsmasq — so deleting a VM and recreating it can reuse the IPAM address with a new MAC (without this, dnsmasq keeps the old lease and logs `not using configured address … because it is leased to <old-mac>`)
 - Heartbeats via `kmc.ianunruh.com/agent-heartbeat-at` (~30s); kmc marks the agent **Stale** if the heartbeat is older than 90s
 - When kmc updates `agent.py`, the agent rewrites itself and re-execs
@@ -465,7 +494,7 @@ Cloud-init on the controller-owned appliance only bootstraps the **pod** NIC (cl
 
 **UI**
 
-- **Routers** — create (multi-VPC select) / detail (attach/detach VPC); enable external gateway; leases, floating IPs, and port forwards
+- **Routers** — create (multi-VPC select) / detail (attach/detach VPC); enable external gateway; Tailscale tab (subnet router); leases, floating IPs, and port forwards
 - **Floating IPs** nav — list/filter all associations; disassociate / release
 - **Associate floating IP** (`/floating-ips/create`) — pick VPC (must have router + external) + target VM (or private IP)
 - **Port Forwards** nav — list/filter port maps; create / delete
@@ -482,7 +511,7 @@ Cloud-init on the controller-owned appliance only bootstraps the **pod** NIC (cl
 - A public address cannot be both a full 1:1 floating IP and a port-forward host; delete port forwards (or disassociate the FIP) first
 - Releasing a held FIP is blocked while port forwards still use that public address
 
-**Policy sketch** (`policy.json` in the ConfigMap): `interfaces[]` (vpc, cidr, gateway, mac, domain, dhcp), `leases[]`, `external` (multusNetwork, primaryCidr, gateway, mac, snat), `floatingIPs[]`, `portForwards[]` (id, public, publicPort, private, privatePort, protocol, targetVm, vpc).
+**Policy sketch** (`policy.json` in the ConfigMap): `interfaces[]` (vpc, cidr, gateway, mac, domain, dhcp), `leases[]`, `external` (multusNetwork, primaryCidr, gateway, mac, snat), `tailscale` (hostname, authKeySecretName/Key, advertiseRoutes), `floatingIPs[]`, `portForwards[]` (id, public, publicPort, private, privatePort, protocol, targetVm, vpc).
 
 ### Golden images
 

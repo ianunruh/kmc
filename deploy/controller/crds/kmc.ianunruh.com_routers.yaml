@@ -26,6 +26,9 @@ spec:
     - jsonPath: .status.external.primaryCidr
       name: External
       type: string
+    - jsonPath: .status.tailscale.tailnetIPv4
+      name: Tailscale
+      type: string
     - jsonPath: .status.agent.status
       name: Agent
       type: string
@@ -41,7 +44,8 @@ spec:
           KubeVirt appliance VirtualMachine. VPC interfaces are selected by
           RouterAttachment objects that reference this Router. FloatingIP and
           PortForward CRs are projected into the policy document; DHCP leases
-          project from IPAddress.spec.interface.
+          project from IPAddress.spec.interface. Optional spec.tailscale makes the
+          appliance a Tailscale subnet router for attached VPC CIDRs.
 
           GVK: routers.kmc.ianunruh.com (shortName rtr).
         properties:
@@ -148,6 +152,44 @@ spec:
                     type: boolean
                 required:
                 - multusNetwork
+                type: object
+              tailscale:
+                description: |-
+                  Optional Tailscale subnet router (advertise attached VPC CIDRs).
+                  Requires External. Omit (or set null) to disable.
+                properties:
+                  advertiseVpcCIDRs:
+                    description: Advertise attached VPC CIDRs. Defaults to true when
+                      omitted.
+                    type: boolean
+                  authKeySecretRef:
+                    description: Secret containing a tagged Tailscale auth key.
+                    properties:
+                      key:
+                        description: Key within the Secret (e.g. TS_AUTHKEY).
+                        minLength: 1
+                        type: string
+                      name:
+                        description: Secret name in the router namespace.
+                        minLength: 1
+                        type: string
+                    required:
+                    - key
+                    - name
+                    type: object
+                  extraRoutes:
+                    description: |-
+                      Extra IPv4 CIDRs to advertise in addition to VPC CIDRs.
+                      Must not overlap cluster pod/service CIDRs or be 0.0.0.0/0.
+                    items:
+                      type: string
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  hostname:
+                    description: Tailnet hostname. Empty means kmc-<namespace>-<router>.
+                    type: string
+                required:
+                - authKeySecretRef
                 type: object
             required:
             - appliance
@@ -304,6 +346,42 @@ spec:
                   metadata.
                 format: int64
                 type: integer
+              tailscale:
+                description: Observed Tailscale subnet-router status (omitted when
+                  spec.tailscale is unset).
+                properties:
+                  advertisedRoutes:
+                    description: Routes the agent asked Tailscale to advertise.
+                    items:
+                      type: string
+                    type: array
+                  approvedRoutes:
+                    description: Routes currently offered (ACL-approved) according
+                      to tailscale status.
+                    items:
+                      type: string
+                    type: array
+                  backendState:
+                    description: BackendState from `tailscale status` (Running, NeedsLogin,
+                      Stopped, …).
+                    type: string
+                  dnsName:
+                    description: MagicDNS name (no trailing dot).
+                    type: string
+                  lastError:
+                    description: Last agent error while joining or advertising.
+                    type: string
+                  needsApproval:
+                    description: True when at least one advertised route is not yet
+                      approved.
+                    type: boolean
+                  online:
+                    description: True when the node is online on the tailnet.
+                    type: boolean
+                  tailnetIPv4:
+                    description: Tailnet IPv4 (CGNAT 100.x).
+                    type: string
+                type: object
               transit:
                 description: Observed TransitGateway attachments programmed on this
                   router.

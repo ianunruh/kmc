@@ -159,6 +159,7 @@ func (r *RouterReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctr
 	var cm corev1.ConfigMap
 	_ = r.Get(ctx, client.ObjectKey{Namespace: obj.Namespace, Name: cmName}, &cm)
 	agentInfo := agentStatusFromConfigMap(&cm)
+	tsInfo := tailscaleStatusFromConfigMap(&cm)
 
 	vmReady, vmStatus, vmMissing := false, "", true
 	if !r.SkipAppliance {
@@ -186,6 +187,7 @@ func (r *RouterReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctr
 				o.Status.VMMissing = vmMissing
 				o.Status.Agent = agentInfo
 				o.Status.ObservedGeneration = o.Generation
+				setTailscaleCondition(o, tsInfo)
 				meta.SetStatusCondition(&o.Status.Conditions, metav1.Condition{
 					Type:               kmcv1alpha1.RouterConditionControlPlane,
 					Status:             metav1.ConditionTrue,
@@ -252,6 +254,7 @@ func (r *RouterReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctr
 		o.Status.VMMissing = vmMissing
 		o.Status.Agent = agentInfo
 		o.Status.ObservedGeneration = o.Generation
+		setTailscaleCondition(o, tsInfo)
 		meta.SetStatusCondition(&o.Status.Conditions, metav1.Condition{
 			Type:               kmcv1alpha1.RouterConditionControlPlane,
 			Status:             metav1.ConditionTrue,

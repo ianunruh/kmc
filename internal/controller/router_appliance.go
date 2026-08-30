@@ -854,7 +854,7 @@ func buildRouterCloudInit(in routerCloudInitInput) string {
 	}
 	b.WriteString("package_update: true\n")
 	b.WriteString("packages:\n")
-	for _, p := range []string{"qemu-guest-agent", "python3", "iptables", "dnsmasq", "iputils-arping", "iputils-ping", "traceroute", "iproute2"} {
+	for _, p := range []string{"qemu-guest-agent", "python3", "iptables", "dnsmasq", "iputils-arping", "iputils-ping", "traceroute", "iproute2", "curl"} {
 		b.WriteString("  - ")
 		b.WriteString(p)
 		b.WriteByte('\n')

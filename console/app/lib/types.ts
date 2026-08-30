@@ -1150,6 +1150,25 @@ export interface RouterTransitInfo {
   peers?: RouterTransitPeerInfo[];
 }
 
+/** Tailscale subnet router programmed on the appliance. */
+export interface RouterTailscaleInfo {
+  /** spec.tailscale is set. */
+  enabled: boolean;
+  secretName?: string;
+  secretKey?: string;
+  hostname?: string;
+  extraRoutes?: string[];
+  advertiseVpcCIDRs?: boolean;
+  backendState?: string;
+  tailnetIPv4?: string;
+  dnsName?: string;
+  advertisedRoutes?: string[];
+  approvedRoutes?: string[];
+  online?: boolean;
+  needsApproval?: boolean;
+  lastError?: string;
+}
+
 /** Optional public Multus external gateway (Phase 2+). */
 export interface RouterExternalInfo {
   multusNetwork: string;
@@ -1177,6 +1196,8 @@ export interface RouterSummary {
   transitGateways: string[];
   /** True when an external (public) Multus gateway is configured. */
   hasExternal: boolean;
+  /** True when spec.tailscale is set (subnet router). */
+  hasTailscale: boolean;
   agentStatus?: RouterAgentStatus;
   agentHeartbeatAt?: string;
   age: string;
@@ -1189,6 +1210,7 @@ export interface RouterDetail extends RouterSummary {
   policyConfigMap: string;
   interfaces: RouterInterfaceInfo[];
   external?: RouterExternalInfo;
+  tailscale?: RouterTailscaleInfo;
   transit: RouterTransitInfo[];
   leases: RouterLease[];
   floatingIps: FloatingIpAssociation[];
@@ -1314,6 +1336,16 @@ export interface SetRouterExternalGatewayRequest {
   routerName: string;
   publicMultusNetwork: string;
   sshPublicKey: string;
+}
+
+export interface SetRouterTailscaleRequest {
+  cluster: ClusterId;
+  namespace: string;
+  routerName: string;
+  secretName: string;
+  secretKey: string;
+  hostname?: string;
+  extraRoutes?: string[];
 }
 
 /** Attach a free VPC to an existing router via Multus hotplug (no VM recreate). */

@@ -19,6 +19,7 @@ const (
 	RouterConditionPolicy       = "PolicyReady"
 	RouterConditionAppliance    = "ApplianceReady"
 	RouterConditionAgent        = "AgentReady"
+	RouterConditionTailscale    = "TailscaleReady"
 )
 
 // Finalizer written by the Router controller.
@@ -46,6 +47,9 @@ const (
 	// Written by the router agent on apply/heartbeat; projected into
 	// status.transit[].peers.
 	AnnotationAgentPeerLatency = "kmc.ianunruh.com/agent-peer-latency"
+	// AnnotationAgentTailscale is JSON of Tailscale subnet-router status written
+	// by the agent; projected into status.tailscale.
+	AnnotationAgentTailscale = "kmc.ianunruh.com/agent-tailscale"
 
 	// AnnotationRecreateAppliance requests a full appliance rebuild: delete the
 	// KubeVirt VirtualMachine and cloud-init Secret so the next reconcile remints
@@ -61,6 +65,51 @@ const (
 	RouterPolicyDataKey  = "policy.json"
 	RouterAgentScriptKey = "agent.py"
 )
+
+// RouterSecretKeyRef names a key in a Secret in the same namespace.
+type RouterSecretKeyRef struct {
+	// Secret name in the router namespace.
+	// +kubebuilder:validation:Required
+	// +kubebuilder:validation:MinLength=1
+	Name string `json:"name"`
+
+	// Key within the Secret (e.g. TS_AUTHKEY).
+	// +kubebuilder:validation:Required
+	// +kubebuilder:validation:MinLength=1
+	Key string `json:"key"`
+}
+
+// RouterTailscaleSpec makes the appliance a Tailscale subnet router for
+// attached VPC CIDRs. Requires spec.external (the appliance has no default
+// route on the pod NIC). Auth key stays in a Secret; it is never written to
+// the policy ConfigMap.
+type RouterTailscaleSpec struct {
+	// Secret containing a tagged Tailscale auth key.
+	// +kubebuilder:validation:Required
+	AuthKeySecretRef RouterSecretKeyRef `json:"authKeySecretRef"`
+
+	// Tailnet hostname. Empty means kmc-<namespace>-<router>.
+	// +optional
+	Hostname string `json:"hostname,omitempty"`
+
+	// Advertise attached VPC CIDRs. Defaults to true when omitted.
+	// +optional
+	AdvertiseVpcCIDRs *bool `json:"advertiseVpcCIDRs,omitempty"`
+
+	// Extra IPv4 CIDRs to advertise in addition to VPC CIDRs.
+	// Must not overlap cluster pod/service CIDRs or be 0.0.0.0/0.
+	// +optional
+	// +listType=atomic
+	ExtraRoutes []string `json:"extraRoutes,omitempty"`
+}
+
+// AdvertiseAttachedVPCs reports whether VPC CIDRs should be advertised.
+func (s *RouterTailscaleSpec) AdvertiseAttachedVPCs() bool {
+	if s == nil || s.AdvertiseVpcCIDRs == nil {
+		return true
+	}
+	return *s.AdvertiseVpcCIDRs
+}
 
 // RouterExternalSpec configures the optional public Multus gateway (SNAT + FIPs).
 type RouterExternalSpec struct {
@@ -142,6 +191,11 @@ type RouterSpec struct {
 	// Optional public Multus external gateway.
 	// +optional
 	External *RouterExternalSpec `json:"external,omitempty"`
+
+	// Optional Tailscale subnet router (advertise attached VPC CIDRs).
+	// Requires External. Omit (or set null) to disable.
+	// +optional
+	Tailscale *RouterTailscaleSpec `json:"tailscale,omitempty"`
 
 	// Appliance sizing, image, and access.
 	// +kubebuilder:validation:Required
@@ -258,6 +312,41 @@ type RouterTransitStatus struct {
 	Peers []RouterTransitPeerStatus `json:"peers,omitempty"`
 }
 
+// RouterTailscaleStatus is observed Tailscale subnet-router state from the agent.
+type RouterTailscaleStatus struct {
+	// BackendState from `tailscale status` (Running, NeedsLogin, Stopped, …).
+	// +optional
+	BackendState string `json:"backendState,omitempty"`
+
+	// Tailnet IPv4 (CGNAT 100.x).
+	// +optional
+	TailnetIPv4 string `json:"tailnetIPv4,omitempty"`
+
+	// MagicDNS name (no trailing dot).
+	// +optional
+	DNSName string `json:"dnsName,omitempty"`
+
+	// Routes the agent asked Tailscale to advertise.
+	// +optional
+	AdvertisedRoutes []string `json:"advertisedRoutes,omitempty"`
+
+	// Routes currently offered (ACL-approved) according to tailscale status.
+	// +optional
+	ApprovedRoutes []string `json:"approvedRoutes,omitempty"`
+
+	// True when the node is online on the tailnet.
+	// +optional
+	Online bool `json:"online,omitempty"`
+
+	// True when at least one advertised route is not yet approved.
+	// +optional
+	NeedsApproval bool `json:"needsApproval,omitempty"`
+
+	// Last agent error while joining or advertising.
+	// +optional
+	LastError string `json:"lastError,omitempty"`
+}
+
 // RouterAgentStatus mirrors agent annotations on the policy ConfigMap.
 type RouterAgentStatus struct {
 	// Ready | Pending | Error | Stale
@@ -311,6 +400,10 @@ type RouterStatus struct {
 	// +optional
 	Transit []RouterTransitStatus `json:"transit,omitempty"`
 
+	// Observed Tailscale subnet-router status (omitted when spec.tailscale is unset).
+	// +optional
+	Tailscale *RouterTailscaleStatus `json:"tailscale,omitempty"`
+
 	// Appliance VirtualMachine name (same namespace).
 	// +optional
 	VMName string `json:"vmName,omitempty"`
@@ -355,6 +448,7 @@ type RouterStatus struct {
 // +kubebuilder:printcolumn:name="Phase",type=string,JSONPath=`.status.phase`
 // +kubebuilder:printcolumn:name="VPCs",type=string,JSONPath=`.status.interfaces[*].vpc`
 // +kubebuilder:printcolumn:name="External",type=string,JSONPath=`.status.external.primaryCidr`
+// +kubebuilder:printcolumn:name="Tailscale",type=string,JSONPath=`.status.tailscale.tailnetIPv4`
 // +kubebuilder:printcolumn:name="Agent",type=string,JSONPath=`.status.agent.status`
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
 
@@ -363,7 +457,8 @@ type RouterStatus struct {
 // KubeVirt appliance VirtualMachine. VPC interfaces are selected by
 // RouterAttachment objects that reference this Router. FloatingIP and
 // PortForward CRs are projected into the policy document; DHCP leases
-// project from IPAddress.spec.interface.
+// project from IPAddress.spec.interface. Optional spec.tailscale makes the
+// appliance a Tailscale subnet router for attached VPC CIDRs.
 //
 // GVK: routers.kmc.ianunruh.com (shortName rtr).
 type Router struct {

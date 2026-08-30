@@ -153,6 +153,7 @@ export default [
     [
       index("routes/routers.$cluster.$namespace.$name._index.tsx"),
       route("appliance", "routes/routers.$cluster.$namespace.$name.appliance.tsx"),
+      route("tailscale", "routes/routers.$cluster.$namespace.$name.tailscale.tsx"),
       route("leases", "routes/routers.$cluster.$namespace.$name.leases.tsx"),
       route("events", "routes/routers.$cluster.$namespace.$name.events.tsx"),
       route("yaml", "routes/routers.$cluster.$namespace.$name.yaml.tsx"),

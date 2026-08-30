@@ -73,6 +73,27 @@ func TestValidateRouterSpec(t *testing.T) {
 	if err := validateRouterSpec(bad); err == nil {
 		t.Fatal("expected error for empty sshPublicKeys")
 	}
+
+	ts := base.DeepCopy()
+	ts.Spec.Tailscale = &kmcv1alpha1.RouterTailscaleSpec{
+		AuthKeySecretRef: kmcv1alpha1.RouterSecretKeyRef{Name: "ts-auth", Key: "TS_AUTHKEY"},
+	}
+	if err := validateRouterSpec(ts); err == nil {
+		t.Fatal("expected error for tailscale without external")
+	}
+	ts.Spec.External = &kmcv1alpha1.RouterExternalSpec{MultusNetwork: "bridge-external"}
+	if err := validateRouterSpec(ts); err != nil {
+		t.Fatalf("tailscale with external should be ok: %v", err)
+	}
+	ts.Spec.Tailscale.ExtraRoutes = []string{"0.0.0.0/0"}
+	if err := validateRouterSpec(ts); err == nil {
+		t.Fatal("expected error for extra 0.0.0.0/0")
+	}
+	ts.Spec.Tailscale.ExtraRoutes = []string{"10.99.0.0/16"}
+	ts.Spec.Tailscale.Hostname = "Not_DNS"
+	if err := validateRouterSpec(ts); err == nil {
+		t.Fatal("expected error for invalid hostname")
+	}
 }
 
 func TestValidateRouterAttachmentSpec(t *testing.T) {
@@ -585,5 +606,146 @@ func TestMaybeRecreateAppliance(t *testing.T) {
 	}
 	if requeue2 {
 		t.Fatal("expected no requeue when nonce already processed")
+	}
+}
+
+func TestRouterReconcile_TailscalePolicy(t *testing.T) {
+	scheme := routerTestScheme(t)
+	vpc := &kmcv1alpha1.VPC{
+		ObjectMeta: metav1.ObjectMeta{Name: "app-net", Namespace: "default"},
+		Spec: kmcv1alpha1.VPCSpec{
+			VLANPoolRef: corev1.LocalObjectReference{Name: "default"},
+			CIDR:        "10.40.1.0/24",
+			Gateway:     "10.40.1.1",
+		},
+		Status: kmcv1alpha1.VPCStatus{VLAN: 100, Phase: kmcv1alpha1.VPCPhaseReady},
+	}
+	nad := newNADUnstructured("default", "app-net")
+	nad.SetAnnotations(map[string]string{
+		kmcv1alpha1.AnnotationCIDR:    "10.40.1.0/24",
+		kmcv1alpha1.AnnotationGateway: "10.40.1.1",
+	})
+	pool := &kmcv1alpha1.IPPool{
+		ObjectMeta: metav1.ObjectMeta{Name: "public"},
+		Spec: kmcv1alpha1.IPPoolSpec{
+			MultusNetwork: "bridge-external",
+			CIDR:          "74.82.62.0/27",
+			Gateway:       "74.82.62.1",
+		},
+	}
+	secret := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{Name: "kmc-tailscale-auth", Namespace: "default"},
+		Data:       map[string][]byte{"TS_AUTHKEY": []byte("tskey-auth-test")},
+	}
+	cores := int32(2)
+	router := &kmcv1alpha1.Router{
+		ObjectMeta: metav1.ObjectMeta{
+			Name: "shared", Namespace: "default", Generation: 1, UID: "router-uid-ts",
+		},
+		Spec: kmcv1alpha1.RouterSpec{
+			External: &kmcv1alpha1.RouterExternalSpec{MultusNetwork: "bridge-external"},
+			Tailscale: &kmcv1alpha1.RouterTailscaleSpec{
+				AuthKeySecretRef: kmcv1alpha1.RouterSecretKeyRef{Name: "kmc-tailscale-auth", Key: "TS_AUTHKEY"},
+				ExtraRoutes:      []string{"10.99.0.0/16"},
+			},
+			Appliance: kmcv1alpha1.RouterApplianceSpec{
+				Image:         kmcv1alpha1.RouterImageRef{Namespace: "vm-images", Name: "ubuntu"},
+				CPUCores:      &cores,
+				Memory:        "2Gi",
+				DiskSize:      "20Gi",
+				SSHPublicKeys: []string{"ssh-ed25519 AAAA test"},
+			},
+		},
+	}
+	controllerutil.AddFinalizer(router, kmcv1alpha1.RouterFinalizer)
+	att := testRouterAttachment(router, "default", "app-net", "")
+
+	c := fake.NewClientBuilder().WithScheme(scheme).
+		WithStatusSubresource(&kmcv1alpha1.Router{}, &kmcv1alpha1.IPAddress{}, &kmcv1alpha1.VPC{}).
+		WithObjects(vpc, nad, pool, secret, router, att).
+		Build()
+
+	r := &RouterReconciler{
+		Client:              c,
+		Scheme:              scheme,
+		Recorder:            record.NewFakeRecorder(20),
+		SkipAppliance:       true,
+		ClusterPodCIDRs:     []string{"10.19.0.0/16"},
+		ClusterServiceCIDRs: []string{"10.20.0.0/16"},
+	}
+	if _, err := r.Reconcile(context.Background(), ctrl.Request{
+		NamespacedName: types.NamespacedName{Name: router.Name, Namespace: router.Namespace},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	var cm corev1.ConfigMap
+	if err := c.Get(context.Background(), client.ObjectKey{
+		Namespace: "default", Name: rt.ConfigMapName("shared"),
+	}, &cm); err != nil {
+		t.Fatal(err)
+	}
+	doc, err := rt.ParsePolicyDoc(cm.Data[kmcv1alpha1.RouterPolicyDataKey])
+	if err != nil || doc == nil || doc.Tailscale == nil {
+		t.Fatalf("policy tailscale: %v %#v", err, doc)
+	}
+	if doc.Tailscale.Hostname != "kmc-default-shared" {
+		t.Fatalf("hostname = %q", doc.Tailscale.Hostname)
+	}
+	if doc.Tailscale.AuthKeySecretName != "kmc-tailscale-auth" || doc.Tailscale.AuthKeySecretKey != "TS_AUTHKEY" {
+		t.Fatalf("secret ref = %+v", doc.Tailscale)
+	}
+	want := []string{"10.40.1.0/24", "10.99.0.0/16"}
+	if len(doc.Tailscale.AdvertiseRoutes) != 2 ||
+		doc.Tailscale.AdvertiseRoutes[0] != want[0] ||
+		doc.Tailscale.AdvertiseRoutes[1] != want[1] {
+		t.Fatalf("advertiseRoutes = %v want %v", doc.Tailscale.AdvertiseRoutes, want)
+	}
+
+	var role rbacv1.Role
+	if err := c.Get(context.Background(), client.ObjectKey{
+		Namespace: "default", Name: rt.RoleName("shared"),
+	}, &role); err != nil {
+		t.Fatal(err)
+	}
+	var sawSecret bool
+	for _, rule := range role.Rules {
+		for _, res := range rule.Resources {
+			if res == "secrets" {
+				sawSecret = true
+				if len(rule.ResourceNames) != 1 || rule.ResourceNames[0] != "kmc-tailscale-auth" {
+					t.Fatalf("secret ResourceNames = %v", rule.ResourceNames)
+				}
+			}
+		}
+	}
+	if !sawSecret {
+		t.Fatalf("expected secrets get on agent Role: %+v", role.Rules)
+	}
+
+	var got kmcv1alpha1.Router
+	if err := c.Get(context.Background(), client.ObjectKeyFromObject(router), &got); err != nil {
+		t.Fatal(err)
+	}
+	cond := metaFind(got.Status.Conditions, kmcv1alpha1.RouterConditionTailscale)
+	if cond == nil || cond.Status != metav1.ConditionFalse {
+		t.Fatalf("TailscaleReady = %+v", cond)
+	}
+
+	// Overlapping extra route with cluster pod CIDR must fail spec.
+	got.Spec.Tailscale.ExtraRoutes = []string{"10.19.1.0/24"}
+	if err := c.Update(context.Background(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Reconcile(context.Background(), ctrl.Request{
+		NamespacedName: types.NamespacedName{Name: router.Name, Namespace: router.Namespace},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Get(context.Background(), client.ObjectKeyFromObject(router), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Status.Phase != kmcv1alpha1.RouterPhaseError {
+		t.Fatalf("phase = %q want Error", got.Status.Phase)
 	}
 }

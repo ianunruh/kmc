@@ -19,6 +19,10 @@ rules:
   - apiGroups: ["kmc.ianunruh.com"]
     resources: ["vpcs", "ipaddresses", "floatingips", "portforwards", "routers", "routerattachments"]
     verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  # Tailscale auth keys (and similar) for router subnet routing
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
 ---
 # Example namespace binding:
 # apiVersion: rbac.authorization.k8s.io/v1

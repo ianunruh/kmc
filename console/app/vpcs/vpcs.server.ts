@@ -229,6 +229,7 @@ function routerSummaryFromCr(cluster: ClusterId, cr: RouterCr): RouterSummary {
       cr.status?.external?.multusNetwork?.trim() ||
       cr.spec?.external?.multusNetwork?.trim(),
     ),
+    hasTailscale: Boolean(cr.spec?.tailscale?.authKeySecretRef?.name?.trim()),
     agentStatus: agentStatusFromRouter(cr),
     agentHeartbeatAt: cr.status?.agent?.heartbeatAt,
     age: cr.metadata?.creationTimestamp ? formatAge(cr.metadata.creationTimestamp) : "—",
@@ -528,6 +529,7 @@ export async function getVpc(
           vpcs: [{ name }],
           transitGateways: [],
           hasExternal: false,
+          hasTailscale: false,
           age: "—",
         };
       }
@@ -540,6 +542,7 @@ export async function getVpc(
         vpcs: [{ name }],
         transitGateways: [],
         hasExternal: false,
+        hasTailscale: false,
         age: "—",
       };
     }

@@ -45,6 +45,7 @@ import {
   type RouterAttachmentCr,
   type RouterCr,
   type RouterExternalSpec,
+  type RouterTailscaleSpec,
   type VpcCr,
 } from "~/lib/k8s/networking-cr.server";
 import { getPlatformConsolePublicKey } from "~/vms/console-ssh-key.server";
@@ -152,6 +153,7 @@ function mapRouterSummary(
       cr.status?.external?.multusNetwork?.trim() ||
       cr.spec?.external?.multusNetwork?.trim(),
     ),
+    hasTailscale: Boolean(cr.spec?.tailscale?.authKeySecretRef?.name?.trim()),
     agentStatus: agentStatusFromRouter(cr),
     agentHeartbeatAt: cr.status?.agent?.heartbeatAt,
     age: cr.metadata?.creationTimestamp ? formatAge(cr.metadata.creationTimestamp) : "—",
@@ -477,6 +479,7 @@ export async function getRouter(
             snat: cr.spec.external.snat !== false,
           }
         : undefined,
+    tailscale: mapRouterTailscale(cr),
     leases,
     floatingIps,
     portForwards,
@@ -644,6 +647,30 @@ export async function deleteRouter(
   await deleteNamespacedCustomObject(cluster, namespace, PLURAL_ROUTERS, name);
 }
 
+function mapRouterTailscale(cr: RouterCr): RouterDetail["tailscale"] {
+  const spec = cr.spec?.tailscale;
+  const st = cr.status?.tailscale;
+  if (!spec?.authKeySecretRef?.name?.trim() && !st?.backendState && !st?.tailnetIPv4) {
+    return undefined;
+  }
+  return {
+    enabled: Boolean(spec?.authKeySecretRef?.name?.trim()),
+    secretName: spec?.authKeySecretRef?.name,
+    secretKey: spec?.authKeySecretRef?.key,
+    hostname: spec?.hostname,
+    extraRoutes: spec?.extraRoutes,
+    advertiseVpcCIDRs: spec?.advertiseVpcCIDRs,
+    backendState: st?.backendState,
+    tailnetIPv4: st?.tailnetIPv4,
+    dnsName: st?.dnsName,
+    advertisedRoutes: st?.advertisedRoutes,
+    approvedRoutes: st?.approvedRoutes,
+    online: st?.online,
+    needsApproval: st?.needsApproval,
+    lastError: st?.lastError,
+  };
+}
+
 export type SetRouterExternalRequest = {
   cluster: ClusterId;
   namespace: string;
@@ -701,6 +728,125 @@ export async function setRouterExternalGateway(
     input.namespace,
     PLURAL_ROUTERS,
     input.routerName,
+    next,
+  );
+}
+
+const IPV4_CIDR = /^(?:\d{1,3}\.){3}\d{1,3}\/(?:[1-9]|[12]\d|3[0-2])$/;
+
+export type SetRouterTailscaleRequest = {
+  cluster: ClusterId;
+  namespace: string;
+  routerName: string;
+  secretName: string;
+  secretKey: string;
+  hostname?: string;
+  extraRoutes?: string[];
+};
+
+export async function setRouterTailscale(input: SetRouterTailscaleRequest): Promise<void> {
+  const secretName = input.secretName.trim();
+  const secretKey = input.secretKey.trim() || "TS_AUTHKEY";
+  if (!secretName) throw new Error("auth key Secret name is required");
+  const hostname = input.hostname?.trim() || undefined;
+  if (hostname && (!DNS1123_LABEL.test(hostname) || hostname.length > 63)) {
+    throw new Error("hostname must be a DNS-1123 label (≤63 chars)");
+  }
+  const extraRoutes = [
+    ...new Set((input.extraRoutes ?? []).map((r) => r.trim()).filter(Boolean)),
+  ];
+  for (const cidr of extraRoutes) {
+    if (!IPV4_CIDR.test(cidr)) {
+      throw new Error(`invalid extra IPv4 CIDR ${cidr}`);
+    }
+    if (cidr.endsWith("/0")) {
+      throw new Error("extra routes cannot be 0.0.0.0/0 (exit node is not v1)");
+    }
+  }
+
+  let existing: RouterCr;
+  try {
+    existing = await getNamespacedCustomObject<RouterCr>(
+      input.cluster,
+      input.namespace,
+      PLURAL_ROUTERS,
+      input.routerName,
+    );
+  } catch (err) {
+    if (isNotFoundError(err)) {
+      throw new Error(`Router ${input.namespace}/${input.routerName} not found`);
+    }
+    throw err;
+  }
+
+  const hasExternal = Boolean(
+    existing.spec?.external?.multusNetwork?.trim() ||
+      existing.status?.external?.multusNetwork?.trim(),
+  );
+  if (!hasExternal) {
+    throw new Error(
+      "Tailscale subnet routing requires an external gateway (the appliance has no default route otherwise)",
+    );
+  }
+
+  const tailscale: RouterTailscaleSpec = {
+    authKeySecretRef: { name: secretName, key: secretKey },
+    ...(hostname ? { hostname } : {}),
+    ...(extraRoutes.length > 0 ? { extraRoutes } : {}),
+  };
+
+  const next: RouterCr = {
+    ...existing,
+    spec: {
+      ...existing.spec,
+      appliance: existing.spec?.appliance,
+      tailscale,
+    },
+  };
+
+  await replaceNamespacedCustomObject(
+    input.cluster,
+    input.namespace,
+    PLURAL_ROUTERS,
+    input.routerName,
+    next,
+  );
+}
+
+export async function clearRouterTailscale(
+  cluster: ClusterId,
+  namespace: string,
+  routerName: string,
+): Promise<void> {
+  let existing: RouterCr;
+  try {
+    existing = await getNamespacedCustomObject<RouterCr>(
+      cluster,
+      namespace,
+      PLURAL_ROUTERS,
+      routerName,
+    );
+  } catch (err) {
+    if (isNotFoundError(err)) {
+      throw new Error(`Router ${namespace}/${routerName} not found`);
+    }
+    throw err;
+  }
+
+  const next: RouterCr = {
+    ...existing,
+    spec: {
+      ...existing.spec,
+      appliance: existing.spec?.appliance,
+      tailscale: null,
+    },
+  };
+
+  await replaceNamespacedCustomObject(
+    cluster,
+    namespace,
+    PLURAL_ROUTERS,
+    routerName,
     next,
   );
 }

@@ -105,6 +105,24 @@ export type RouterExternalSpec = {
   snat?: boolean;
 };
 
+export type RouterTailscaleSpec = {
+  authKeySecretRef: { name: string; key: string };
+  hostname?: string;
+  advertiseVpcCIDRs?: boolean;
+  extraRoutes?: string[];
+};
+
+export type RouterTailscaleStatus = {
+  backendState?: string;
+  tailnetIPv4?: string;
+  dnsName?: string;
+  advertisedRoutes?: string[];
+  approvedRoutes?: string[];
+  online?: boolean;
+  needsApproval?: boolean;
+  lastError?: string;
+};
+
 export type RouterImageRef = {
   kind?: string;
   namespace: string;
@@ -128,6 +146,7 @@ export type RouterCr = {
   metadata?: ObjectMeta;
   spec?: {
     external?: RouterExternalSpec | null;
+    tailscale?: RouterTailscaleSpec | null;
     appliance?: RouterApplianceSpec;
   };
   status?: {
@@ -149,6 +168,7 @@ export type RouterCr = {
       mac?: string;
       snat?: boolean;
     };
+    tailscale?: RouterTailscaleStatus;
     transit?: Array<{
       gateway?: string;
       network?: string;
