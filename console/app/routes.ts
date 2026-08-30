@@ -19,6 +19,8 @@ export default [
     [
       index("routes/clusters.$cluster.$namespace.$name._index.tsx"),
       route("machines", "routes/clusters.$cluster.$namespace.$name.machines.tsx"),
+      route("nodes", "routes/clusters.$cluster.$namespace.$name.nodes.tsx"),
+      route("workloads", "routes/clusters.$cluster.$namespace.$name.workloads.tsx"),
       route("events", "routes/clusters.$cluster.$namespace.$name.events.tsx"),
       route("yaml", "routes/clusters.$cluster.$namespace.$name.yaml.tsx"),
     ],

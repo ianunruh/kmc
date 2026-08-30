@@ -77,6 +77,8 @@ export default function ClusterDetailLayout({ loaderData }: Route.ComponentProps
         items={[
           { label: "Overview", to: detailTabPath(base, "overview"), end: true },
           { label: "Machines", to: detailTabPath(base, "machines") },
+          { label: "Nodes", to: detailTabPath(base, "nodes") },
+          { label: "Workloads", to: detailTabPath(base, "workloads") },
           { label: "Events", to: detailTabPath(base, "events") },
           { label: "YAML", to: detailTabPath(base, "yaml") },
         ]}

@@ -137,6 +137,9 @@ export const CAPI_LABEL_CLUSTER_NAME = "cluster.x-k8s.io/cluster-name";
 export const CAPI_LABEL_CONTROL_PLANE = "cluster.x-k8s.io/control-plane";
 export const CAPI_LABEL_MACHINE_DEPLOYMENT = "cluster.x-k8s.io/deployment-name";
 
+/** CAPI kubeconfig Secret keys (clusterctl / KubeadmControlPlane). */
+export const CAPI_KUBECONFIG_SECRET_KEYS = ["value", "kubeconfig"] as const;
+
 /** kubeadm control plane provider. */
 export const CAPI_CONTROLPLANE_GROUP = "controlplane.cluster.x-k8s.io";
 export const CAPI_KUBEADM_CONTROL_PLANE_PLURAL = "kubeadmcontrolplanes";

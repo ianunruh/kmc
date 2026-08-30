@@ -1862,6 +1862,85 @@ export interface KubeClusterDetail extends KubeClusterSummary {
   machines: KubeClusterMachine[];
 }
 
+/** Why live guest-cluster data could not be loaded. */
+export type WorkloadClusterConnectErrorKind =
+  "forbidden" | "not-found" | "unreachable" | "invalid";
+
+export interface WorkloadClusterConnectError {
+  kind: WorkloadClusterConnectErrorKind;
+  message: string;
+}
+
+/** Live Node from the guest apiserver (joined to a CAPI Machine in the UI). */
+export interface WorkloadClusterNode {
+  name: string;
+  ready: boolean;
+  unschedulable: boolean;
+  status: string;
+  roles: string[];
+  kubeletVersion?: string;
+  osImage?: string;
+  internalIp?: string;
+  /** Formatted allocatable / capacity, e.g. `3500m / 4`. */
+  cpu?: string;
+  /** Formatted allocatable / capacity, e.g. `6.5Gi / 8Gi`. */
+  memory?: string;
+  podsAllocatable?: string;
+  age: string;
+  message?: string;
+}
+
+export type WorkloadKind = "Deployment" | "StatefulSet" | "DaemonSet" | "Job" | "CronJob";
+
+export interface WorkloadClusterWorkload {
+  kind: WorkloadKind;
+  namespace: string;
+  name: string;
+  ready: boolean;
+  status: string;
+  readyReplicas: number;
+  desiredReplicas: number;
+  /** Cron expression for CronJobs. */
+  schedule?: string;
+  age: string;
+  message?: string;
+}
+
+export interface WorkloadPodPhaseCounts {
+  running: number;
+  pending: number;
+  succeeded: number;
+  failed: number;
+  unknown: number;
+  total: number;
+}
+
+export interface WorkloadProblemPod {
+  namespace: string;
+  name: string;
+  phase: string;
+  nodeName?: string;
+  reason?: string;
+  message?: string;
+  age: string;
+}
+
+export interface WorkloadClusterNodesResult {
+  error?: WorkloadClusterConnectError;
+  server?: string;
+  version?: string;
+  nodes: WorkloadClusterNode[];
+}
+
+export interface WorkloadClusterWorkloadsResult {
+  error?: WorkloadClusterConnectError;
+  server?: string;
+  version?: string;
+  workloads: WorkloadClusterWorkload[];
+  pods: WorkloadPodPhaseCounts;
+  problemPods: WorkloadProblemPod[];
+}
+
 // --- Network topology (VPCs / Multus NADs ↔ VMs) ---
 
 export type TopologyNetworkKind =

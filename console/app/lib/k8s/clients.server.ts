@@ -157,26 +157,57 @@ async function sendK8sRequest(request: k8s.RequestContext): Promise<k8s.Response
   });
 }
 
-function makeApiClients(
+function apiConfiguration(
   kc: k8s.KubeConfig,
-): Pick<ClusterClients, "custom" | "core" | "storage" | "networking" | "rbac"> {
+): ReturnType<typeof k8s.createConfiguration> {
   const cluster = kc.getCurrentCluster();
   if (!cluster?.server) {
     throw new Error("No active cluster server in kubeconfig");
   }
 
-  const config = k8s.createConfiguration({
+  return k8s.createConfiguration({
     baseServer: new k8s.ServerConfiguration(cluster.server, {}),
     authMethods: { default: kc },
     httpApi: nodeHttpLibrary(),
   });
+}
 
+function makeApiClients(
+  kc: k8s.KubeConfig,
+): Pick<ClusterClients, "custom" | "core" | "storage" | "networking" | "rbac"> {
+  const config = apiConfiguration(kc);
   return {
     custom: new k8s.CustomObjectsApi(config),
     core: new k8s.CoreV1Api(config),
     storage: new k8s.StorageV1Api(config),
     networking: new k8s.NetworkingV1Api(config),
     rbac: new k8s.RbacAuthorizationV1Api(config),
+  };
+}
+
+/** Clients for a workload (CAPI guest) cluster. No impersonation. */
+export interface WorkloadClusterClients {
+  kc: k8s.KubeConfig;
+  core: k8s.CoreV1Api;
+  apps: k8s.AppsV1Api;
+  batch: k8s.BatchV1Api;
+}
+
+/**
+ * Build typed clients from an already-loaded kubeconfig (guest cluster).
+ * Does not install Impersonate-* headers — the kubeconfig is the identity.
+ */
+export function clientsFromKubeConfig(kc: k8s.KubeConfig): WorkloadClusterClients {
+  if (!kc.getCurrentContext()) {
+    const first = kc.getContexts()[0];
+    if (first?.name) kc.setCurrentContext(first.name);
+  }
+  const config = apiConfiguration(kc);
+  return {
+    kc,
+    core: new k8s.CoreV1Api(config),
+    apps: new k8s.AppsV1Api(config),
+    batch: new k8s.BatchV1Api(config),
   };
 }
 
@@ -289,6 +320,7 @@ export async function k8sFetch(
   kc: k8s.KubeConfig,
   path: string,
   init: RequestInit = {},
+  timeoutMs?: number,
 ): Promise<Response> {
   const cluster = kc.getCurrentCluster();
   if (!cluster?.server) {
@@ -374,6 +406,12 @@ export async function k8sFetch(
                 : String(err);
           reject(new Error(`Kubernetes request failed: ${detail}`, { cause: err }));
         });
+
+        if (timeoutMs != null && timeoutMs > 0) {
+          req.setTimeout(timeoutMs, () => {
+            req.destroy(new Error(`Kubernetes request timed out after ${timeoutMs}ms`));
+          });
+        }
 
         if (body != null) {
           req.write(body);
