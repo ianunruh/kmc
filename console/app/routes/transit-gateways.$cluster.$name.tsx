@@ -1,4 +1,4 @@
-import { Alert, Anchor, Group, Stack, Title } from "@mantine/core";
+import { Alert, Anchor, Badge, Group, Stack, Title } from "@mantine/core";
 import { IconArrowLeft } from "@tabler/icons-react";
 import { Link, Outlet } from "react-router";
 import type { Route } from "./+types/transit-gateways.$cluster.$name";
@@ -48,6 +48,11 @@ export default function TransitGatewayDetailLayout({ loaderData }: Route.Compone
             >
               <StatusBadge status={tgw.phase} />
             </ResourceLink>
+            {tgw.bgp?.enabled ? (
+              <Badge variant="light" color="cyan">
+                BGP
+              </Badge>
+            ) : null}
           </Group>
           <ResourceIdentity
             items={[
@@ -74,6 +79,7 @@ export default function TransitGatewayDetailLayout({ loaderData }: Route.Compone
       <DetailTabs
         items={[
           { label: "Overview", to: detailTabPath(base, "overview"), end: true },
+          { label: "BGP", to: detailTabPath(base, "bgp") },
           { label: "Events", to: detailTabPath(base, "events") },
           { label: "YAML", to: detailTabPath(base, "yaml") },
         ]}

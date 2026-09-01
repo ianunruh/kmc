@@ -7,6 +7,7 @@ import type {
   FloatingIpAssociation,
   PortForwardAssociation,
   RouterAgentStatus,
+  RouterBGPInfo,
   RouterDetail,
   RouterInterfaceInfo,
   RouterLease,
@@ -337,6 +338,39 @@ export async function listRouters(clusterFilter?: string): Promise<{
   });
 
   return { items, clusters };
+}
+
+/** Router CR + BGP status only (no leases/FIPs). Null when the Router is missing. */
+export async function getRouterBGPView(
+  cluster: ClusterId,
+  namespace: string,
+  name: string,
+): Promise<{
+  cluster: ClusterId;
+  namespace: string;
+  name: string;
+  hasBGP: boolean;
+  bgp?: RouterBGPInfo;
+} | null> {
+  let cr: RouterCr;
+  try {
+    cr = await getNamespacedCustomObject<RouterCr>(
+      cluster,
+      namespace,
+      PLURAL_ROUTERS,
+      name,
+    );
+  } catch (err) {
+    if (isNotFoundError(err)) return null;
+    throw new Error(formatError(err), { cause: err });
+  }
+  return {
+    cluster,
+    namespace: cr.metadata?.namespace ?? namespace,
+    name: cr.metadata?.name ?? name,
+    hasBGP: Boolean(cr.spec?.bgp?.asn),
+    bgp: mapRouterBGP(cr),
+  };
 }
 
 export async function getRouter(

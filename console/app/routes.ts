@@ -164,6 +164,7 @@ export default [
   route("transit-gateways", "routes/transit-gateways._index.tsx"),
   route("transit-gateways/:cluster/:name", "routes/transit-gateways.$cluster.$name.tsx", [
     index("routes/transit-gateways.$cluster.$name._index.tsx"),
+    route("bgp", "routes/transit-gateways.$cluster.$name.bgp.tsx"),
     route("events", "routes/transit-gateways.$cluster.$name.events.tsx"),
     route("yaml", "routes/transit-gateways.$cluster.$name.yaml.tsx"),
   ]),

@@ -1,11 +1,13 @@
 import { formatError } from "~/lib/errors";
 import type {
   ClusterId,
+  TransitBGPSpeaker,
   TransitGatewayAttachmentInfo,
   TransitGatewayDetail,
   TransitGatewayQoSPathInfo,
   TransitGatewaySummary,
 } from "~/lib/types";
+import { getRouterBGPView } from "~/vpcs/routers.server";
 import { getConfiguredContexts } from "~/lib/k8s/clients.server";
 import { getCustomObjectYaml } from "~/lib/k8s/yaml.server";
 import { listClusters } from "~/vms/vms.server";
@@ -85,6 +87,12 @@ function mapSummary(cluster: ClusterId, cr: TransitGatewayCr): TransitGatewaySum
     qosDelay,
     qosJitter,
     qosPaths: qosPaths.length > 0 ? qosPaths : undefined,
+    bgp: cr.spec?.bgp
+      ? {
+          enabled: Boolean(cr.spec.bgp.enabled),
+          exportLearned: cr.spec.bgp.exportLearned !== false,
+        }
+      : undefined,
     attachmentCount: attachments.length,
     readyCount: attachments.filter((a) => a.ready).length,
     age: cr.metadata?.creationTimestamp ?? "",
@@ -169,6 +177,53 @@ export async function getTransitGateway(
     throw new Error(formatError(err), { cause: err });
   }
   return mapDetail(cluster, cr);
+}
+
+export async function listTransitGatewayBGPSpeakers(
+  cluster: ClusterId,
+  tgw: TransitGatewayDetail,
+): Promise<TransitBGPSpeaker[]> {
+  const prefix = `tgw:${tgw.name}/`;
+  const speakers = await Promise.all(
+    tgw.attachments.map(async (att): Promise<TransitBGPSpeaker> => {
+      const base: TransitBGPSpeaker = {
+        attachmentName: att.name,
+        cluster,
+        namespace: att.routerNamespace,
+        name: att.routerName,
+        address: att.address,
+        ready: att.ready,
+        hasBGP: false,
+        neighbors: [],
+        prefixes: [],
+      };
+      const ns = att.routerNamespace?.trim();
+      const name = att.routerName?.trim();
+      if (!ns || !name) {
+        return { ...base, missing: true };
+      }
+      try {
+        const view = await getRouterBGPView(cluster, ns, name);
+        if (!view) return { ...base, missing: true };
+        return {
+          ...base,
+          namespace: view.namespace,
+          name: view.name,
+          hasBGP: view.hasBGP,
+          asn: view.bgp?.asn,
+          routerId: view.bgp?.routerId,
+          summary: view.bgp?.summary,
+          lastError: view.bgp?.lastError,
+          neighbors: (view.bgp?.neighbors ?? []).filter((n) => n.name.startsWith(prefix)),
+          prefixes: view.bgp?.prefixes ?? [],
+        };
+      } catch (err) {
+        return { ...base, missing: true, lastError: formatError(err) };
+      }
+    }),
+  );
+  speakers.sort((a, b) => a.attachmentName.localeCompare(b.attachmentName));
+  return speakers;
 }
 
 export async function getTransitGatewayYaml(

@@ -1309,6 +1309,33 @@ export interface TransitGatewayQoSPathInfo {
   jitter?: string;
 }
 
+/** spec.bgp on the TransitGateway (eBGP mesh among attachments). */
+export interface TransitGatewayBGPInfo {
+  enabled: boolean;
+  /** Re-advertise Router.spec.bgp.import to other attachments. */
+  exportLearned: boolean;
+}
+
+/** One attached router as seen from the TransitGateway BGP tab. */
+export interface TransitBGPSpeaker {
+  attachmentName: string;
+  cluster: ClusterId;
+  namespace: string;
+  name: string;
+  address?: string;
+  ready: boolean;
+  hasBGP: boolean;
+  /** Router CR was missing or unreadable. */
+  missing?: boolean;
+  asn?: number;
+  routerId?: string;
+  summary?: string;
+  lastError?: string;
+  /** eBGP sessions toward other attachments on this gateway. */
+  neighbors: RouterBGPNeighborInfo[];
+  prefixes: RouterBGPPrefixInfo[];
+}
+
 export interface TransitGatewaySummary {
   cluster: ClusterId;
   name: string;
@@ -1322,6 +1349,8 @@ export interface TransitGatewaySummary {
   qosJitter?: string;
   /** Pairwise delays from spec.qos.paths. */
   qosPaths?: TransitGatewayQoSPathInfo[];
+  /** spec.bgp when set. */
+  bgp?: TransitGatewayBGPInfo;
   attachmentCount: number;
   readyCount: number;
   /** ISO creation timestamp. */
