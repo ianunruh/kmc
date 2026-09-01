@@ -162,7 +162,7 @@ Guest Multus IPs are claimed as namespaced `IPAddress` objects (create = lease; 
 - **Console create:**
   - **Router-backed VPC Multus:** stamps MAC + `dhcp4` netplan only (no pre-claim). Controller allocates the `IPAddress` after the VM exists; Router projects the DHCP lease from MAC.
   - **Static Multus (IPPool / VPC without router):** still pre-claims before create (static netplan needs the address in cloud-init) and stamps annotations.
-- **Controller (`VirtualMachineIPAMReconciler`):** adopts existing claims (sets ownerRef for GC), backfills missing Multus claims (including router-backed DHCP NICs), enriches MAC/hostname (VM spec, else VMI status for CAPK-style templates with no stamped MAC), and stamps `kmc.ianunruh.com/ipv4` when empty. Skips router appliances (`role=router`).
+- **Controller (`VirtualMachineIPAMReconciler`):** adopts existing claims (sets ownerRef for GC), backfills missing Multus claims (including router-backed DHCP NICs), keeps `spec.interface.mac` in sync with the live NIC (VM spec, else VMI status — CAPK templates omit `macAddress`, and KubeVirt issues a new MAC on VMI recreate), fills hostname once, and stamps `kmc.ianunruh.com/ipv4` when empty. Skips router appliances (`role=router`).
 
 Requirements:
 

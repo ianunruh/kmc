@@ -251,6 +251,107 @@ func TestVirtualMachineIPAM_MACFromVMIStatus(t *testing.T) {
 	}
 }
 
+func TestVirtualMachineIPAM_UpdateMACWhenVMIChanges(t *testing.T) {
+	scheme := vmIPAMScheme(t)
+	vpc := &kmcv1alpha1.VPC{
+		ObjectMeta: metav1.ObjectMeta{Name: "app-net", Namespace: "default"},
+		Spec: kmcv1alpha1.VPCSpec{
+			VLANPoolRef: corev1.LocalObjectReference{Name: "default"},
+			CIDR:        "10.40.1.0/24",
+			Gateway:     "10.40.1.1",
+		},
+	}
+	vm := testVM("default", "web", "app-net", "")
+	vmi := testVMI("default", "web", "net1", "d6:a7:f1:f3:49:cc")
+	claim := &kmcv1alpha1.IPAddress{
+		ObjectMeta: metav1.ObjectMeta{Name: "10-40-1-20", Namespace: "default"},
+		Spec: kmcv1alpha1.IPAddressSpec{
+			Address:      "10.40.1.20",
+			PrefixLength: 24,
+			PoolRef:      kmcv1alpha1.PoolReference{Kind: "VPC", Name: "app-net"},
+			ClaimRef: &corev1.ObjectReference{
+				APIVersion: "kubevirt.io/v1",
+				Kind:       "VirtualMachine",
+				Namespace:  "default",
+				Name:       "web",
+			},
+			Interface: &kmcv1alpha1.InterfaceBinding{
+				Hostname: "web",
+				MAC:      "c6:f4:e0:ba:82:ef",
+			},
+		},
+	}
+
+	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(vpc, vm, vmi, claim).Build()
+	r := &VirtualMachineIPAMReconciler{Client: c, Scheme: scheme}
+
+	if _, err := r.Reconcile(context.Background(), ctrl.Request{
+		NamespacedName: types.NamespacedName{Namespace: "default", Name: "web"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	var got kmcv1alpha1.IPAddress
+	if err := c.Get(context.Background(), client.ObjectKey{Namespace: "default", Name: "10-40-1-20"}, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Spec.Interface == nil || got.Spec.Interface.MAC != "d6:a7:f1:f3:49:cc" {
+		t.Fatalf("expected live VMI MAC, got %+v", got.Spec.Interface)
+	}
+	if got.Spec.Interface.Hostname != "web" {
+		t.Fatalf("hostname should stay write-once, got %+v", got.Spec.Interface)
+	}
+}
+
+func TestVirtualMachineIPAM_LiveVMIMACWinsOverSpec(t *testing.T) {
+	scheme := vmIPAMScheme(t)
+	vpc := &kmcv1alpha1.VPC{
+		ObjectMeta: metav1.ObjectMeta{Name: "app-net", Namespace: "default"},
+		Spec: kmcv1alpha1.VPCSpec{
+			VLANPoolRef: corev1.LocalObjectReference{Name: "default"},
+			CIDR:        "10.40.1.0/24",
+			Gateway:     "10.40.1.1",
+		},
+	}
+	vm := testVM("default", "web", "app-net", "c6:f4:e0:ba:82:ef")
+	vmi := testVMI("default", "web", "net1", "d6:a7:f1:f3:49:cc")
+	claim := &kmcv1alpha1.IPAddress{
+		ObjectMeta: metav1.ObjectMeta{Name: "10-40-1-20", Namespace: "default"},
+		Spec: kmcv1alpha1.IPAddressSpec{
+			Address:      "10.40.1.20",
+			PrefixLength: 24,
+			PoolRef:      kmcv1alpha1.PoolReference{Kind: "VPC", Name: "app-net"},
+			ClaimRef: &corev1.ObjectReference{
+				APIVersion: "kubevirt.io/v1",
+				Kind:       "VirtualMachine",
+				Namespace:  "default",
+				Name:       "web",
+			},
+			Interface: &kmcv1alpha1.InterfaceBinding{
+				Hostname: "web",
+				MAC:      "c6:f4:e0:ba:82:ef",
+			},
+		},
+	}
+
+	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(vpc, vm, vmi, claim).Build()
+	r := &VirtualMachineIPAMReconciler{Client: c, Scheme: scheme}
+
+	if _, err := r.Reconcile(context.Background(), ctrl.Request{
+		NamespacedName: types.NamespacedName{Namespace: "default", Name: "web"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	var got kmcv1alpha1.IPAddress
+	if err := c.Get(context.Background(), client.ObjectKey{Namespace: "default", Name: "10-40-1-20"}, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Spec.Interface == nil || got.Spec.Interface.MAC != "d6:a7:f1:f3:49:cc" {
+		t.Fatalf("expected live VMI MAC to win over spec, got %+v", got.Spec.Interface)
+	}
+}
+
 func TestVirtualMachineIPAM_RequeueWhenVMIMissing(t *testing.T) {
 	scheme := vmIPAMScheme(t)
 	vpc := &kmcv1alpha1.VPC{

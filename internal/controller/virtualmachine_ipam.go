@@ -32,8 +32,8 @@ const (
 
 // VirtualMachineIPAMReconciler ensures Multus guest IPAddress claims for workload VMs:
 // adopt existing claimRef leases (set ownerRef for GC), backfill missing claims,
-// enrich MAC/hostname (from VM spec, else VMI status), and stamp ipv4 annotations
-// when empty.
+// keep MAC in sync with the live NIC (VM spec, else VMI status), fill hostname
+// once, and stamp ipv4 annotations when empty.
 //
 // Router appliances (role=router) are skipped — gateway/public claims are owned
 // by the Router controller. Console still pre-claims on create for static
@@ -128,7 +128,8 @@ func (r *VirtualMachineIPAMReconciler) Reconcile(ctx context.Context, req ctrl.R
 			if adoptErr := r.adoptClaim(ctx, vm, existing); adoptErr != nil {
 				return ctrl.Result{}, adoptErr
 			}
-			// Patch MAC/hostname if missing and we have them
+			// Hostname is write-once. MAC follows the live NIC so a VMI
+			// recreate (new random MAC) still projects a working DHCP lease.
 			if patchErr := r.enrichClaimInterface(ctx, existing, att, vm.GetName()); patchErr != nil {
 				return ctrl.Result{}, patchErr
 			}
@@ -241,29 +242,26 @@ func multusAttachmentsFromVM(vm *unstructured.Unstructured) ([]multusAttachment,
 	return out, nil
 }
 
-// fillMACsFromVMI copies guest MACs from VMI status onto attachments that
-// have none on the VM spec (CAPK and other templates). pending is true when
-// any Multus NIC still lacks a MAC (VMI missing or interface not reported).
+// fillMACsFromVMI overlays guest MACs from VMI status when the live NIC is
+// known. Spec macAddress is a fallback for before the VMI exists. pending is
+// true when any Multus NIC still lacks a MAC (VMI missing or interface not
+// reported).
 func (r *VirtualMachineIPAMReconciler) fillMACsFromVMI(
 	ctx context.Context,
 	vm *unstructured.Unstructured,
 	attachments []multusAttachment,
 ) ([]multusAttachment, bool, error) {
-	need := false
-	for _, att := range attachments {
-		if att.MAC == "" {
-			need = true
-			break
-		}
-	}
-	if !need {
-		return attachments, false, nil
-	}
-
 	vmi := newVMIUnstructured(vm.GetNamespace(), vm.GetName())
 	if err := r.Get(ctx, client.ObjectKey{Namespace: vm.GetNamespace(), Name: vm.GetName()}, vmi); err != nil {
 		if apierrors.IsNotFound(err) {
-			return attachments, true, nil
+			pending := false
+			for _, att := range attachments {
+				if att.MAC == "" {
+					pending = true
+					break
+				}
+			}
+			return attachments, pending, nil
 		}
 		return attachments, false, err
 	}
@@ -288,14 +286,13 @@ func (r *VirtualMachineIPAMReconciler) fillMACsFromVMI(
 
 	pending := false
 	for i := range attachments {
-		if attachments[i].MAC != "" {
-			continue
-		}
 		if mac := macByIface[attachments[i].InterfaceName]; mac != "" {
 			attachments[i].MAC = mac
 			continue
 		}
-		pending = true
+		if attachments[i].MAC == "" {
+			pending = true
+		}
 	}
 	return attachments, pending, nil
 }
@@ -398,10 +395,10 @@ func (r *VirtualMachineIPAMReconciler) enrichClaimInterface(
 	curMAC := ""
 	curHost := ""
 	if ip.Spec.Interface != nil {
-		curMAC = ip.Spec.Interface.MAC
+		curMAC = strings.ToLower(strings.TrimSpace(ip.Spec.Interface.MAC))
 		curHost = ip.Spec.Interface.Hostname
 	}
-	needMAC := mac != "" && curMAC == ""
+	needMAC := mac != "" && mac != curMAC
 	needHost := hostname != "" && curHost == ""
 	if !needMAC && !needHost {
 		return nil
@@ -412,6 +409,8 @@ func (r *VirtualMachineIPAMReconciler) enrichClaimInterface(
 	}
 	if needMAC {
 		ip.Spec.Interface.MAC = mac
+		log.FromContext(ctx).Info("updated guest IPAddress MAC",
+			"address", ip.Spec.Address, "mac", mac, "previous", curMAC)
 	}
 	if needHost {
 		ip.Spec.Interface.Hostname = hostname
