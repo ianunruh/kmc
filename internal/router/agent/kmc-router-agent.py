@@ -1734,6 +1734,15 @@ def peer_pfx_rcd(info: dict[str, Any]) -> int:
     return 0
 
 
+def peer_pfx_snt(info: dict[str, Any]) -> int:
+    for k in ("pfxSnt", "prefixesSent", "pfxSent", "sentPrefixCounter"):
+        try:
+            return int(info.get(k) or 0)
+        except (TypeError, ValueError):
+            continue
+    return 0
+
+
 def peer_remote_as(info: dict[str, Any]) -> int:
     for k in ("remoteAs", "peerAs"):
         try:
@@ -1781,10 +1790,145 @@ def collect_bgp_prefixes(raw: Any) -> list[dict[str, Any]]:
     return out
 
 
+BGP_PREFIX_LIST_CAP = 128
+
+
+def unique_cidrs(cidrs: list[str], cap: int = BGP_PREFIX_LIST_CAP) -> list[str]:
+    seen: set[str] = set()
+    out: list[str] = []
+    for c in cidrs:
+        s = str(c or "").strip()
+        if not s or "/" not in s or s in seen:
+            continue
+        seen.add(s)
+        out.append(s)
+    out.sort()
+    return out[:cap]
+
+
+def collect_route_cidrs(raw: Any) -> list[str]:
+    """Extract prefix keys from FRR advertised/received/routes JSON."""
+    if not isinstance(raw, dict):
+        return []
+    buckets: list[dict[str, Any]] = []
+    for k in ("advertisedRoutes", "receivedRoutes", "routes"):
+        v = raw.get(k)
+        if isinstance(v, dict):
+            buckets.append(v)
+            inner = v.get("routes")
+            if isinstance(inner, dict):
+                buckets.append(inner)
+    if not buckets and any("/" in str(k) for k in raw):
+        buckets.append(raw)
+    found: list[str] = []
+    for bucket in buckets:
+        for key, val in bucket.items():
+            ks = str(key)
+            if "/" in ks:
+                found.append(ks)
+                continue
+            items = val if isinstance(val, list) else [val]
+            for item in items:
+                if isinstance(item, dict):
+                    found.append(
+                        str(
+                            item.get("network")
+                            or item.get("prefix")
+                            or item.get("nlri")
+                            or ""
+                        )
+                    )
+                elif isinstance(item, str):
+                    found.append(item)
+    return unique_cidrs(found)
+
+
+def safe_ipv4(addr: str) -> str:
+    s = (addr or "").strip().split("/")[0].strip()
+    parts = s.split(".")
+    if len(parts) != 4:
+        return ""
+    try:
+        nums = [int(p) for p in parts]
+    except ValueError:
+        return ""
+    if any(n < 0 or n > 255 for n in nums):
+        return ""
+    return s
+
+
+def neighbor_advertised_cidrs(addr: str) -> list[str]:
+    host = safe_ipv4(addr)
+    if not host:
+        return []
+    raw = vtysh_json(f"show ip bgp neighbors {host} advertised-routes json")
+    return collect_route_cidrs(raw)
+
+
+def prefixes_for_nexthops(
+    prefixes: list[dict[str, Any]], addrs: list[str]
+) -> list[str]:
+    want = {safe_ipv4(a) for a in addrs}
+    want.discard("")
+    if not want:
+        return []
+    found: list[str] = []
+    for p in prefixes:
+        cidr = str(p.get("cidr") or "").strip()
+        hops = p.get("nextHops") or []
+        if not cidr or not isinstance(hops, list):
+            continue
+        if any(safe_ipv4(str(h)) in want for h in hops):
+            found.append(cidr)
+    return unique_cidrs(found)
+
+
+def neighbor_status_entry(
+    name: str,
+    *,
+    state: str = "Idle",
+    peer_address: str = "",
+    prefixes_received: int = 0,
+    prefixes_advertised: int = 0,
+) -> dict[str, Any]:
+    return {
+        "name": name,
+        "state": state,
+        "peerAddress": peer_address,
+        "prefixesReceived": prefixes_received,
+        "prefixesAdvertised": prefixes_advertised,
+    }
+
+
+def attach_neighbor_prefixes(
+    neighbors: list[dict[str, Any]],
+    prefixes: list[dict[str, Any]],
+    advertised_for: Any = None,
+) -> None:
+    """Fill advertised/received CIDR lists. advertised_for is test-injectable."""
+    lookup = advertised_for or neighbor_advertised_cidrs
+    for n in neighbors:
+        addr = str(n.get("peerAddress") or "").strip()
+        addrs = [addr] if addr else []
+        n["received"] = prefixes_for_nexthops(prefixes, addrs)
+        advertised: list[str] = []
+        if addr and str(n.get("state") or "").lower() == "established":
+            advertised = lookup(addr)
+        n["advertised"] = unique_cidrs(advertised)
+        if not n.get("prefixesAdvertised"):
+            n["prefixesAdvertised"] = len(n["advertised"])
+
+
 def match_policy_neighbors(
     neighbors: list[Any],
     peers: dict[str, dict[str, Any]],
 ) -> list[dict[str, Any]]:
+    """One status row per FRR session.
+
+    Listen-range (VPC) policy neighbors expand to every speaker in the
+    range so MetalLB/anycast peers are distinct. No match still emits the
+    compiled session as Idle.
+    """
     used: set[str] = set()
     out: list[dict[str, Any]] = []
     for n in neighbors:
@@ -1792,49 +1936,51 @@ def match_policy_neighbors(
             continue
         name = str(n.get("name") or "").strip()
         kind = str(n.get("kind") or "").strip()
-        entry: dict[str, Any] = {
-            "name": name,
-            "state": "Idle",
-            "peerAddress": "",
-            "prefixesReceived": 0,
-        }
         if kind == "ebgp":
             addr = str(n.get("address") or "").strip().split("/")[0].strip()
             info = peers.get(addr) if addr else None
             if info:
                 used.add(addr)
-                entry["state"] = peer_state(info) or "Idle"
-                entry["peerAddress"] = addr
-                entry["prefixesReceived"] = peer_pfx_rcd(info)
-        else:
-            rng = str(n.get("range") or "").strip()
-            want_asn = int(n.get("peerASN") or 0)
-            matched: list[tuple[str, dict[str, Any]]] = []
-            for addr, info in peers.items():
-                if addr in used:
-                    continue
-                if want_asn and peer_remote_as(info) and peer_remote_as(info) != want_asn:
-                    continue
-                if rng and not ipv4_in_cidr(addr, rng):
-                    continue
-                matched.append((addr, info))
-            established = [
-                (a, i) for a, i in matched if peer_state(i).lower() == "established"
-            ]
-            pick = established or matched
-            pfx = 0
-            for a, i in pick:
-                used.add(a)
-                pfx += peer_pfx_rcd(i)
-            if pick:
-                pick.sort(key=lambda t: t[0])
-                addr, info = pick[0]
-                entry["state"] = (
-                    "Established" if established else (peer_state(info) or "Idle")
+                out.append(
+                    neighbor_status_entry(
+                        name,
+                        state=peer_state(info) or "Idle",
+                        peer_address=addr,
+                        prefixes_received=peer_pfx_rcd(info),
+                        prefixes_advertised=peer_pfx_snt(info),
+                    )
                 )
-                entry["peerAddress"] = addr
-                entry["prefixesReceived"] = pfx
-        out.append(entry)
+            else:
+                out.append(
+                    neighbor_status_entry(name, peer_address=addr)
+                )
+            continue
+        rng = str(n.get("range") or "").strip()
+        want_asn = int(n.get("peerASN") or 0)
+        matched: list[tuple[str, dict[str, Any]]] = []
+        for addr, info in peers.items():
+            if addr in used:
+                continue
+            if want_asn and peer_remote_as(info) and peer_remote_as(info) != want_asn:
+                continue
+            if rng and not ipv4_in_cidr(addr, rng):
+                continue
+            matched.append((addr, info))
+        if not matched:
+            out.append(neighbor_status_entry(name))
+            continue
+        matched.sort(key=lambda t: t[0])
+        for addr, info in matched:
+            used.add(addr)
+            out.append(
+                neighbor_status_entry(
+                    name,
+                    state=peer_state(info) or "Idle",
+                    peer_address=addr,
+                    prefixes_received=peer_pfx_rcd(info),
+                    prefixes_advertised=peer_pfx_snt(info),
+                )
+            )
     return out
 
 
@@ -1846,8 +1992,11 @@ def fill_bgp_status(info: dict[str, Any], bgp: dict[str, Any]) -> None:
         info["asn"] = asn
     if router_id:
         info["routerId"] = router_id
-    info["neighbors"] = match_policy_neighbors(bgp.get("neighbors") or [], peers)
-    info["prefixes"] = collect_bgp_prefixes(routes)
+    neighbors = match_policy_neighbors(bgp.get("neighbors") or [], peers)
+    prefixes = collect_bgp_prefixes(routes)
+    attach_neighbor_prefixes(neighbors, prefixes)
+    info["neighbors"] = neighbors
+    info["prefixes"] = prefixes
 
 
 def reload_frr(*, restart: bool) -> str | None:

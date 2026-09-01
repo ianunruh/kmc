@@ -73,6 +73,117 @@ class TestPolicyMultusMacs(unittest.TestCase):
         )
 
 
+class TestBGPPrefixHelpers(unittest.TestCase):
+    def test_collect_route_cidrs_advertised_map(self) -> None:
+        raw = {
+            "advertisedRoutes": {
+                "10.50.0.10/32": [{"network": "10.50.0.10/32"}],
+                "10.50.0.11/32": {"network": "10.50.0.11/32"},
+            },
+            "totalPrefixCounter": 2,
+        }
+        self.assertEqual(
+            agent.collect_route_cidrs(raw),
+            ["10.50.0.10/32", "10.50.0.11/32"],
+        )
+
+    def test_collect_route_cidrs_nested_routes(self) -> None:
+        raw = {"routes": {"10.41.1.0/24": [{"prefix": "10.41.1.0/24"}]}}
+        self.assertEqual(agent.collect_route_cidrs(raw), ["10.41.1.0/24"])
+
+    def test_prefixes_for_nexthops(self) -> None:
+        prefixes = [
+            {"cidr": "10.50.0.10/32", "nextHops": ["10.41.1.15"]},
+            {"cidr": "10.50.0.11/32", "nextHops": ["10.70.0.1"]},
+            {"cidr": "10.50.0.12/32", "nextHops": ["10.41.1.15", "10.41.1.16"]},
+        ]
+        self.assertEqual(
+            agent.prefixes_for_nexthops(prefixes, ["10.41.1.15"]),
+            ["10.50.0.10/32", "10.50.0.12/32"],
+        )
+
+    def test_match_and_attach_neighbor_prefixes(self) -> None:
+        policy = [
+            {
+                "name": "vpc:k8s-iad-a/iad-a",
+                "kind": "listenRange",
+                "range": "10.41.1.0/24",
+                "peerASN": 65141,
+            },
+            {
+                "name": "tgw:lab/ord",
+                "kind": "ebgp",
+                "address": "10.70.0.1",
+                "peerASN": 65040,
+            },
+        ]
+        peers = {
+            "10.41.1.16": {
+                "state": "Established",
+                "remoteAs": 65141,
+                "pfxRcd": 1,
+                "pfxSnt": 0,
+            },
+            "10.41.1.15": {
+                "state": "Established",
+                "remoteAs": 65141,
+                "pfxRcd": 2,
+                "pfxSnt": 0,
+            },
+            "10.70.0.1": {
+                "state": "Established",
+                "remoteAs": 65040,
+                "pfxRcd": 2,
+                "pfxSnt": 1,
+            },
+        }
+        neighbors = agent.match_policy_neighbors(policy, peers)
+        vpc = [n for n in neighbors if n["name"].startswith("vpc:")]
+        tgw = [n for n in neighbors if n["name"].startswith("tgw:")]
+        self.assertEqual([n["peerAddress"] for n in vpc], ["10.41.1.15", "10.41.1.16"])
+        self.assertEqual(vpc[0]["prefixesReceived"], 2)
+        self.assertEqual(vpc[1]["prefixesReceived"], 1)
+        self.assertEqual(tgw[0]["prefixesAdvertised"], 1)
+        prefixes = [
+            {"cidr": "10.50.0.10/32", "nextHops": ["10.41.1.15"], "path": "65141"},
+            {"cidr": "10.50.0.11/32", "nextHops": ["10.41.1.16"], "path": "65141"},
+            {"cidr": "10.50.0.20/32", "nextHops": ["10.70.0.1"], "path": "65040"},
+        ]
+        advertised = {
+            "10.70.0.1": ["10.50.0.10/32"],
+            "10.41.1.15": [],
+            "10.41.1.16": [],
+        }
+        agent.attach_neighbor_prefixes(
+            neighbors, prefixes, advertised_for=lambda a: advertised.get(a, [])
+        )
+        self.assertEqual(vpc[0]["received"], ["10.50.0.10/32"])
+        self.assertEqual(vpc[1]["received"], ["10.50.0.11/32"])
+        self.assertEqual(vpc[0]["advertised"], [])
+        self.assertEqual(tgw[0]["received"], ["10.50.0.20/32"])
+        self.assertEqual(tgw[0]["advertised"], ["10.50.0.10/32"])
+
+    def test_listen_range_idle_when_no_speakers(self) -> None:
+        policy = [
+            {
+                "name": "vpc:k8s-iad-a/iad-a",
+                "kind": "listenRange",
+                "range": "10.41.1.0/24",
+                "peerASN": 65141,
+            }
+        ]
+        neighbors = agent.match_policy_neighbors(policy, {})
+        self.assertEqual(len(neighbors), 1)
+        self.assertEqual(neighbors[0]["state"], "Idle")
+        self.assertEqual(neighbors[0]["peerAddress"], "")
+
+    def test_safe_ipv4_rejects_garbage(self) -> None:
+        self.assertEqual(agent.safe_ipv4("10.1.2.3"), "10.1.2.3")
+        self.assertEqual(agent.safe_ipv4("10.1.2.3/32"), "10.1.2.3")
+        self.assertEqual(agent.safe_ipv4("10.1.2"), "")
+        self.assertEqual(agent.safe_ipv4("not-an-ip"), "")
+
+
 class TestTailscaleUpArgv(unittest.TestCase):
     def test_passes_auth_key_flag(self) -> None:
         args = agent.tailscale_up_argv(

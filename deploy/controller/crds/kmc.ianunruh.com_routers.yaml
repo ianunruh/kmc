@@ -293,23 +293,48 @@ spec:
                       FRR.
                     type: string
                   neighbors:
-                    description: Compiled neighbors with last-known session state.
+                    description: |-
+                      Compiled neighbors with last-known session state. Listen-range
+                      (VPC) sessions are one entry per speaker, not one per attachment.
                     items:
-                      description: RouterBGPNeighborStatus is one compiled session
-                        as reported by the agent.
+                      description: |-
+                        RouterBGPNeighborStatus is one FRR session as reported by the agent.
+                        VPC listen-range policy neighbors expand to one entry per speaker IP.
                       properties:
+                        advertised:
+                          description: |-
+                            Advertised IPv4 prefixes (Adj-RIB-Out). Capped by the agent.
+                            Empty means the agent reported none (VPC listen-range is import-only).
+                          items:
+                            type: string
+                          type: array
+                          x-kubernetes-list-type: atomic
                         name:
-                          description: Policy neighbor name (vpc:<ns>/<att> or tgw:<gw>/<att>).
+                          description: |-
+                            Policy neighbor name (vpc:<ns>/<att> or tgw:<gw>/<att>). Shared by
+                            every speaker in a listen-range; distinguish those by peerAddress.
                           type: string
                         peerAddress:
                           description: Remote IPv4 when known (DHCP speaker or transit
                             peer).
                           type: string
-                        prefixesReceived:
-                          description: Prefixes received from this neighbor (summed
-                            for listen-range).
+                        prefixesAdvertised:
+                          description: Prefixes advertised to this peer.
                           format: int32
                           type: integer
+                        prefixesReceived:
+                          description: |-
+                            Prefixes received from this peer. Listen-range speakers are one
+                            status entry each (not summed onto the compiled session).
+                          format: int32
+                          type: integer
+                        received:
+                          description: Received IPv4 prefixes accepted from this neighbor.
+                            Capped by the agent.
+                          items:
+                            type: string
+                          type: array
+                          x-kubernetes-list-type: atomic
                         state:
                           description: FRR peer state (Established, Active, Idle,
                             …).

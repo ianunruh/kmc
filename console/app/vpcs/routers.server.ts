@@ -649,6 +649,12 @@ export async function deleteRouter(
   await deleteNamespacedCustomObject(cluster, namespace, PLURAL_ROUTERS, name);
 }
 
+function stringList(raw?: string[]): string[] | undefined {
+  if (!raw) return undefined;
+  const out = raw.map((s) => String(s).trim()).filter(Boolean);
+  return out;
+}
+
 function mapRouterBGP(cr: RouterCr): RouterDetail["bgp"] {
   const spec = cr.spec?.bgp;
   const st = cr.status?.bgp;
@@ -672,6 +678,9 @@ function mapRouterBGP(cr: RouterCr): RouterDetail["bgp"] {
           state: n.state,
           peerAddress: n.peerAddress,
           prefixesReceived: n.prefixesReceived,
+          prefixesAdvertised: n.prefixesAdvertised,
+          advertised: stringList(n.advertised),
+          received: stringList(n.received),
         },
       ];
     }),
@@ -781,7 +790,9 @@ export type SetRouterTailscaleRequest = {
   extraRoutes?: string[];
 };
 
-export async function setRouterTailscale(input: SetRouterTailscaleRequest): Promise<void> {
+export async function setRouterTailscale(
+  input: SetRouterTailscaleRequest,
+): Promise<void> {
   const secretName = input.secretName.trim();
   const secretKey = input.secretKey.trim() || "TS_AUTHKEY";
   if (!secretName) throw new Error("auth key Secret name is required");
@@ -818,7 +829,7 @@ export async function setRouterTailscale(input: SetRouterTailscaleRequest): Prom
 
   const hasExternal = Boolean(
     existing.spec?.external?.multusNetwork?.trim() ||
-      existing.status?.external?.multusNetwork?.trim(),
+    existing.status?.external?.multusNetwork?.trim(),
   );
   if (!hasExternal) {
     throw new Error(

@@ -1150,12 +1150,18 @@ export interface RouterTransitInfo {
   peers?: RouterTransitPeerInfo[];
 }
 
-/** One compiled BGP session as reported by the agent. */
+/** One FRR session as reported by the agent. Listen-range (VPC) policy
+ *  neighbors expand to one entry per speaker IP. */
 export interface RouterBGPNeighborInfo {
   name: string;
   state?: string;
   peerAddress?: string;
   prefixesReceived?: number;
+  prefixesAdvertised?: number;
+  /** Adj-RIB-Out CIDRs when the agent reports them. */
+  advertised?: string[];
+  /** Accepted received CIDRs when the agent reports them. */
+  received?: string[];
 }
 
 /** One learned BGP prefix. */

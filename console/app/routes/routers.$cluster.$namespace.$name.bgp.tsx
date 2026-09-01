@@ -1,8 +1,9 @@
 import { Alert, Anchor, Code, Group, SimpleGrid, Stack, Text } from "@mantine/core";
 import { Link, useRouteLoaderData } from "react-router";
 import type { loader as detailLoader } from "./routers.$cluster.$namespace.$name";
-import { CopyableValue, DetailField, DetailSection, StatusBadge } from "~/ui";
+import { CopyableValue, DetailField, DetailSection } from "~/ui";
 import { detailTabPath, routerPath } from "~/lib/format";
+import { BGPNeighborGraph } from "~/vpcs/bgp-graph";
 
 const LAYOUT_ID = "routes/routers.$cluster.$namespace.$name";
 
@@ -18,10 +19,14 @@ export default function RouterBGPTab() {
         {bgp?.enabled ? (
           <Stack gap="sm">
             <Text size="sm" c="dimmed">
-              Sessions are compiled from this router&apos;s ASN + import
-              allow-list, RouterAttachment listen-ranges, and TransitGateway
-              eBGP. FRR config is not on the CR. Enable or change knobs in{" "}
-              <Anchor component={Link} to={detailTabPath(routerPath(router), "yaml")} size="sm">
+              Sessions are compiled from this router&apos;s ASN + import allow-list,
+              RouterAttachment listen-ranges, and TransitGateway eBGP. FRR config is not
+              on the CR. Enable or change knobs in{" "}
+              <Anchor
+                component={Link}
+                to={detailTabPath(routerPath(router), "yaml")}
+                size="sm"
+              >
                 YAML
               </Anchor>
               .
@@ -33,9 +38,7 @@ export default function RouterBGPTab() {
               />
               <DetailField
                 label="Router ID"
-                value={
-                  bgp.routerId ? <CopyableValue value={bgp.routerId} /> : "—"
-                }
+                value={bgp.routerId ? <CopyableValue value={bgp.routerId} /> : "—"}
               />
               <DetailField
                 label="Sessions"
@@ -70,61 +73,31 @@ export default function RouterBGPTab() {
           </Stack>
         ) : (
           <Text size="sm" c="dimmed">
-            BGP is off. Set <Code>spec.bgp</Code> (ASN + import prefixes) on
-            this Router and <Code>spec.bgp</Code> on attachments / the transit
-            gateway. Static TGW prefixes and Tailscale extraRoutes stay
-            independent — BGP locality is fabric-internal; Tailscale is an
-            ingress pin.
+            BGP is off. Set <Code>spec.bgp</Code> (ASN + import prefixes) on this Router
+            and <Code>spec.bgp</Code> on attachments / the transit gateway. Static TGW
+            prefixes and Tailscale extraRoutes stay independent — BGP locality is
+            fabric-internal; Tailscale is an ingress pin.
           </Text>
         )}
       </DetailSection>
 
       {bgp?.enabled ? (
-        <DetailSection title="Neighbors">
+        <DetailSection title="Sessions">
           {(bgp.neighbors ?? []).length === 0 ? (
             <Text size="sm" c="dimmed">
-              No compiled sessions yet. Enable <Code>RouterAttachment.spec.bgp</Code>{" "}
-              for a VPC listen-range, and/or <Code>TransitGateway.spec.bgp.enabled</Code>{" "}
-              for eBGP to other region routers.
+              No compiled sessions yet. Enable <Code>RouterAttachment.spec.bgp</Code> for
+              a VPC listen-range, and/or <Code>TransitGateway.spec.bgp.enabled</Code> for
+              eBGP to other region routers.
             </Text>
           ) : (
-            <Stack gap={6}>
-              {(bgp.neighbors ?? []).map((n) => (
-                <Group key={n.name} gap="sm" justify="space-between">
-                  <Group gap="sm">
-                    <Code>{n.name}</Code>
-                    {n.peerAddress ? (
-                      <Text size="sm" c="dimmed">
-                        {n.peerAddress}
-                      </Text>
-                    ) : null}
-                  </Group>
-                  <Group gap="sm">
-                    <Text size="sm" c="dimmed">
-                      {n.prefixesReceived ?? 0} pfx
-                    </Text>
-                    <StatusBadge status={n.state || "Idle"} />
-                  </Group>
-                </Group>
-              ))}
-            </Stack>
+            <BGPNeighborGraph
+              routerName={router.name}
+              asn={bgp.asn}
+              routerId={bgp.routerId}
+              neighbors={bgp.neighbors ?? []}
+              prefixes={bgp.prefixes ?? []}
+            />
           )}
-        </DetailSection>
-      ) : null}
-
-      {bgp?.enabled && (bgp.prefixes ?? []).length > 0 ? (
-        <DetailSection title="Learned prefixes">
-          <Stack gap={6}>
-            {(bgp.prefixes ?? []).map((p) => (
-              <Group key={p.cidr} gap="sm" justify="space-between">
-                <Code>{p.cidr}</Code>
-                <Text size="sm" c="dimmed">
-                  {(p.nextHops ?? []).join(", ") || "—"}
-                  {p.path ? `  AS ${p.path}` : ""}
-                </Text>
-              </Group>
-            ))}
-          </Stack>
         </DetailSection>
       ) : null}
     </Stack>

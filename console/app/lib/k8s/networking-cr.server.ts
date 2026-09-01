@@ -139,6 +139,9 @@ export type RouterBGPStatus = {
     state?: string;
     peerAddress?: string;
     prefixesReceived?: number;
+    prefixesAdvertised?: number;
+    advertised?: string[];
+    received?: string[];
   }>;
   prefixes?: Array<{
     cidr?: string;

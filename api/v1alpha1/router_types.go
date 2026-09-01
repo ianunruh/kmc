@@ -379,9 +379,11 @@ type RouterTransitStatus struct {
 	Peers []RouterTransitPeerStatus `json:"peers,omitempty"`
 }
 
-// RouterBGPNeighborStatus is one compiled session as reported by the agent.
+// RouterBGPNeighborStatus is one FRR session as reported by the agent.
+// VPC listen-range policy neighbors expand to one entry per speaker IP.
 type RouterBGPNeighborStatus struct {
-	// Policy neighbor name (vpc:<ns>/<att> or tgw:<gw>/<att>).
+	// Policy neighbor name (vpc:<ns>/<att> or tgw:<gw>/<att>). Shared by
+	// every speaker in a listen-range; distinguish those by peerAddress.
 	// +optional
 	Name string `json:"name,omitempty"`
 
@@ -393,9 +395,25 @@ type RouterBGPNeighborStatus struct {
 	// +optional
 	PeerAddress string `json:"peerAddress,omitempty"`
 
-	// Prefixes received from this neighbor (summed for listen-range).
+	// Prefixes received from this peer. Listen-range speakers are one
+	// status entry each (not summed onto the compiled session).
 	// +optional
 	PrefixesReceived int32 `json:"prefixesReceived,omitempty"`
+
+	// Prefixes advertised to this peer.
+	// +optional
+	PrefixesAdvertised int32 `json:"prefixesAdvertised"`
+
+	// Advertised IPv4 prefixes (Adj-RIB-Out). Capped by the agent.
+	// Empty means the agent reported none (VPC listen-range is import-only).
+	// +optional
+	// +listType=atomic
+	Advertised []string `json:"advertised"`
+
+	// Received IPv4 prefixes accepted from this neighbor. Capped by the agent.
+	// +optional
+	// +listType=atomic
+	Received []string `json:"received"`
 }
 
 // RouterBGPPrefixStatus is one prefix in the loc-RIB.
@@ -428,7 +446,8 @@ type RouterBGPStatus struct {
 	// +optional
 	Summary string `json:"summary,omitempty"`
 
-	// Compiled neighbors with last-known session state.
+	// Compiled neighbors with last-known session state. Listen-range
+	// (VPC) sessions are one entry per speaker, not one per attachment.
 	// +optional
 	Neighbors []RouterBGPNeighborStatus `json:"neighbors,omitempty"`
 
