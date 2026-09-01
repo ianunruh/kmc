@@ -184,6 +184,49 @@ class TestBGPPrefixHelpers(unittest.TestCase):
         self.assertEqual(agent.safe_ipv4("not-an-ip"), "")
 
 
+class TestRenderFrrConf(unittest.TestCase):
+    def test_ebgp_and_listen_range_enable_ecmp(self) -> None:
+        conf = agent.render_frr_conf(
+            {
+                "asn": 65041,
+                "routerId": "10.70.0.2",
+                "neighbors": [
+                    {
+                        "name": "vpc:k8s-iad-a/iad-a",
+                        "kind": "listenRange",
+                        "range": "10.41.1.0/24",
+                        "peerASN": 65141,
+                        "import": ["10.50.0.0/24"],
+                        "export": [],
+                        "maxPrefix": 64,
+                        "updateSource": "10.41.1.1",
+                    },
+                    {
+                        "name": "tgw:lab/ord",
+                        "kind": "ebgp",
+                        "address": "10.70.0.1",
+                        "peerASN": 65040,
+                        "import": ["10.50.0.0/24"],
+                        "export": ["10.50.0.0/24"],
+                        "maxPrefix": 64,
+                        "updateSource": "10.70.0.2",
+                    },
+                ],
+            },
+            "kmc-k8s-lab-iad",
+        )
+        self.assertIn("router bgp 65041", conf)
+        self.assertIn("bgp router-id 10.70.0.2", conf)
+        self.assertIn("bgp bestpath as-path multipath-relax", conf)
+        self.assertIn("maximum-paths 32", conf)
+        self.assertIn("bgp listen range 10.41.1.0/24 peer-group", conf)
+        self.assertIn("neighbor 10.70.0.1 remote-as 65040", conf)
+        self.assertIn("neighbor 10.70.0.1 update-source 10.70.0.2", conf)
+        self.assertIn('neighbor 10.70.0.1 description "tgw:lab/ord"', conf)
+        self.assertIn("ip prefix-list PL-DENY-ALL seq 5 deny any", conf)
+        self.assertIn("le 32", conf)
+
+
 class TestTailscaleUpArgv(unittest.TestCase):
     def test_passes_auth_key_flag(self) -> None:
         args = agent.tailscale_up_argv(

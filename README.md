@@ -133,7 +133,7 @@ Controller flags for appliance cloud-init (pod NIC routes):
 --apiserver-url=https://…   # optional; default in-cluster
 ```
 
-**BGP** is compiled into `policy.json` the same way Tailscale is: CRs describe intent, the Router controller writes neighbors, the guest agent renders FRR (`zebra` + `bgpd`). There is no BGPPeer CR. Import prefixes are fail-closed (required; never accept the default route, cluster pod/service CIDRs, or attached VPC CIDRs). Static TGW aggregates stay on `ip route`; BGP carries more-specifics. Tailscale `extraRoutes` can pin a covering prefix for laptop ingress — KMC does not advertise learned /32s into the tailnet.
+**BGP** is compiled into `policy.json` the same way Tailscale is: CRs describe intent, the Router controller writes neighbors, the guest agent renders FRR (`zebra` + `bgpd`). There is no BGPPeer CR. Import prefixes are fail-closed (required; never accept the default route, cluster pod/service CIDRs, or attached VPC CIDRs). Static TGW aggregates stay on `ip route`; BGP carries more-specifics. FRR `multipath-relax` plus `maximum-paths 32` installs eBGP ECMP (same-region speakers with distinct ASNs, or equal-length TGW paths). Tailscale `extraRoutes` can pin a covering prefix for laptop ingress — KMC does not advertise learned /32s into the tailnet.
 
 Examples:
 

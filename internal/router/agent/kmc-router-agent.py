@@ -1514,7 +1514,12 @@ def render_frr_conf(bgp: dict[str, Any], hostname: str) -> str:
         " no bgp default ipv4-unicast",
         " bgp bestpath as-path multipath-relax",
     ]
-    af_lines: list[str] = [" address-family ipv4 unicast"]
+    # multipath-relax equalizes eBGP paths with different AS_PATH; without
+    # maximum-paths FRR still installs only one next-hop (default 1).
+    af_lines: list[str] = [
+        " address-family ipv4 unicast",
+        "  maximum-paths 32",
+    ]
     seen_ident: set[str] = set()
     deny_all = False
 
