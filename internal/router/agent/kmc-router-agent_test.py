@@ -37,6 +37,28 @@ class TestPickPodIface(unittest.TestCase):
         self.assertEqual(got, "enp1s0")
 
 
+class TestPodIsolationPlan(unittest.TestCase):
+    def test_drops_masquerade_clears_hotplugged_vpc(self) -> None:
+        ifaces = [
+            ("enp11s0", "9e:70:9b:21:d4:37", ["10.41.3.1/24"]),
+            ("enp1s0", "2a:15:b4:51:6b:2b", ["10.0.2.2/24"]),
+            ("enp4s0", "4a:e7:8c:51:19:cf", ["10.41.1.1/24"]),
+        ]
+        skip = {"4a:e7:8c:51:19:cf", "9e:70:9b:21:d4:37"}
+        drop, clear = agent.pod_isolation_plan(ifaces, skip)
+        self.assertEqual(drop, "enp1s0")
+        self.assertEqual(set(clear), {"enp11s0", "enp4s0"})
+
+    def test_no_drop_when_masquerade_missing(self) -> None:
+        ifaces = [
+            ("enp11s0", "9e:70:9b:21:d4:37", ["10.41.3.1/24"]),
+        ]
+        skip = {"9e:70:9b:21:d4:37"}
+        drop, clear = agent.pod_isolation_plan(ifaces, skip)
+        self.assertIsNone(drop)
+        self.assertEqual(clear, ["enp11s0"])
+
+
 class TestPolicyMultusMacs(unittest.TestCase):
     def test_collects_vpc_external_transit(self) -> None:
         doc = {

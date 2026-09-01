@@ -34,7 +34,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-AGENT_VERSION = "18"
+AGENT_VERSION = "19"
 
 ENV_FILE = os.environ.get("KMC_ENV_FILE", "/etc/kmc/router-agent.env")
 STATE_DIR = Path(os.environ.get("KMC_STATE_DIR", "/var/lib/kmc"))
@@ -280,6 +280,74 @@ def pick_pod_iface_from(
             continue
         return name
     return None
+
+
+def pod_isolation_plan(
+    ifaces: list[tuple[str, str, list[str]]],
+    skip_macs: set[str],
+    *,
+    masquerade_prefix: str = KUBE_MASQUERADE_PREFIX,
+) -> tuple[str | None, list[str]]:
+    """Return (masquerade iface to DROP, policy Multus ifaces to un-DROP).
+
+    Isolation is only applied when the masquerade NIC is identified by
+    address. A hotplugged VPC (enp11s0 before enp1s0) must never be
+    treated as POD_IF — stale per-boot scripts did that and blackholed
+    transit to that VPC.
+    """
+    skip = {m.strip().lower() for m in skip_macs if m}
+    pod: str | None = None
+    for name, _mac, cidrs in ifaces:
+        if name in SKIP_POD_IFACES:
+            continue
+        for c in cidrs:
+            host = str(c).split("/")[0].strip()
+            if host.startswith(masquerade_prefix):
+                pod = name
+                break
+        if pod:
+            break
+    clear: list[str] = []
+    for name, mac, _cidrs in ifaces:
+        if name in SKIP_POD_IFACES:
+            continue
+        if str(mac or "").strip().lower() not in skip:
+            continue
+        if pod is not None and name == pod:
+            continue
+        clear.append(name)
+    return pod, clear
+
+
+def _forward_drop_exists(iface: str, direction: str) -> bool:
+    return (
+        iptables(
+            "-C", "FORWARD", direction, iface, "-j", "DROP", check=False
+        ).returncode
+        == 0
+    )
+
+
+def ensure_pod_forward_isolation(doc: dict[str, Any]) -> None:
+    """Keep FORWARD DROP on the masquerade NIC; strip it from Multus NICs.
+
+    Cloud-init per-boot isolation is one-shot and can land on a hotplugged
+    VPC. Reconcile every apply so transit to that VPC recovers.
+    """
+    drop, clear = pod_isolation_plan(list_net_ifaces(), policy_multus_macs(doc))
+    for iface in clear:
+        for direction in ("-i", "-o"):
+            while _forward_drop_exists(iface, direction):
+                iptables(
+                    "-D", "FORWARD", direction, iface, "-j", "DROP", check=False
+                )
+                log(f"cleared FORWARD DROP {direction} {iface}")
+    if not drop:
+        return
+    for direction in ("-i", "-o"):
+        if not _forward_drop_exists(drop, direction):
+            iptables("-I", "FORWARD", "1", direction, drop, "-j", "DROP")
+            log(f"isolated pod NIC FORWARD {direction} {drop}")
 
 
 def tailscale_up_argv(
@@ -2435,6 +2503,8 @@ def apply_policy(doc: dict[str, Any]) -> tuple[str, str, str]:
     # Enable forwarding between private interfaces (multi-VPC) + external
     run(["sysctl", "-w", "net.ipv4.ip_forward=1"], check=False)
     run(["sysctl", "-w", "net.ipv4.conf.all.rp_filter=2"], check=False)
+    # Before VPC FORWARD ACCEPTs: undo stale per-boot DROP on a hotplugged NIC.
+    ensure_pod_forward_isolation(doc)
 
     active_vpcs: set[str] = set()
     private_ifaces: list[str] = []

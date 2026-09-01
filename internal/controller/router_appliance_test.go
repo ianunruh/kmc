@@ -95,6 +95,9 @@ func TestBuildRouterCloudInit_PrefersMasqueradeNIC(t *testing.T) {
 		`inet 10.0.2.`,
 		`CLUSTER_CIDRS="10.19.0.0/16 10.20.0.0/16"`,
 		`ip route replace "$cidr" via "$POD_GW" dev "$POD_IF"`,
+		`if ! is_known_mac "$POD_IF"; then`,
+		`iptables -D FORWARD -i "$iface" -j DROP 2>/dev/null || true`,
+		`break 2`,
 	} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("cloud-init missing %q", want)
