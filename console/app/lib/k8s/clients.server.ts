@@ -1,6 +1,7 @@
 import * as http from "node:http";
 import * as https from "node:https";
 import * as k8s from "@kubernetes/client-node";
+import { getGlobalDispatcher, type Dispatcher } from "undici";
 import type { ClusterId } from "~/lib/types";
 import { getActor, type Actor } from "~/lib/auth/actor.server";
 import { getAuthMode } from "~/lib/auth/mode.server";
@@ -81,8 +82,8 @@ function loadFromPlatformSa(cluster: ClusterId): k8s.KubeConfig {
 
 /**
  * Fetch / node-fetch collapse repeated headers into a single comma-joined
- * value. The apiserver requires *repeated* Impersonate-Group headers, which
- * only Node's http(s).request does correctly with string[] values.
+ * value. The apiserver requires *repeated* Impersonate-Group headers, so the
+ * Undici transport below supplies a raw alternating name/value header list.
  *
  * Custom HTTP library used by typed API clients (CustomObjectsApi, etc.).
  */
@@ -104,57 +105,56 @@ function nodeHttpLibrary(): ReturnType<typeof k8s.wrapHttpLibrary> {
 
 async function sendK8sRequest(request: k8s.RequestContext): Promise<k8s.ResponseContext> {
   const url = new URL(request.getUrl());
-  const method = request.getHttpMethod().toString();
+  const method = request.getHttpMethod();
   const body = request.getBody();
-  const agent = request.getAgent() as http.Agent | https.Agent | undefined;
-
-  const outgoing: http.OutgoingHttpHeaders = {};
+  const outgoing: string[] = [];
   for (const [key, value] of Object.entries(request.getHeaders())) {
     if (value == null) continue;
-    // Preserve string[] so Node emits repeated headers (Impersonate-Group)
-    outgoing[key] = value as string | string[] | number;
+    // Preserve string[] so Undici emits repeated Impersonate-Group headers.
+    if (Array.isArray(value)) {
+      for (const item of value) outgoing.push(key, item);
+    } else {
+      outgoing.push(key, value);
+    }
   }
 
-  const transport = url.protocol === "https:" ? https : http;
-  const opts: https.RequestOptions = {
-    protocol: url.protocol,
-    hostname: url.hostname,
-    port: url.port || undefined,
-    path: `${url.pathname}${url.search}`,
-    method,
-    headers: outgoing,
-    agent,
-  };
-
-  const res = await new Promise<http.IncomingMessage>((resolve, reject) => {
-    const req = transport.request(opts, resolve);
-    req.on("error", reject);
-    if (body != null && body !== "") {
-      if (typeof body === "string" || Buffer.isBuffer(body)) {
-        req.write(body);
-      } else {
-        req.write(String(body));
-      }
-    }
-    req.end();
+  const dispatcher = request.getDispatcher() ?? getGlobalDispatcher();
+  const requestBody =
+    body == null || body === ""
+      ? undefined
+      : body instanceof URLSearchParams
+        ? body.toString()
+        : (body as Dispatcher.DispatchOptions["body"]);
+  const response = await new Promise<Dispatcher.ResponseData>((resolve, reject) => {
+    dispatcher.request(
+      {
+        origin: url.origin,
+        path: `${url.pathname}${url.search}`,
+        method,
+        headers: outgoing,
+        body: requestBody,
+        signal: request.getSignal(),
+      },
+      (err, data) => {
+        if (err) reject(err);
+        else resolve(data);
+      },
+    );
   });
 
-  const chunks: Buffer[] = [];
-  for await (const chunk of res) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-  }
-  const buf = Buffer.concat(chunks);
+  const buf = Buffer.from(await response.body.arrayBuffer());
 
   const headers: { [key: string]: string } = {};
-  for (const [key, value] of Object.entries(res.headers)) {
+  for (const [key, value] of Object.entries(response.headers)) {
     if (value == null) continue;
     headers[key] = Array.isArray(value) ? value.join(", ") : value;
   }
 
-  return new k8s.ResponseContext(res.statusCode ?? 0, headers, {
-    text: async () => buf.toString("utf8"),
-    binary: async () => buf,
-  });
+  return new k8s.ResponseContext(
+    response.statusCode,
+    headers,
+    new k8s.SelfDecodingBody(Promise.resolve(buf)),
+  );
 }
 
 function apiConfiguration(
