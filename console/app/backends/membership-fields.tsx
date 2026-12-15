@@ -1,9 +1,4 @@
-import {
-  Alert,
-  MultiSelect,
-  Select,
-  Textarea,
-} from "@mantine/core";
+import { Alert, MultiSelect, Select, Textarea } from "@mantine/core";
 import type { ReactNode } from "react";
 import type { BackendMembershipMode } from "~/lib/types";
 
@@ -81,12 +76,7 @@ export function BackendMembershipFields({
   vmsLoading: boolean;
 }) {
   const selectData = vmSelectData(vmOptions);
-  const multus = multusWarningVms(
-    membershipMode,
-    vmOptions,
-    vmName,
-    vmNames,
-  );
+  const multus = multusWarningVms(membershipMode, vmOptions, vmName, vmNames);
 
   return (
     <>
@@ -111,9 +101,7 @@ export function BackendMembershipFields({
           value={vmName || null}
           error={vmNameError}
           onChange={(v) => onVmNameChange(v ?? "")}
-          nothingFoundMessage={
-            vmsLoading ? "Loading…" : "No VMs in this namespace"
-          }
+          nothingFoundMessage={vmsLoading ? "Loading…" : "No VMs in this namespace"}
         />
       )}
 
@@ -121,9 +109,7 @@ export function BackendMembershipFields({
         <MultiSelect
           label="Virtual machines"
           description="Stamps kmc.ianunruh.com/backend-group on each VM pod template. Running VMs may need a restart before endpoints appear."
-          placeholder={
-            namespace ? "Select one or more VMs" : "Select namespace first"
-          }
+          placeholder={namespace ? "Select one or more VMs" : "Select namespace first"}
           data={selectData}
           required
           searchable
@@ -131,9 +117,7 @@ export function BackendMembershipFields({
           value={vmNames}
           error={vmNamesError}
           onChange={onVmNamesChange}
-          nothingFoundMessage={
-            vmsLoading ? "Loading…" : "No VMs in this namespace"
-          }
+          nothingFoundMessage={vmsLoading ? "Loading…" : "No VMs in this namespace"}
         />
       )}
 
@@ -155,10 +139,9 @@ export function BackendMembershipFields({
           {multus.length === 1
             ? `${multus[0].name} has no pod/masquerade NIC.`
             : `${multus.length} selected VMs have no pod/masquerade NIC.`}{" "}
-          HTTP Route and Load Balancer select virt-launcher pod IPs only — traffic
-          will not reach Multus guest addresses. Dual-home the VM (include pod
-          network) before creating, or use Floating IP / Port Forward on the VPC
-          plane.
+          HTTP Route and Load Balancer select virt-launcher pod IPs only — traffic will
+          not reach Multus guest addresses. Dual-home the VM (include pod network) before
+          creating, or use Floating IP / Port Forward on the VPC plane.
         </Alert>
       )}
     </>

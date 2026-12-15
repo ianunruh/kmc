@@ -32,7 +32,7 @@ const pod: Resource = {
 const response = (items: Resource[], token = "") =>
   Response.json({ items, metadata: { continue: token } });
 
-test("inventory keeps capacity and pod request arithmetic within the worker pool", () => {
+void test("inventory keeps capacity and pod request arithmetic within the worker pool", () => {
   const c = emptyCluster("a", 0);
   const control = node("cp");
   control.metadata.labels!["node-role.kubernetes.io/control-plane"] = "";
@@ -60,7 +60,7 @@ test("inventory keeps capacity and pod request arithmetic within the worker pool
   assert.match(metricQueries(c).range.cpu!, /compute\\\\\.1/);
 });
 
-test("intentional shutdowns, paused guests and explicit ownership stay distinct", () => {
+void test("intentional shutdowns, paused guests and explicit ownership stay distinct", () => {
   const c = emptyCluster("a", 0);
   project(c, {
     VMs: [
@@ -111,7 +111,7 @@ test("intentional shutdowns, paused guests and explicit ownership stay distinct"
   assert(!JSON.stringify(c).includes("do-not-serialize"));
 });
 
-test("group pending pods under their Deployment through ReplicaSet controller references", () => {
+void test("group pending pods under their Deployment through ReplicaSet controller references", () => {
   const c = emptyCluster("a", 0);
   const pending: Resource = {
     metadata: {
@@ -141,7 +141,7 @@ test("group pending pods under their Deployment through ReplicaSet controller re
   assert.equal(c.counts.waiting, 2);
 });
 
-test("pagination follows opaque tokens and a failed page never yields partial inventory", async () => {
+void test("pagination follows opaque tokens and a failed page never yields partial inventory", async () => {
   const calls: string[] = [];
   const data = await inventory("a", async (path) => {
     calls.push(path);
@@ -169,7 +169,7 @@ test("pagination follows opaque tokens and a failed page never yields partial in
   );
 });
 
-test("forbidden nodes short circuit, monitoring access fails closed and unknown clusters are rejected", async () => {
+void test("forbidden nodes short circuit, monitoring access fails closed and unknown clusters are rejected", async () => {
   const blocked = await inventory("blocked", async (path) => {
     assert(path.startsWith(paths.Nodes));
     return new Response("", { status: 403 });
@@ -179,7 +179,8 @@ test("forbidden nodes short circuit, monitoring access fails closed and unknown 
     assert.equal(
       await canReadMonitoring(async (path, init) => {
         assert.equal(path, "/apis/authorization.k8s.io/v1/selfsubjectaccessreviews");
-        const target = JSON.parse(String(init?.body)).spec.resourceAttributes;
+        assert(typeof init?.body === "string");
+        const target = JSON.parse(init.body).spec.resourceAttributes;
         assert.equal(target.namespace, "monitoring");
         assert.equal(target.subresource, "proxy");
         return Response.json({ status: { allowed } });
@@ -199,7 +200,7 @@ test("forbidden nodes short circuit, monitoring access fails closed and unknown 
   );
 });
 
-test("same-name workers in different clusters stay distinct and missing samples cannot look idle", () => {
+void test("same-name workers in different clusters stay distinct and missing samples cannot look idle", () => {
   const a = emptyCluster("a", 0),
     b = emptyCluster("b", 0);
   for (const c of [a, b]) {
@@ -248,7 +249,7 @@ test("same-name workers in different clusters stay distinct and missing samples 
   assert.deepEqual(points.slice(0, 4), [null, 2, null, null]);
 });
 
-test("two alert names for one failed bond merge without hiding a second node", () => {
+void test("two alert names for one failed bond merge without hiding a second node", () => {
   const c = emptyCluster("a", 0);
   project(c, { Nodes: [node()] });
   const common = { master: "bond0", instance: "worker1", nodename: "compute.1" };
@@ -275,7 +276,7 @@ test("two alert names for one failed bond merge without hiding a second node", (
   );
 });
 
-test("partial Prometheus failure retains other time series and joins PVC samples by namespace", async (t) => {
+void test("partial Prometheus failure retains other time series and joins PVC samples by namespace", async (t) => {
   const c = emptyCluster("a", 0);
   c.sources.PVCs = "ok";
   project(c, {

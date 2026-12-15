@@ -1,29 +1,20 @@
-import {
-  Alert,
-  Button,
-  Select,
-  Stack,
-  Text,
-  TextInput,
-} from "@mantine/core";
+import { Alert, Button, Select, Stack, Text, TextInput } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { useEffect, useMemo } from "react";
 import { Link, redirect, useFetcher, useNavigation, useSubmit } from "react-router";
 import type { Route } from "./+types/object-storage.create";
+import { formText } from "~/lib/form";
 import { notifyActionError } from "~/lib/action-feedback";
 import { FormActions, FormSection, PageHeader } from "~/ui";
 import { logServerError } from "~/lib/errors";
-import {
-  objectStoragePath,
-  validateDns1123Label,
-} from "~/lib/format";
+import { objectStoragePath, validateDns1123Label } from "~/lib/format";
 import { getSearchParam } from "~/lib/search-params";
 import { createObjectBucket } from "~/object-storage/object-storage.server";
 import {
   isObjectBucketStorageClass,
   pickDefaultObjectStorageClass,
 } from "~/object-storage/options";
-import { listClusters } from "~/vms/vms.server";
+import { listClusters } from "~/lib/k8s/cluster-health.server";
 import type { ClusterCatalog } from "~/lib/types";
 import { tracedLoader } from "~/lib/request-traces.server";
 
@@ -45,11 +36,11 @@ export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
 
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
-  const cluster = String(form.get("cluster") ?? "").trim();
-  const namespace = String(form.get("namespace") ?? "").trim();
-  const name = String(form.get("name") ?? "").trim();
-  const storageClass = String(form.get("storageClass") ?? "").trim();
-  const bucketName = String(form.get("bucketName") ?? "").trim() || undefined;
+  const cluster = formText(form, "cluster").trim();
+  const namespace = formText(form, "namespace").trim();
+  const name = formText(form, "name").trim();
+  const storageClass = formText(form, "storageClass").trim();
+  const bucketName = formText(form, "bucketName").trim() || undefined;
 
   try {
     const created = await createObjectBucket({
@@ -108,8 +99,8 @@ export default function CreateObjectBucketPage({
 
   useEffect(() => {
     if (!form.values.cluster) return;
-    catalogFetcher.load(`/api/catalog/${form.values.cluster}`);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    void catalogFetcher.load(`/api/catalog/${form.values.cluster}`);
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [form.values.cluster]);
 
   useEffect(() => {
@@ -119,7 +110,7 @@ export default function CreateObjectBucketPage({
       const def = pickDefaultObjectStorageClass(catalog.storageClasses ?? []);
       if (def) form.setFieldValue("storageClass", def);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [catalogFetcher.data]);
 
   useEffect(() => {
@@ -134,9 +125,7 @@ export default function CreateObjectBucketPage({
     [catalog],
   );
   const storageOptions = useMemo(() => {
-    const buckets = (catalog?.storageClasses ?? []).filter(
-      isObjectBucketStorageClass,
-    );
+    const buckets = (catalog?.storageClasses ?? []).filter(isObjectBucketStorageClass);
     return buckets.map((sc) => ({
       value: sc.name,
       label: sc.isDefault ? `${sc.name} (default)` : sc.name,
@@ -144,7 +133,7 @@ export default function CreateObjectBucketPage({
   }, [catalog]);
 
   const onSubmit = form.onSubmit((values) => {
-    submit(
+    void submit(
       {
         cluster: values.cluster,
         namespace: values.namespace,
@@ -235,9 +224,9 @@ export default function CreateObjectBucketPage({
 
           <FormSection title="Defaults">
             <Text size="sm" c="dimmed">
-              Creates an ObjectBucketClaim with kmc ownership labels. When Bound,
-              a ConfigMap and Secret with the same name hold the S3 endpoint and
-              AWS-style access keys for in-cluster apps.
+              Creates an ObjectBucketClaim with kmc ownership labels. When Bound, a
+              ConfigMap and Secret with the same name hold the S3 endpoint and AWS-style
+              access keys for in-cluster apps.
             </Text>
           </FormSection>
 

@@ -17,6 +17,7 @@ import { IconKey, IconPlus, IconTrash } from "@tabler/icons-react";
 import { useMemo, useState } from "react";
 import { Link, useFetcher, useRevalidator } from "react-router";
 import type { Route } from "./+types/ssh-keys";
+import { formText } from "~/lib/form";
 import {
   notifyActionError,
   notifyActionSuccess,
@@ -76,11 +77,11 @@ export async function action({ request }: Route.ActionArgs) {
   }
 
   const form = await request.formData();
-  const intent = String(form.get("intent") ?? "");
+  const intent = formText(form, "intent");
 
   if (intent === "add") {
-    const name = String(form.get("name") ?? "");
-    const publicKey = String(form.get("publicKey") ?? "");
+    const name = formText(form, "name");
+    const publicKey = formText(form, "publicKey");
     try {
       await addSshKey(user, { name, publicKey });
       return { ok: true as const, intent };
@@ -90,7 +91,7 @@ export async function action({ request }: Route.ActionArgs) {
   }
 
   if (intent === "delete") {
-    const id = String(form.get("id") ?? "");
+    const id = formText(form, "id");
     try {
       await deleteSshKey(user, id);
       return { ok: true as const, intent };
@@ -110,17 +111,20 @@ export async function action({ request }: Route.ActionArgs) {
         results: [],
       };
     }
-    return runBulkAction(intent, targets, (t) => t.id, async (t) => {
-      await deleteSshKey(user, t.id);
-    });
+    return runBulkAction(
+      intent,
+      targets,
+      (t) => t.id,
+      async (t) => {
+        await deleteSshKey(user, t.id);
+      },
+    );
   }
 
   return { ok: false as const, error: `Unknown intent: ${intent}`, intent };
 }
 
-type ActionResult =
-  | { ok?: boolean; error?: string; intent?: string }
-  | BulkActionResult;
+type ActionResult = { ok?: boolean; error?: string; intent?: string } | BulkActionResult;
 
 export default function SshKeysPage({ loaderData }: Route.ComponentProps) {
   const { signedIn, keys, settingsCluster, listError } = loaderData;
@@ -164,7 +168,7 @@ export default function SshKeysPage({ loaderData }: Route.ComponentProps) {
       notifyBulkResult("deleted", data.summary, data.results);
       clear();
       setBulkDeleteOpen(false);
-      revalidator.revalidate();
+      void revalidator.revalidate();
       return;
     }
     if (data.error) {
@@ -178,14 +182,14 @@ export default function SshKeysPage({ loaderData }: Route.ComponentProps) {
         notifyActionSuccess("SSH key deleted", "Removed from your library");
         setDeleteTarget(null);
       }
-      revalidator.revalidate();
+      void revalidator.revalidate();
     }
   });
 
   const busy = fetcher.state !== "idle";
 
   const onAdd = form.onSubmit((values) => {
-    fetcher.submit(
+    void fetcher.submit(
       {
         intent: "add",
         name: values.name,
@@ -202,10 +206,7 @@ export default function SshKeysPage({ loaderData }: Route.ComponentProps) {
         description="Saved public keys for VM cloud-init. Select one when creating a VM."
         actions={
           signedIn ? (
-            <Button
-              leftSection={<IconPlus size={16} />}
-              onClick={() => setAddOpen(true)}
-            >
+            <Button leftSection={<IconPlus size={16} />} onClick={() => setAddOpen(true)}>
               Add key
             </Button>
           ) : null
@@ -272,10 +273,7 @@ export default function SshKeysPage({ loaderData }: Route.ComponentProps) {
                 emptyMessage="No SSH keys saved yet. Add a public key to select it when creating VMs."
               >
                 {keys.map((key) => (
-                  <Table.Tr
-                    key={key.id}
-                    bg={isSelected(key.id) ? "dark.7" : undefined}
-                  >
+                  <Table.Tr key={key.id} bg={isSelected(key.id) ? "dark.7" : undefined}>
                     <Table.Td w={40}>
                       <Checkbox
                         aria-label={`Select ${key.name}`}
@@ -366,7 +364,10 @@ export default function SshKeysPage({ loaderData }: Route.ComponentProps) {
               >
                 Cancel
               </Button>
-              <Button type="submit" loading={busy && fetcher.formData?.get("intent") === "add"}>
+              <Button
+                type="submit"
+                loading={busy && fetcher.formData?.get("intent") === "add"}
+              >
                 Save key
               </Button>
             </Group>
@@ -379,7 +380,7 @@ export default function SshKeysPage({ loaderData }: Route.ComponentProps) {
         onClose={() => setDeleteTarget(null)}
         onConfirm={() => {
           if (!deleteTarget) return;
-          fetcher.submit(
+          void fetcher.submit(
             { intent: "delete", id: deleteTarget.id },
             { method: "post" },
           );
@@ -402,12 +403,10 @@ export default function SshKeysPage({ loaderData }: Route.ComponentProps) {
         loading={busy}
         onClose={() => setBulkDeleteOpen(false)}
         onConfirm={() => {
-          fetcher.submit(
+          void fetcher.submit(
             {
               intent: "bulk-delete",
-              targets: bulkTargetsJson(
-                selectedKeys.map((key) => ({ id: key.id })),
-              ),
+              targets: bulkTargetsJson(selectedKeys.map((key) => ({ id: key.id }))),
             },
             { method: "post" },
           );

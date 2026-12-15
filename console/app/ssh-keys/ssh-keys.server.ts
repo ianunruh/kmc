@@ -111,7 +111,12 @@ function parseKeys(cm: V1ConfigMap | null): SshKey[] {
       const publicKey = typeof rec.publicKey === "string" ? rec.publicKey : "";
       const createdAt = typeof rec.createdAt === "string" ? rec.createdAt : "";
       if (!id || !name || !publicKey) continue;
-      out.push({ id, name, publicKey, createdAt: createdAt || new Date(0).toISOString() });
+      out.push({
+        id,
+        name,
+        publicKey,
+        createdAt: createdAt || new Date(0).toISOString(),
+      });
     }
     return out;
   } catch {
@@ -141,9 +146,7 @@ function isApiCode(err: unknown, code: number): boolean {
   return msg.includes(String(code));
 }
 
-async function readConfigMap(
-  name: string,
-): Promise<V1ConfigMap | null> {
+async function readConfigMap(name: string): Promise<V1ConfigMap | null> {
   const { core } = getSettingsClusterClients();
   try {
     return await core.readNamespacedConfigMap({
@@ -288,10 +291,7 @@ export async function addSshKey(
   return { ...created, fingerprint: fingerprintPublicKey(created.publicKey) };
 }
 
-export async function deleteSshKey(
-  owner: SessionUser,
-  id: string,
-): Promise<void> {
+export async function deleteSshKey(owner: SessionUser, id: string): Promise<void> {
   if (!id.trim()) throw new Error("Key id is required");
 
   const name = configMapNameForOwner(owner.githubLogin);
@@ -334,9 +334,7 @@ export async function renameSshKey(
     const idx = current.findIndex((k) => k.id === id);
     if (idx < 0) throw new Error("SSH key not found");
     if (
-      current.some(
-        (k, i) => i !== idx && k.name.toLowerCase() === name.toLowerCase(),
-      )
+      current.some((k, i) => i !== idx && k.name.toLowerCase() === name.toLowerCase())
     ) {
       throw new Error(`A key named "${name}" already exists`);
     }

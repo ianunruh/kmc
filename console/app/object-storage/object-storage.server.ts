@@ -19,7 +19,7 @@ import {
 } from "~/lib/k8s/constants";
 import { assertVmNamespaceAllowed } from "~/lib/k8s/catalog.server";
 import { getClusterClients, getConfiguredContexts } from "~/lib/k8s/clients.server";
-import { listClusters } from "~/vms/vms.server";
+import { listClusters } from "~/lib/k8s/cluster-health.server";
 import { buildObjectBucketClaimManifest } from "./template.server";
 
 interface KubeObjectBucketClaim {
@@ -81,10 +81,7 @@ function deriveStatus(phase?: string): ObjectBucketStatus {
   return p;
 }
 
-function mapSummary(
-  cluster: ClusterId,
-  c: KubeObjectBucketClaim,
-): ObjectBucketSummary {
+function mapSummary(cluster: ClusterId, c: KubeObjectBucketClaim): ObjectBucketSummary {
   const phase = c.status?.phase ?? "";
   return {
     cluster,
@@ -93,9 +90,7 @@ function mapSummary(
     status: deriveStatus(phase),
     phase: phase || "Unknown",
     bucketName:
-      c.spec?.bucketName?.trim() ||
-      c.spec?.generateBucketName?.trim() ||
-      undefined,
+      c.spec?.bucketName?.trim() || c.spec?.generateBucketName?.trim() || undefined,
     storageClass: c.spec?.storageClassName,
     objectBucketName: c.spec?.objectBucketName,
     age: c.metadata?.creationTimestamp ?? "",
@@ -103,10 +98,7 @@ function mapSummary(
   };
 }
 
-function mapDetail(
-  cluster: ClusterId,
-  c: KubeObjectBucketClaim,
-): ObjectBucketDetail {
+function mapDetail(cluster: ClusterId, c: KubeObjectBucketClaim): ObjectBucketDetail {
   const summary = mapSummary(cluster, c);
   return {
     ...summary,
@@ -115,8 +107,7 @@ function mapDetail(
     annotations: Object.fromEntries(
       Object.entries(c.metadata?.annotations ?? {}).filter(
         ([k]) =>
-          !k.startsWith("kubectl.kubernetes.io/") &&
-          !k.startsWith("argocd.argoproj.io/"),
+          !k.startsWith("kubectl.kubernetes.io/") && !k.startsWith("argocd.argoproj.io/"),
       ),
     ),
     requestedBucketName: c.spec?.bucketName?.trim() || undefined,
@@ -124,9 +115,7 @@ function mapDetail(
   };
 }
 
-function decodeSecretData(
-  data?: Record<string, string>,
-): Record<string, string> {
+function decodeSecretData(data?: Record<string, string>): Record<string, string> {
   const out: Record<string, string> = {};
   if (!data) return out;
   for (const [key, value] of Object.entries(data)) {
@@ -140,10 +129,7 @@ function decodeSecretData(
   return out;
 }
 
-function buildEndpoint(
-  host?: string,
-  port?: string,
-): string | undefined {
+function buildEndpoint(host?: string, port?: string): string | undefined {
   const h = host?.trim();
   if (!h) return undefined;
   if (/^https?:\/\//i.test(h)) return h;
@@ -164,32 +150,23 @@ function mapCredentials(
   cmData: Record<string, string>,
   secretData: Record<string, string>,
 ): ObjectBucketCredentials {
-  const bucketHost =
-    cmData.BUCKET_HOST?.trim() || cmData.bucketHost?.trim() || undefined;
-  const bucketPort =
-    cmData.BUCKET_PORT?.trim() || cmData.bucketPort?.trim() || undefined;
-  const bucketName =
-    cmData.BUCKET_NAME?.trim() || cmData.bucketName?.trim() || undefined;
+  const bucketHost = cmData.BUCKET_HOST?.trim() || cmData.bucketHost?.trim() || undefined;
+  const bucketPort = cmData.BUCKET_PORT?.trim() || cmData.bucketPort?.trim() || undefined;
+  const bucketName = cmData.BUCKET_NAME?.trim() || cmData.bucketName?.trim() || undefined;
   return {
     secretName: claimName,
     configMapName: claimName,
     accessKeyId:
-      secretData.AWS_ACCESS_KEY_ID?.trim() ||
-      secretData.accessKeyId?.trim() ||
-      undefined,
+      secretData.AWS_ACCESS_KEY_ID?.trim() || secretData.accessKeyId?.trim() || undefined,
     secretAccessKey:
-      secretData.AWS_SECRET_ACCESS_KEY ||
-      secretData.secretAccessKey ||
-      undefined,
+      secretData.AWS_SECRET_ACCESS_KEY || secretData.secretAccessKey || undefined,
     bucketHost,
     bucketPort,
     bucketName,
     bucketRegion:
       cmData.BUCKET_REGION?.trim() || cmData.bucketRegion?.trim() || undefined,
     bucketSubRegion:
-      cmData.BUCKET_SUBREGION?.trim() ||
-      cmData.bucketSubRegion?.trim() ||
-      undefined,
+      cmData.BUCKET_SUBREGION?.trim() || cmData.bucketSubRegion?.trim() || undefined,
     endpoint: buildEndpoint(bucketHost, bucketPort),
   };
 }
@@ -205,11 +182,9 @@ async function loadCredentials(
 
   try {
     const [cm, secret] = await Promise.all([
-      core.readNamespacedConfigMap({ name: configMapName, namespace }).catch(
-        (err) => {
-          throw Object.assign(err, { _kind: "ConfigMap" as const });
-        },
-      ),
+      core.readNamespacedConfigMap({ name: configMapName, namespace }).catch((err) => {
+        throw Object.assign(err, { _kind: "ConfigMap" as const });
+      }),
       core.readNamespacedSecret({ name: secretName, namespace }).catch((err) => {
         throw Object.assign(err, { _kind: "Secret" as const });
       }),
@@ -347,10 +322,9 @@ export async function getObjectBucket(
     if (err instanceof Response) throw err;
     const msg = formatError(err);
     if (/not found|404/i.test(msg)) {
-      throw new Response(
-        `Object bucket ${namespace}/${name} not found on ${cluster}`,
-        { status: 404 },
-      );
+      throw new Response(`Object bucket ${namespace}/${name} not found on ${cluster}`, {
+        status: 404,
+      });
     }
     throw err;
   }

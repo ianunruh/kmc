@@ -9,24 +9,14 @@ import {
   StatusBadge,
   Table,
 } from "~/ui";
-import {
-  formatAge,
-  formatDateTime,
-  loadBalancersListPath,
-  vmPath,
-} from "~/lib/format";
-import {
-  formatLabelSelector,
-  membershipModeLabel,
-} from "~/backends/membership";
+import { formatAge, formatDateTime, loadBalancersListPath, vmPath } from "~/lib/format";
+import { formatLabelSelector, membershipModeLabel } from "~/backends/membership";
 import type { loader as detailLoader } from "./load-balancers.$cluster.$namespace.$name";
 
 const LAYOUT_ID = "routes/load-balancers.$cluster.$namespace.$name";
 
 export default function LoadBalancerOverviewTab() {
-  const data = useRouteLoaderData(LAYOUT_ID) as Awaited<
-    ReturnType<typeof detailLoader>
-  >;
+  const data = useRouteLoaderData(LAYOUT_ID) as Awaited<ReturnType<typeof detailLoader>>;
   const { lb } = data;
   const membership = lb.membership;
   const selectorText = formatLabelSelector(lb.selector);
@@ -42,10 +32,7 @@ export default function LoadBalancerOverviewTab() {
             <DetailField
               label="Cluster"
               value={
-                <ResourceLink
-                  to={loadBalancersListPath({ cluster: lb.cluster })}
-                  dimmed
-                >
+                <ResourceLink to={loadBalancersListPath({ cluster: lb.cluster })} dimmed>
                   {lb.cluster}
                 </ResourceLink>
               }
@@ -160,14 +147,11 @@ export default function LoadBalancerOverviewTab() {
       >
         {matchedVms.length === 0 ? (
           <Text size="sm" c="dimmed">
-            No VMs match the Service selector. Group members may need a restart
-            for virt-launcher pods to pick up labels.
+            No VMs match the Service selector. Group members may need a restart for
+            virt-launcher pods to pick up labels.
           </Text>
         ) : (
-          <ResourceTable
-            headers={["Name", "Status", "Network"]}
-            isEmpty={false}
-          >
+          <ResourceTable headers={["Name", "Status", "Network"]} isEmpty={false}>
             {matchedVms.map((vm) => (
               <Table.Tr key={vm.name}>
                 <Table.Td>
@@ -207,10 +191,7 @@ export default function LoadBalancerOverviewTab() {
             No ports
           </Text>
         ) : (
-          <ResourceTable
-            headers={["Name", "Port", "Target", "Protocol"]}
-            isEmpty={false}
-          >
+          <ResourceTable headers={["Name", "Port", "Target", "Protocol"]} isEmpty={false}>
             {lb.ports.map((p, i) => (
               <Table.Tr key={`${p.name ?? "port"}-${p.port}-${i}`}>
                 <Table.Td>

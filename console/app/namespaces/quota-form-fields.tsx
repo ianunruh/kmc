@@ -1,11 +1,4 @@
-import {
-  Checkbox,
-  NumberInput,
-  SimpleGrid,
-  Stack,
-  Text,
-  TextInput,
-} from "@mantine/core";
+import { Checkbox, NumberInput, SimpleGrid, Stack, Text, TextInput } from "@mantine/core";
 import type { UseFormReturnType } from "@mantine/form";
 import { isValidByteQuantity, isValidCpuQuantity } from "./quantity";
 
@@ -77,8 +70,7 @@ export function quotaLimitsFromForm(values: NamespaceQuotaFormValues) {
   const storage = values.storage.trim() || undefined;
   const vmsRaw = values.vms;
   const pvcsRaw = values.pvcs;
-  const vms =
-    vmsRaw === "" || vmsRaw == null ? undefined : Math.floor(Number(vmsRaw));
+  const vms = vmsRaw === "" || vmsRaw == null ? undefined : Math.floor(Number(vmsRaw));
   const pvcs =
     pvcsRaw === "" || pvcsRaw == null ? undefined : Math.floor(Number(pvcsRaw));
   return {
@@ -114,9 +106,7 @@ export function NamespaceQuotaFormFields({
           label="Set resource quotas"
           description="Creates a ResourceQuota (kmc-quota) enforcing hard limits for this project"
           checked={enabled}
-          onChange={(e) =>
-            form.setFieldValue("enableQuota", e.currentTarget.checked)
-          }
+          onChange={(e) => form.setFieldValue("enableQuota", e.currentTarget.checked)}
         />
       )}
       {enabled && (

@@ -19,8 +19,6 @@ export const loader = tracedLoader(async ({ params }: Route.LoaderArgs) => {
   return { events };
 });
 
-export default function PortForwardEventsTab({
-  loaderData,
-}: Route.ComponentProps) {
+export default function PortForwardEventsTab({ loaderData }: Route.ComponentProps) {
   return <EventsPanel events={loaderData.events} />;
 }

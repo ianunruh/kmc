@@ -14,6 +14,7 @@ import { IconDice, IconPlus } from "@tabler/icons-react";
 import { useEffect, useMemo } from "react";
 import { Link, redirect, useFetcher, useNavigation, useSubmit } from "react-router";
 import type { Route } from "./+types/dev-boxes.create";
+import { formText } from "~/lib/form";
 import { notifyActionError } from "~/lib/action-feedback";
 import { FormActions, FormSection, PageHeader } from "~/ui";
 import { logServerError } from "~/lib/errors";
@@ -24,7 +25,7 @@ import {
   instanceTypeSelectData,
   preferredInstanceTypeName,
 } from "~/instancetypes/options";
-import { listClusters } from "~/vms/vms.server";
+import { listClusters } from "~/lib/k8s/cluster-health.server";
 import { createDevBox } from "~/devboxes/devboxes.server";
 import { suggestDevBoxName } from "~/devboxes/names";
 import {
@@ -68,17 +69,17 @@ export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
 
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
-  const cluster = String(form.get("cluster") ?? "").trim();
-  const namespace = String(form.get("namespace") ?? "").trim();
-  const name = String(form.get("name") ?? "").trim();
-  const template = String(form.get("template") ?? "").trim();
-  const instanceType = String(form.get("instanceType") ?? "").trim();
-  const diskSize = String(form.get("diskSize") ?? "").trim();
-  const storageClass = String(form.get("storageClass") ?? "").trim() || undefined;
-  const sshKeyMode = String(form.get("sshKeyMode") ?? "paste").trim();
-  const savedSshKeyId = String(form.get("savedSshKeyId") ?? "").trim();
-  let sshPublicKey = String(form.get("sshPublicKey") ?? "").trim();
-  const repoUrl = String(form.get("repoUrl") ?? "").trim() || undefined;
+  const cluster = formText(form, "cluster").trim();
+  const namespace = formText(form, "namespace").trim();
+  const name = formText(form, "name").trim();
+  const template = formText(form, "template").trim();
+  const instanceType = formText(form, "instanceType").trim();
+  const diskSize = formText(form, "diskSize").trim();
+  const storageClass = formText(form, "storageClass").trim() || undefined;
+  const sshKeyMode = formText(form, "sshKeyMode", "paste").trim();
+  const savedSshKeyId = formText(form, "savedSshKeyId").trim();
+  let sshPublicKey = formText(form, "sshPublicKey").trim();
+  const repoUrl = formText(form, "repoUrl").trim() || undefined;
 
   const nameErr = validateDns1123Label(name);
   if (nameErr) return { error: `Name: ${nameErr}` };
@@ -174,8 +175,8 @@ export default function CreateDevBoxPage({
 
   useEffect(() => {
     if (!form.values.cluster) return;
-    catalogFetcher.load(`/api/catalog/${form.values.cluster}`);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    void catalogFetcher.load(`/api/catalog/${form.values.cluster}`);
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [form.values.cluster]);
 
   useEffect(() => {
@@ -196,7 +197,7 @@ export default function CreateDevBoxPage({
     if (!form.values.storageClass && catalog.defaultStorageClass) {
       form.setFieldValue("storageClass", catalog.defaultStorageClass);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [catalogFetcher.data]);
 
   useEffect(() => {
@@ -227,7 +228,7 @@ export default function CreateDevBoxPage({
     : DEVBOX_TEMPLATES["ubuntu-docker"];
 
   const onSubmit = form.onSubmit((values) => {
-    submit(
+    void submit(
       {
         cluster: values.cluster,
         namespace: values.namespace,

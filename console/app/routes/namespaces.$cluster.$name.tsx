@@ -1,28 +1,13 @@
-import {
-  Alert,
-  Anchor,
-  Badge,
-  Button,
-  Group,
-  Stack,
-  Title,
-} from "@mantine/core";
+import { Alert, Anchor, Badge, Button, Group, Stack, Title } from "@mantine/core";
 import { IconArrowLeft, IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
 import { Link, Outlet, redirect, useFetcher } from "react-router";
 import type { Route } from "./+types/namespaces.$cluster.$name";
-import {
-  ConfirmDeleteModal,
-  DetailTabs,
-  ResourceIdentity,
-} from "~/ui";
+import { formText } from "~/lib/form";
+import { ConfirmDeleteModal, DetailTabs, ResourceIdentity } from "~/ui";
 import { notifyActionError } from "~/lib/action-feedback";
 import { actionFailure } from "~/lib/errors";
-import {
-  detailTabPath,
-  namespacePath,
-  namespacesListPath,
-} from "~/lib/format";
+import { detailTabPath, namespacePath, namespacesListPath } from "~/lib/format";
 import { deleteNamespace, getNamespace } from "~/namespaces/namespaces.server";
 import { useFetcherResult } from "~/lib/use-fetcher-result";
 import { tracedLoader } from "~/lib/request-traces.server";
@@ -46,7 +31,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     return { ok: false, error: "Missing path params" };
   }
   const form = await request.formData();
-  const intent = String(form.get("intent") ?? "");
+  const intent = formText(form, "intent");
   if (intent !== "delete") {
     return { ok: false, error: `Unknown intent: ${intent}`, intent };
   }
@@ -90,10 +75,7 @@ export default function NamespaceDetailLayout({ loaderData }: Route.ComponentPro
             <Title order={2} size="h3">
               {ns.name}
             </Title>
-            <Badge
-              variant="light"
-              color={ns.phase === "Active" ? "teal" : "gray"}
-            >
+            <Badge variant="light" color={ns.phase === "Active" ? "teal" : "gray"}>
               {ns.phase}
             </Badge>
             {ns.managedByKmc && (
@@ -128,8 +110,8 @@ export default function NamespaceDetailLayout({ loaderData }: Route.ComponentPro
 
       {hasVms && (
         <Alert color="yellow" variant="light" title="VMs present">
-          Delete is blocked while {ns.vmCount} VirtualMachine(s) still exist in
-          this namespace. Stop and delete those VMs first.
+          Delete is blocked while {ns.vmCount} VirtualMachine(s) still exist in this
+          namespace. Stop and delete those VMs first.
         </Alert>
       )}
 
@@ -152,7 +134,7 @@ export default function NamespaceDetailLayout({ loaderData }: Route.ComponentPro
         loading={busy}
         onClose={() => setDeleteOpen(false)}
         onConfirm={() => {
-          fetcher.submit({ intent: "delete" }, { method: "post" });
+          void fetcher.submit({ intent: "delete" }, { method: "post" });
           setDeleteOpen(false);
         }}
       />

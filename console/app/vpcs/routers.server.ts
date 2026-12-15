@@ -1006,7 +1006,7 @@ export async function recreateRouterVm(input: RecreateRouterVmRequest): Promise<
     metadata: {
       ...existing.metadata,
       annotations: {
-        ...(existing.metadata?.annotations ?? {}),
+        ...existing.metadata?.annotations,
         [ROUTER_ANNOTATION_RECREATE_APPLIANCE]: recreateNonce,
       },
     },

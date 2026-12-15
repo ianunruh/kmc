@@ -3,12 +3,13 @@ import { useForm } from "@mantine/form";
 import { useEffect } from "react";
 import { Link, redirect, useNavigation, useSubmit } from "react-router";
 import type { Route } from "./+types/instancetypes.create";
+import { formText } from "~/lib/form";
 import { FormActions, FormSection, PageHeader } from "~/ui";
 import { notifyActionError } from "~/lib/action-feedback";
 import { logServerError } from "~/lib/errors";
 import { instanceTypePath, validateDns1123Label } from "~/lib/format";
 import { createClusterInstanceType } from "~/instancetypes/instancetypes.server";
-import { listClusters } from "~/vms/vms.server";
+import { listClusters } from "~/lib/k8s/cluster-health.server";
 import { tracedLoader } from "~/lib/request-traces.server";
 
 export function meta(_args: Route.MetaArgs) {
@@ -21,10 +22,10 @@ export const loader = tracedLoader(async () => {
 
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
-  const cluster = String(form.get("cluster") ?? "").trim();
-  const name = String(form.get("name") ?? "").trim();
+  const cluster = formText(form, "cluster").trim();
+  const name = formText(form, "name").trim();
   const cpu = Number(form.get("cpu") ?? 1);
-  const memory = String(form.get("memory") ?? "").trim();
+  const memory = formText(form, "memory").trim();
 
   try {
     await createClusterInstanceType({ cluster, name, cpu, memory });
@@ -67,7 +68,7 @@ export default function CreateInstanceTypePage({
   }, [actionData]);
 
   const onSubmit = form.onSubmit((values) => {
-    submit(
+    void submit(
       {
         cluster: values.cluster,
         name: values.name,

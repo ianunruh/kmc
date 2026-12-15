@@ -1,5 +1,7 @@
 import { formatError } from "~/lib/errors";
-import { canEditVmSpec } from "~/lib/format";
+import { canEditVmSpec, DNS1123_LABEL } from "~/lib/format";
+import { listClusters } from "~/lib/k8s/cluster-health.server";
+import { deleteDevBoxCompanions } from "~/devboxes/access.server";
 import type {
   AttachVmDiskRequest,
   AttachVmDiskResult,
@@ -19,13 +21,7 @@ import type {
   VmVolumeInfo,
 } from "~/lib/types";
 import { createVmDiskSource, VM_RUN_STRATEGIES } from "~/lib/types";
-import {
-  getClusterClients,
-  getConfiguredContexts,
-  httpErrorMessage,
-  k8sFetch,
-  probeReadyz,
-} from "~/lib/k8s/clients.server";
+import { getClusterClients, httpErrorMessage, k8sFetch } from "~/lib/k8s/clients.server";
 import type { KubeConfig } from "@kubernetes/client-node";
 import { assertVmNamespaceAllowed } from "~/lib/k8s/catalog.server";
 import {
@@ -73,7 +69,6 @@ import {
   MANAGED_BY_LABEL,
   REUSABLE_DV_PHASES,
 } from "~/lib/k8s/constants";
-import { DNS1123_LABEL } from "~/lib/format";
 import { addressFromIpv4Annotation } from "~/lib/ipam/cidr";
 import {
   getNamespacedCustomObject,
@@ -874,97 +869,15 @@ export async function getVm(
   return { ...detail, networks };
 }
 
-/** Collapse root+route probes and skip /readyz on rapid navigations. */
-const PROBE_CACHE_TTL_MS = 15_000;
-const PROBE_CACHE_FAILURE_TTL_MS = 5_000;
-
-type ProbeCacheEntry = {
-  expiresAt: number;
-  value?: ClusterInfo;
-  inflight?: Promise<ClusterInfo>;
-};
-
-const probeCache = new Map<ClusterId, ProbeCacheEntry>();
-
-function cloneClusterInfo(info: ClusterInfo): ClusterInfo {
-  return { ...info };
-}
-
-async function probeClusterUncached(id: ClusterId): Promise<ClusterInfo> {
-  try {
-    const { kc } = getClusterClients(id);
-    const probe = await probeReadyz(kc);
-    if (!probe.ok) {
-      return {
-        id,
-        reachable: false,
-        error: probe.error || "readyz failed",
-        latencyMs: probe.latencyMs,
-      };
-    }
-
-    return {
-      id,
-      reachable: true,
-      latencyMs: probe.latencyMs,
-    };
-  } catch (err) {
-    return {
-      id,
-      reachable: false,
-      error: err instanceof Error ? err.message : String(err),
-    };
-  }
-}
-
-async function probeCluster(id: ClusterId): Promise<ClusterInfo> {
-  const now = Date.now();
-  const hit = probeCache.get(id);
-  if (hit?.value && hit.expiresAt > now) {
-    return cloneClusterInfo(hit.value);
-  }
-  if (hit?.inflight) {
-    return hit.inflight.then(cloneClusterInfo);
-  }
-
-  const inflight = probeClusterUncached(id)
-    .then((value) => {
-      const ttl = value.reachable ? PROBE_CACHE_TTL_MS : PROBE_CACHE_FAILURE_TTL_MS;
-      probeCache.set(id, { expiresAt: Date.now() + ttl, value });
-      return value;
-    })
-    .catch((err) => {
-      const value: ClusterInfo = {
-        id,
-        reachable: false,
-        error: err instanceof Error ? err.message : String(err),
-      };
-      probeCache.set(id, {
-        expiresAt: Date.now() + PROBE_CACHE_FAILURE_TTL_MS,
-        value,
-      });
-      return value;
-    });
-
-  probeCache.set(id, { expiresAt: 0, inflight });
-  return inflight.then(cloneClusterInfo);
-}
-
-export async function listClusters(): Promise<ClusterInfo[]> {
-  const contexts = getConfiguredContexts();
-  return Promise.all(contexts.map(probeCluster));
-}
-
 export async function listVms(clusterFilter?: ClusterId): Promise<{
   items: VmSummary[];
   clusters: ClusterInfo[];
 }> {
   // Always probe every configured context so health + filter dropdowns stay complete
   // when `?cluster=` narrows which VMs are fetched.
-  const allContexts = getConfiguredContexts();
-  const clusters = await Promise.all(allContexts.map(probeCluster));
+  const clusters = await listClusters();
   const byId = new Map(clusters.map((c) => [c.id, c]));
-  const fetchIds = clusterFilter ? [clusterFilter] : allContexts;
+  const fetchIds = clusterFilter ? [clusterFilter] : clusters.map((c) => c.id);
   const items: VmSummary[] = [];
 
   await Promise.all(
@@ -1210,7 +1123,7 @@ export async function ensureRootDataVolumeFromImage(opts: {
           labels: {
             [MANAGED_BY_LABEL]: KMC_MANAGED_BY,
             "kubevirt.io/vm": name,
-            ...(opts.labels ?? {}),
+            ...opts.labels,
           },
         },
         spec: {
@@ -1979,7 +1892,7 @@ export async function createVm(input: CreateVmRequest): Promise<VmSummary> {
       labels: input.labels,
       annotations: {
         ...ownerAnn,
-        ...(input.annotations ?? {}),
+        ...input.annotations,
       },
       userDataSecretName: input.userDataSecretName,
     }) as {
@@ -1992,7 +1905,7 @@ export async function createVm(input: CreateVmRequest): Promise<VmSummary> {
     if (rootDiskSizeAnn) {
       body.metadata = body.metadata ?? {};
       body.metadata.annotations = {
-        ...(body.metadata.annotations ?? {}),
+        ...body.metadata.annotations,
         [KMC_ANN_DISK_SIZE]: rootDiskSizeAnn,
       };
     }
@@ -2079,7 +1992,7 @@ export async function claimVmOwner(input: {
   };
   body.metadata = body.metadata ?? {};
   body.metadata.annotations = {
-    ...(body.metadata.annotations ?? {}),
+    ...body.metadata.annotations,
     ...ownerAnnotation(login),
   };
 
@@ -2262,7 +2175,7 @@ function applyManualDomainResources(vm: KubeVm, cpuCores: number, memory: string
   domain.cpu = { cores: cpuCores };
   domain.resources = domain.resources ?? {};
   domain.resources.requests = {
-    ...(domain.resources.requests ?? {}),
+    ...domain.resources.requests,
     memory,
   };
 }
@@ -2563,10 +2476,9 @@ async function detachDataVolumeFromVm(opts: {
     }
 
     const { ownerReferences: _drop, ...metaRest } = dv.metadata ?? {};
-    void _drop;
 
     const nextLabels: Record<string, string> = {
-      ...(dv.metadata?.labels ?? {}),
+      ...dv.metadata?.labels,
       [KMC_LABEL_RETAINED_FROM_VM]: vmName,
       [MANAGED_BY_LABEL]: KMC_MANAGED_BY,
     };
@@ -2589,7 +2501,7 @@ async function detachDataVolumeFromVm(opts: {
           ownerReferences: [],
           labels: nextLabels,
           annotations: {
-            ...(dv.metadata?.annotations ?? {}),
+            ...dv.metadata?.annotations,
             [KMC_ANN_RETAINED_AT]: new Date().toISOString(),
           },
         },
@@ -2735,12 +2647,12 @@ async function stampDataVolumeAttachedToVm(opts: {
     })) as KubeDataVolumeForRetain;
 
     const labels: Record<string, string> = {
-      ...(dv.metadata?.labels ?? {}),
+      ...dv.metadata?.labels,
       [MANAGED_BY_LABEL]: KMC_MANAGED_BY,
       "kubevirt.io/vm": opts.vmName,
     };
     delete labels[KMC_LABEL_RETAINED_FROM_VM];
-    const annotations = { ...(dv.metadata?.annotations ?? {}) };
+    const annotations = { ...dv.metadata?.annotations };
     delete annotations[KMC_ANN_RETAINED_AT];
 
     await custom.replaceNamespacedCustomObject({
@@ -2863,7 +2775,6 @@ export async function deleteVm(
   }
 
   try {
-    const { deleteDevBoxCompanions } = await import("~/devboxes/access.server");
     await deleteDevBoxCompanions(cluster, namespace, name);
   } catch (err) {
     console.error("deleteVm companions:", formatError(err));
@@ -2929,7 +2840,7 @@ async function stampRetainedDataVolume(opts: {
 
     const { ownerReferences: owners, ...metaRest } = dv.metadata ?? {};
     const nextLabels: Record<string, string> = {
-      ...(dv.metadata?.labels ?? {}),
+      ...dv.metadata?.labels,
       [KMC_LABEL_RETAINED_FROM_VM]: vmName,
       [MANAGED_BY_LABEL]: KMC_MANAGED_BY,
     };
@@ -2953,7 +2864,7 @@ async function stampRetainedDataVolume(opts: {
           ownerReferences: owners ?? [],
           labels: nextLabels,
           annotations: {
-            ...(dv.metadata?.annotations ?? {}),
+            ...dv.metadata?.annotations,
             [KMC_ANN_RETAINED_AT]: new Date().toISOString(),
           },
         },

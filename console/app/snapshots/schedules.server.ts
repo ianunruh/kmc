@@ -34,8 +34,7 @@ export {
 } from "~/snapshots/schedule-constants";
 
 /** Standard 5-field cron (minute hour day-of-month month day-of-week). */
-const CRON_5_FIELD =
-  /^(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)$/;
+const CRON_5_FIELD = /^(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)$/;
 
 /** Policy document stored in the schedule ConfigMap. */
 export type SnapshotScheduleDoc = {
@@ -82,7 +81,11 @@ export function snapshotScheduleObjectNames(vmName: string): {
 
 function apiStatusCode(err: unknown): number | undefined {
   if (err && typeof err === "object") {
-    const o = err as { code?: unknown; statusCode?: unknown; response?: { statusCode?: unknown } };
+    const o = err as {
+      code?: unknown;
+      statusCode?: unknown;
+      response?: { statusCode?: unknown };
+    };
     const n = Number(o.code ?? o.statusCode ?? o.response?.statusCode);
     if (Number.isFinite(n) && n > 0) return n;
   }
@@ -243,7 +246,9 @@ export async function listVmSnapshotSchedules(
     if (want) {
       items = items.filter((s) => s.vmName === want);
     }
-    items.sort((a, b) => a.vmName.localeCompare(b.vmName) || a.name.localeCompare(b.name));
+    items.sort(
+      (a, b) => a.vmName.localeCompare(b.vmName) || a.name.localeCompare(b.name),
+    );
     return items;
   } catch (err) {
     throw new Error(formatError(err), { cause: err });
@@ -328,9 +333,7 @@ async function ensureScheduleRb(
       kind: "Role",
       name: names.role,
     },
-    subjects: [
-      { kind: "ServiceAccount", name: names.serviceAccount, namespace },
-    ],
+    subjects: [{ kind: "ServiceAccount", name: names.serviceAccount, namespace }],
   };
 
   try {
@@ -426,9 +429,7 @@ async function upsertCronJob(
   const version = "v1";
   const plural = "cronjobs";
 
-  const withResourceVersion = (
-    existing: unknown,
-  ): Record<string, unknown> => {
+  const withResourceVersion = (existing: unknown): Record<string, unknown> => {
     let rv: string | undefined;
     if (existing && typeof existing === "object" && "metadata" in existing) {
       const meta = (existing as { metadata?: unknown }).metadata;
@@ -548,9 +549,7 @@ export async function upsertVmSnapshotSchedule(
   const { core } = getClusterClients(input.cluster);
   const labels = scheduleLabels(doc.vmName, names.configMap);
 
-  let existing:
-    | Awaited<ReturnType<typeof core.readNamespacedConfigMap>>
-    | null = null;
+  let existing: Awaited<ReturnType<typeof core.readNamespacedConfigMap>> | null = null;
   try {
     existing = await core.readNamespacedConfigMap({
       name: names.configMap,
@@ -642,11 +641,7 @@ export async function upsertVmSnapshotSchedule(
   });
   await upsertCronJob(input.cluster, input.namespace, cronJobBody, names.cronJob);
 
-  const summary = await getVmSnapshotSchedule(
-    input.cluster,
-    input.namespace,
-    doc.vmName,
-  );
+  const summary = await getVmSnapshotSchedule(input.cluster, input.namespace, doc.vmName);
   if (!summary) {
     throw new Error("Schedule was written but could not be re-read");
   }
@@ -691,9 +686,7 @@ export async function deleteVmSnapshotSchedule(
   await ignore(() =>
     core.deleteNamespacedConfigMap({ name: names.configMap, namespace }),
   );
-  await ignore(() =>
-    rbac.deleteNamespacedRoleBinding({ name: names.role, namespace }),
-  );
+  await ignore(() => rbac.deleteNamespacedRoleBinding({ name: names.role, namespace }));
   await ignore(() => rbac.deleteNamespacedRole({ name: names.role, namespace }));
   await ignore(() =>
     core.deleteNamespacedServiceAccount({
@@ -702,4 +695,3 @@ export async function deleteVmSnapshotSchedule(
     }),
   );
 }
-

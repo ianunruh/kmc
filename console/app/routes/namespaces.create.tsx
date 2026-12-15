@@ -3,6 +3,7 @@ import { useForm } from "@mantine/form";
 import { useEffect } from "react";
 import { Link, redirect, useNavigation, useSubmit } from "react-router";
 import type { Route } from "./+types/namespaces.create";
+import { formText } from "~/lib/form";
 import { FormActions, FormSection, PageHeader } from "~/ui";
 import { notifyActionError } from "~/lib/action-feedback";
 import { logServerError } from "~/lib/errors";
@@ -16,7 +17,7 @@ import {
   validateQuotaFormFields,
   type NamespaceQuotaFormValues,
 } from "~/namespaces/quota-form-fields";
-import { listClusters } from "~/vms/vms.server";
+import { listClusters } from "~/lib/k8s/cluster-health.server";
 import { tracedLoader } from "~/lib/request-traces.server";
 
 export function meta(_args: Route.MetaArgs) {
@@ -29,22 +30,22 @@ export const loader = tracedLoader(async () => {
 
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
-  const cluster = String(form.get("cluster") ?? "").trim();
-  const name = String(form.get("name") ?? "").trim();
-  const enableQuota = String(form.get("enableQuota") ?? "") === "true";
+  const cluster = formText(form, "cluster").trim();
+  const name = formText(form, "name").trim();
+  const enableQuota = formText(form, "enableQuota") === "true";
 
   try {
     const quota = enableQuota
       ? {
-          cpu: String(form.get("cpu") ?? "").trim() || undefined,
-          memory: String(form.get("memory") ?? "").trim() || undefined,
-          storage: String(form.get("storage") ?? "").trim() || undefined,
+          cpu: formText(form, "cpu").trim() || undefined,
+          memory: formText(form, "memory").trim() || undefined,
+          storage: formText(form, "storage").trim() || undefined,
           vms: (() => {
-            const raw = String(form.get("vms") ?? "").trim();
+            const raw = formText(form, "vms").trim();
             return raw === "" ? undefined : Number(raw);
           })(),
           pvcs: (() => {
-            const raw = String(form.get("pvcs") ?? "").trim();
+            const raw = formText(form, "pvcs").trim();
             return raw === "" ? undefined : Number(raw);
           })(),
         }
@@ -111,7 +112,7 @@ export default function CreateNamespacePage({
       if (limits.vms != null) fd.set("vms", String(limits.vms));
       if (limits.pvcs != null) fd.set("pvcs", String(limits.pvcs));
     }
-    submit(fd, { method: "post" });
+    void submit(fd, { method: "post" });
   });
 
   return (

@@ -43,19 +43,14 @@ export default function PortForwardOverviewTab() {
             />
             <DetailField
               label="Programmed"
-              value={
-                pf.programmed == null ? "—" : pf.programmed ? "Yes" : "No"
-              }
+              value={pf.programmed == null ? "—" : pf.programmed ? "Yes" : "No"}
             />
             <DetailField label="Age" value={formatAge(pf.age)} />
             <DetailField label="Created" value={formatDateTime(pf.age)} />
             <DetailField
               label="Cluster"
               value={
-                <ResourceLink
-                  to={portForwardsListPath({ cluster: pf.cluster })}
-                  dimmed
-                >
+                <ResourceLink to={portForwardsListPath({ cluster: pf.cluster })} dimmed>
                   {pf.cluster}
                 </ResourceLink>
               }
@@ -75,10 +70,7 @@ export default function PortForwardOverviewTab() {
               }
             />
             <DetailField label="Name" value={<Code>{pf.name}</Code>} />
-            <DetailField
-              label="UID"
-              value={pf.uid ? <Code>{pf.uid}</Code> : "—"}
-            />
+            <DetailField label="UID" value={pf.uid ? <Code>{pf.uid}</Code> : "—"} />
           </SimpleGrid>
         </DetailSection>
 
@@ -164,23 +156,15 @@ export default function PortForwardOverviewTab() {
             />
             <DetailField
               label="Agent"
-              value={
-                pf.agentStatus ? <StatusBadge status={pf.agentStatus} /> : "—"
-              }
+              value={pf.agentStatus ? <StatusBadge status={pf.agentStatus} /> : "—"}
             />
             <DetailField
               label="Agent heartbeat"
-              value={
-                pf.agentHeartbeatAt
-                  ? formatDateTime(pf.agentHeartbeatAt)
-                  : "—"
-              }
+              value={pf.agentHeartbeatAt ? formatDateTime(pf.agentHeartbeatAt) : "—"}
             />
             <DetailField
               label="Policy ConfigMap"
-              value={
-                pf.policyConfigMap ? <Code>{pf.policyConfigMap}</Code> : "—"
-              }
+              value={pf.policyConfigMap ? <Code>{pf.policyConfigMap}</Code> : "—"}
             />
             {pf.observedGeneration != null ? (
               <DetailField
@@ -190,9 +174,9 @@ export default function PortForwardOverviewTab() {
             ) : null}
           </SimpleGrid>
           <Text size="sm" c="dimmed" mt="sm">
-            Port forwards share a public address (router primary or a held floating
-            IP) without claiming a full 1:1 floating IP for the target VM. The router
-            agent programs DNAT when Ready.
+            Port forwards share a public address (router primary or a held floating IP)
+            without claiming a full 1:1 floating IP for the target VM. The router agent
+            programs DNAT when Ready.
           </Text>
         </DetailSection>
       </SimpleGrid>

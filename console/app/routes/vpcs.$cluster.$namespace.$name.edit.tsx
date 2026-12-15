@@ -12,6 +12,7 @@ import { useForm } from "@mantine/form";
 import { useEffect } from "react";
 import { Link, redirect, useNavigation, useSubmit } from "react-router";
 import type { Route } from "./+types/vpcs.$cluster.$namespace.$name.edit";
+import { formText } from "~/lib/form";
 import { FormActions, FormSection, PageHeader } from "~/ui";
 import { notifyActionError } from "~/lib/action-feedback";
 import { logServerError } from "~/lib/errors";
@@ -39,15 +40,11 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 
   const form = await request.formData();
-  const description = String(form.get("description") ?? "").trim() || undefined;
-  const enableIpam = String(form.get("enableIpam") ?? "") === "true";
-  const cidr = enableIpam
-    ? String(form.get("cidr") ?? "").trim() || undefined
-    : undefined;
-  const gateway = enableIpam
-    ? String(form.get("gateway") ?? "").trim() || undefined
-    : undefined;
-  const dnsRaw = enableIpam ? String(form.get("dns") ?? "").trim() : "";
+  const description = formText(form, "description").trim() || undefined;
+  const enableIpam = formText(form, "enableIpam") === "true";
+  const cidr = enableIpam ? formText(form, "cidr").trim() || undefined : undefined;
+  const gateway = enableIpam ? formText(form, "gateway").trim() || undefined : undefined;
+  const dnsRaw = enableIpam ? formText(form, "dns").trim() : "";
   const dns = dnsRaw
     ? dnsRaw
         .split(/[,\n]/)
@@ -75,10 +72,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 }
 
-export default function EditVpcPage({
-  loaderData,
-  actionData,
-}: Route.ComponentProps) {
+export default function EditVpcPage({ loaderData, actionData }: Route.ComponentProps) {
   const { vpc } = loaderData;
   const navigation = useNavigation();
   const submit = useSubmit();
@@ -119,7 +113,7 @@ export default function EditVpcPage({
       if (values.gateway) fd.set("gateway", values.gateway);
       if (values.dns) fd.set("dns", values.dns);
     }
-    submit(fd, { method: "post" });
+    void submit(fd, { method: "post" });
   });
 
   return (
@@ -128,8 +122,7 @@ export default function EditVpcPage({
         title={`Edit ${vpc.name}`}
         description={
           <Text span size="sm" c="dimmed">
-            {vpc.cluster}/{vpc.namespace} · VLAN {vpc.vlan} · name and VLAN are
-            immutable
+            {vpc.cluster}/{vpc.namespace} · VLAN {vpc.vlan} · name and VLAN are immutable
           </Text>
         }
       />
@@ -142,9 +135,8 @@ export default function EditVpcPage({
 
       {vpc.attachedCount > 0 && (
         <Alert color="yellow" variant="light" title="VMs attached">
-          {vpc.attachedCount} VM(s) still use this network. Changing or clearing
-          IPAM does not reconfigure existing guests — only new launches pick up
-          the updated pool.
+          {vpc.attachedCount} VM(s) still use this network. Changing or clearing IPAM does
+          not reconfigure existing guests — only new launches pick up the updated pool.
         </Alert>
       )}
 
@@ -161,9 +153,7 @@ export default function EditVpcPage({
               label="Description"
               minRows={2}
               value={form.values.description}
-              onChange={(e) =>
-                form.setFieldValue("description", e.currentTarget.value)
-              }
+              onChange={(e) => form.setFieldValue("description", e.currentTarget.value)}
             />
           </FormSection>
 
@@ -172,9 +162,7 @@ export default function EditVpcPage({
               label="Enable private IPAM"
               description="Allocate static IPv4 addresses from a CIDR via cloud-init netplan when launching VMs on this VPC"
               checked={form.values.enableIpam}
-              onChange={(e) =>
-                form.setFieldValue("enableIpam", e.currentTarget.checked)
-              }
+              onChange={(e) => form.setFieldValue("enableIpam", e.currentTarget.checked)}
             />
             {form.values.enableIpam && (
               <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
@@ -184,27 +172,21 @@ export default function EditVpcPage({
                   required
                   value={form.values.cidr}
                   error={form.errors.cidr}
-                  onChange={(e) =>
-                    form.setFieldValue("cidr", e.currentTarget.value)
-                  }
+                  onChange={(e) => form.setFieldValue("cidr", e.currentTarget.value)}
                 />
                 <TextInput
                   label="Gateway"
                   description="Optional — omit for pure L2 (no default route)"
                   placeholder="10.40.12.1"
                   value={form.values.gateway}
-                  onChange={(e) =>
-                    form.setFieldValue("gateway", e.currentTarget.value)
-                  }
+                  onChange={(e) => form.setFieldValue("gateway", e.currentTarget.value)}
                 />
                 <TextInput
                   label="DNS"
                   description="Comma-separated"
                   placeholder="1.1.1.1, 8.8.8.8"
                   value={form.values.dns}
-                  onChange={(e) =>
-                    form.setFieldValue("dns", e.currentTarget.value)
-                  }
+                  onChange={(e) => form.setFieldValue("dns", e.currentTarget.value)}
                   style={{ gridColumn: "1 / -1" }}
                 />
               </SimpleGrid>

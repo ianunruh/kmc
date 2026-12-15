@@ -10,7 +10,7 @@ import type {
 import { getRouterBGPView } from "~/vpcs/routers.server";
 import { getConfiguredContexts } from "~/lib/k8s/clients.server";
 import { getCustomObjectYaml } from "~/lib/k8s/yaml.server";
-import { listClusters } from "~/vms/vms.server";
+import { listClusters } from "~/lib/k8s/cluster-health.server";
 import {
   getClusterCustomObject,
   isForbiddenError,

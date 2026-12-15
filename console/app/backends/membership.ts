@@ -32,9 +32,7 @@ export function resolveServiceSelector(
 }
 
 /** Labels that record membership mode on the Service metadata. */
-export function membershipLabels(
-  membership: BackendMembership,
-): Record<string, string> {
+export function membershipLabels(membership: BackendMembership): Record<string, string> {
   switch (membership.mode) {
     case "single-vm":
       return {
@@ -149,9 +147,7 @@ export function membershipModeLabel(
   membership: BackendMembership | { mode: "unknown" } | string | undefined,
 ): string {
   const mode =
-    typeof membership === "string"
-      ? membership
-      : membership?.mode ?? "unknown";
+    typeof membership === "string" ? membership : (membership?.mode ?? "unknown");
   switch (mode) {
     case "single-vm":
       return "Single VM";
@@ -166,9 +162,7 @@ export function membershipModeLabel(
   }
 }
 
-export function formatLabelSelector(
-  labels: Record<string, string> | undefined,
-): string {
+export function formatLabelSelector(labels: Record<string, string> | undefined): string {
   if (!labels) return "";
   return Object.entries(labels)
     .map(([k, v]) => `${k}=${v}`)
@@ -179,16 +173,11 @@ export function singleVmMembership(vmName: string): BackendMembership {
   return { mode: "single-vm", vmName };
 }
 
-export function labelsMembership(
-  matchLabels: Record<string, string>,
-): BackendMembership {
+export function labelsMembership(matchLabels: Record<string, string>): BackendMembership {
   return { mode: "labels", matchLabels };
 }
 
-export function groupMembership(
-  groupId: string,
-  vmNames: string[],
-): BackendMembership {
+export function groupMembership(groupId: string, vmNames: string[]): BackendMembership {
   return {
     mode: "group",
     groupId,

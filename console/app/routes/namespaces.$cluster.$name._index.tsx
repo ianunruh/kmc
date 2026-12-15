@@ -16,12 +16,10 @@ import type { loader as detailLoader } from "./namespaces.$cluster.$name";
 const LAYOUT_ID = "routes/namespaces.$cluster.$name";
 
 export default function NamespaceOverviewTab() {
-  const data = useRouteLoaderData(LAYOUT_ID) as Awaited<
-    ReturnType<typeof detailLoader>
-  >;
+  const data = useRouteLoaderData(LAYOUT_ID) as Awaited<ReturnType<typeof detailLoader>>;
   const { ns } = data;
 
-return (
+  return (
     <Stack gap="md">
       <DetailSection title="Overview">
         <SimpleGrid cols={2} spacing="sm">
@@ -37,10 +35,7 @@ return (
           <DetailField label="Phase" value={ns.phase} />
           <DetailField label="Age" value={formatAge(ns.age)} />
           <DetailField label="Created" value={formatDateTime(ns.age)} />
-          <DetailField
-            label="UID"
-            value={ns.uid ? <Code>{ns.uid}</Code> : undefined}
-          />
+          <DetailField label="UID" value={ns.uid ? <Code>{ns.uid}</Code> : undefined} />
           <DetailField
             label="Virtual Machines"
             value={

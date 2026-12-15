@@ -3,10 +3,7 @@ import { IconArrowLeft, IconPlugConnected, IconRefresh } from "@tabler/icons-rea
 import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
 import { Link } from "react-router";
 import type { Route } from "./+types/databases.$cluster.$namespace.$name.terminal";
-import {
-  canOpenDatabaseTerminal,
-  databasePath,
-} from "~/lib/format";
+import { canOpenDatabaseTerminal, databasePath } from "~/lib/format";
 import { StatusBadge } from "~/ui/status-badge";
 import { getDatabase } from "~/databases/databases.server";
 import { tracedLoader } from "~/lib/request-traces.server";
@@ -53,9 +50,7 @@ function statusColor(status: PsqlConsoleStatus): string {
   }
 }
 
-export default function DatabasePsqlTerminalPage({
-  loaderData,
-}: Route.ComponentProps) {
+export default function DatabasePsqlTerminalPage({ loaderData }: Route.ComponentProps) {
   const { db } = loaderData;
   const [wsStatus, setWsStatus] = useState<PsqlConsoleStatus>("connecting");
   const [wsDetail, setWsDetail] = useState<string | undefined>();
@@ -79,10 +74,8 @@ export default function DatabasePsqlTerminalPage({
 
   const live = canOpenDatabaseTerminal(db);
   const PsqlConsole = clientMod?.PsqlConsole;
-  const appUser =
-    db.appCredentials?.username ?? db.owner ?? "app";
-  const appDb =
-    db.appCredentials?.database ?? db.databaseName ?? "app";
+  const appUser = db.appCredentials?.username ?? db.owner ?? "app";
+  const appDb = db.appCredentials?.database ?? db.databaseName ?? "app";
 
   return (
     <Stack

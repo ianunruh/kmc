@@ -1,3 +1,4 @@
+import type { K8sRequestInit } from "~/lib/k8s/clients.server";
 import { KMC_ANN_OWNER, CAPI_VERSION, CAPI_VERSION_FALLBACK } from "~/lib/k8s/constants";
 import { KMC_API } from "~/lib/k8s/networking-cr.server";
 import { parseQuantity } from "~/namespaces/quantity";
@@ -30,7 +31,7 @@ export const paths = {
   Forwards: network + "portforwards",
 };
 export type Source = keyof typeof paths;
-export type Read = (path: string, init?: RequestInit) => Promise<Response>;
+export type Read = (path: string, init?: K8sRequestInit) => Promise<Response>;
 export type Condition = { type: string; status: string; reason?: string };
 type Requests = { requests?: Record<string, string> };
 // Only fields used by the projections. API objects, pod specs and arbitrary annotations

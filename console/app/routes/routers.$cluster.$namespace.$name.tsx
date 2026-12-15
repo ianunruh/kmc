@@ -3,6 +3,7 @@ import { IconArrowLeft, IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
 import { Link, Outlet, redirect, useFetcher } from "react-router";
 import type { Route } from "./+types/routers.$cluster.$namespace.$name";
+import { formText } from "~/lib/form";
 import { ConfirmDeleteModal, DetailTabs, ResourceIdentity, StatusBadge } from "~/ui";
 import { notifyActionError, notifyActionSuccess } from "~/lib/action-feedback";
 import { getRequestSession } from "~/lib/auth/middleware.server";
@@ -67,7 +68,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     return { ok: false, error: "Missing path params" };
   }
   const form = await request.formData();
-  const intent = String(form.get("intent") ?? "");
+  const intent = formText(form, "intent");
   if (intent === "delete") {
     try {
       await deleteRouter(cluster, namespace, name);
@@ -78,7 +79,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
   if (intent === "set-external") {
     try {
-      const publicMultusNetwork = String(form.get("publicMultusNetwork") ?? "").trim();
+      const publicMultusNetwork = formText(form, "publicMultusNetwork").trim();
       const sshPublicKey = await resolveSshPublicKey(form);
       await setRouterExternalGateway({
         cluster,
@@ -99,13 +100,13 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (intent === "recreate-vm") {
     try {
       const sshPublicKey = await resolveSshPublicKey(form);
-      const imageValue = String(form.get("image") ?? "").trim();
-      const diskSize = String(form.get("diskSize") ?? "").trim() || "10Gi";
-      const storageClass = String(form.get("storageClass") ?? "").trim() || undefined;
-      const sizeMode = String(form.get("sizeMode") ?? "manual").trim();
-      const instanceType = String(form.get("instanceType") ?? "").trim() || undefined;
-      const cpuCoresRaw = String(form.get("cpuCores") ?? "").trim();
-      const memory = String(form.get("memory") ?? "").trim() || undefined;
+      const imageValue = formText(form, "image").trim();
+      const diskSize = formText(form, "diskSize").trim() || "10Gi";
+      const storageClass = formText(form, "storageClass").trim() || undefined;
+      const sizeMode = formText(form, "sizeMode", "manual").trim();
+      const instanceType = formText(form, "instanceType").trim() || undefined;
+      const cpuCoresRaw = formText(form, "cpuCores").trim();
+      const memory = formText(form, "memory").trim() || undefined;
 
       if (!imageValue) {
         return { ok: false, error: "Image is required to recreate the appliance" };
@@ -164,7 +165,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
   if (intent === "set-tailscale") {
     try {
-      const extraRaw = String(form.get("extraRoutes") ?? "");
+      const extraRaw = formText(form, "extraRoutes");
       const extraRoutes = extraRaw
         .split(/[\s,]+/)
         .map((s) => s.trim())
@@ -173,9 +174,9 @@ export async function action({ request, params }: Route.ActionArgs) {
         cluster,
         namespace,
         routerName: name,
-        secretName: String(form.get("secretName") ?? ""),
-        secretKey: String(form.get("secretKey") ?? ""),
-        hostname: String(form.get("hostname") ?? ""),
+        secretName: formText(form, "secretName"),
+        secretKey: formText(form, "secretKey"),
+        hostname: formText(form, "hostname"),
         extraRoutes,
       });
       return { ok: true, intent: "set-tailscale" };
@@ -201,7 +202,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
   if (intent === "attach-vpc") {
     try {
-      const vpcName = String(form.get("vpcName") ?? "").trim();
+      const vpcName = formText(form, "vpcName").trim();
       if (!vpcName) {
         return { ok: false, error: "Select a VPC to attach", intent };
       }
@@ -227,7 +228,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
   if (intent === "detach-vpc") {
     try {
-      const vpcName = String(form.get("vpcName") ?? "").trim();
+      const vpcName = formText(form, "vpcName").trim();
       if (!vpcName) {
         return { ok: false, error: "Missing VPC name", intent };
       }
@@ -257,9 +258,9 @@ export async function action({ request, params }: Route.ActionArgs) {
 }
 
 async function resolveSshPublicKey(form: FormData): Promise<string> {
-  let sshPublicKey = String(form.get("sshPublicKey") ?? "").trim();
-  const sshKeyMode = String(form.get("sshKeyMode") ?? "paste").trim();
-  const savedSshKeyId = String(form.get("savedSshKeyId") ?? "").trim();
+  let sshPublicKey = formText(form, "sshPublicKey").trim();
+  const sshKeyMode = formText(form, "sshKeyMode", "paste").trim();
+  const savedSshKeyId = formText(form, "savedSshKeyId").trim();
   if (sshKeyMode === "saved" && savedSshKeyId) {
     const session = getRequestSession();
     if (!session?.user) {
@@ -408,7 +409,7 @@ export default function RouterDetailLayout({ loaderData }: Route.ComponentProps)
         confirmLabel="Delete router"
         onClose={() => setDeleteOpen(false)}
         onConfirm={() => {
-          fetcher.submit({ intent: "delete" }, { method: "post" });
+          void fetcher.submit({ intent: "delete" }, { method: "post" });
           setDeleteOpen(false);
         }}
       />

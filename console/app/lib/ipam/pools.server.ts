@@ -146,13 +146,8 @@ export function ipPoolConfigFromCr(cr: IpPoolCr): IpPoolConfig | null {
  */
 export async function listIpPools(cluster: ClusterId): Promise<IpPoolConfig[]> {
   try {
-    const items = await listClusterCustomObjects<IpPoolCr>(
-      cluster,
-      PLURAL_IP_POOLS,
-    );
-    return items
-      .map(ipPoolConfigFromCr)
-      .filter((p): p is IpPoolConfig => p != null);
+    const items = await listClusterCustomObjects<IpPoolCr>(cluster, PLURAL_IP_POOLS);
+    return items.map(ipPoolConfigFromCr).filter((p): p is IpPoolConfig => p != null);
   } catch (err) {
     if (!isNotFoundError(err) && !isForbiddenError(err)) {
       console.error(
@@ -686,11 +681,7 @@ function appendPodEthernet(
     // Legacy: leftover en* after Multus set-name (no longer emitted).
     lines.push("    match:", '      name: "en*"');
   }
-  lines.push(
-    "    dhcp4: true",
-    "    dhcp4-overrides:",
-    "      use-routes: false",
-  );
+  lines.push("    dhcp4: true", "    dhcp4-overrides:", "      use-routes: false");
   if (clusterCidrs.length > 0) {
     lines.push("    routes:");
     for (const cidr of clusterCidrs) {

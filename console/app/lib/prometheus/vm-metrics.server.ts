@@ -123,13 +123,7 @@ export async function getVmMetrics(opts: {
 
     const rangeResults = await Promise.all(
       keys.map(async (key) => {
-        const result = await promQueryRange(
-          prom,
-          queries[key],
-          start,
-          end,
-          cfg.stepSec,
-        );
+        const result = await promQueryRange(prom, queries[key], start, end, cfg.stepSec);
         return [key, result] as const;
       }),
     );

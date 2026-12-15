@@ -33,11 +33,7 @@ export function nadNameFromMultusRef(multusNetwork: string): string {
   return raw.includes("/") ? raw.slice(raw.lastIndexOf("/") + 1) : raw;
 }
 
-function buildStaticNadBody(
-  pool: IpPoolConfig,
-  namespace: string,
-  nadName: string,
-) {
+function buildStaticNadBody(pool: IpPoolConfig, namespace: string, nadName: string) {
   const cni = pool.cni;
   if (!cni) {
     throw new Error(`IP pool "${pool.id}" has no cni template`);

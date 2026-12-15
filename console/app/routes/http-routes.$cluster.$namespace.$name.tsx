@@ -1,22 +1,10 @@
-import {
-  Alert,
-  Anchor,
-  Badge,
-  Button,
-  Code,
-  Group,
-  Stack,
-  Title,
-} from "@mantine/core";
+import { Alert, Anchor, Badge, Button, Code, Group, Stack, Title } from "@mantine/core";
 import { IconArrowLeft, IconPencil, IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
 import { Link, Outlet, redirect, useFetcher } from "react-router";
 import type { Route } from "./+types/http-routes.$cluster.$namespace.$name";
-import {
-  ConfirmDeleteModal,
-  DetailTabs,
-  ResourceIdentity,
-} from "~/ui";
+import { formText } from "~/lib/form";
+import { ConfirmDeleteModal, DetailTabs, ResourceIdentity } from "~/ui";
 import { notifyActionError, notifyActionSuccess } from "~/lib/action-feedback";
 import { actionFailure } from "~/lib/errors";
 import {
@@ -49,7 +37,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     return { ok: false, error: "Missing path params" };
   }
   const form = await request.formData();
-  const intent = String(form.get("intent") ?? "");
+  const intent = formText(form, "intent");
   if (intent !== "delete") {
     return { ok: false, error: `Unknown intent: ${intent}`, intent };
   }
@@ -127,7 +115,10 @@ export default function HttpRouteDetailLayout({ loaderData }: Route.ComponentPro
           </Group>
           <ResourceIdentity
             items={[
-              { label: route.cluster, to: httpRoutesListPath({ cluster: route.cluster }) },
+              {
+                label: route.cluster,
+                to: httpRoutesListPath({ cluster: route.cluster }),
+              },
               {
                 label: route.namespace,
                 to: httpRoutesListPath({
@@ -161,30 +152,29 @@ export default function HttpRouteDetailLayout({ loaderData }: Route.ComponentPro
 
       {route.vm && !route.vm.exists && (
         <Alert color="yellow" variant="light" title="Target VM missing">
-          Bound VM <Code>{route.vm.name}</Code> was not found in this namespace.
-          The Service may have empty endpoints.
+          Bound VM <Code>{route.vm.name}</Code> was not found in this namespace. The
+          Service may have empty endpoints.
         </Alert>
       )}
       {route.vm?.exists && !route.vm.podNetwork && (
         <Alert color="yellow" variant="light" title="Multus network">
-          Target VM uses Multus. The companion Service selects the virt-launcher
-          pod IP, not Multus guest addresses.
+          Target VM uses Multus. The companion Service selects the virt-launcher pod IP,
+          not Multus guest addresses.
         </Alert>
       )}
       {(route.backend?.matchedVms ?? []).some((vm) => !vm.podNetwork) &&
         !(route.vm?.exists && !route.vm.podNetwork) && (
           <Alert color="yellow" variant="light" title="Multus members">
-            One or more matched VMs are Multus-only. The Service selects
-            virt-launcher pod IPs, not Multus guest addresses.
+            One or more matched VMs are Multus-only. The Service selects virt-launcher pod
+            IPs, not Multus guest addresses.
           </Alert>
         )}
-      {route.backend?.exists &&
-        (route.backend.matchedVms?.length ?? 0) === 0 && (
-          <Alert color="yellow" variant="light" title="No matching VMs">
-            No VMs currently match the Service selector. Group members may need
-            a restart for labels to appear on virt-launcher pods.
-          </Alert>
-        )}
+      {route.backend?.exists && (route.backend.matchedVms?.length ?? 0) === 0 && (
+        <Alert color="yellow" variant="light" title="No matching VMs">
+          No VMs currently match the Service selector. Group members may need a restart
+          for labels to appear on virt-launcher pods.
+        </Alert>
+      )}
       {route.backend && !route.backend.exists && (
         <Alert color="red" variant="light" title="Companion Service missing">
           Expected Service{" "}
@@ -215,7 +205,7 @@ export default function HttpRouteDetailLayout({ loaderData }: Route.ComponentPro
         loading={busy}
         onClose={() => setDeleteOpen(false)}
         onConfirm={() => {
-          fetcher.submit({ intent: "delete" }, { method: "post" });
+          void fetcher.submit({ intent: "delete" }, { method: "post" });
           setDeleteOpen(false);
         }}
       />

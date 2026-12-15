@@ -1,29 +1,14 @@
-import {
-  Anchor,
-  Badge,
-  Button,
-  Group,
-  Stack,
-  Title,
-} from "@mantine/core";
+import { Anchor, Badge, Button, Group, Stack, Title } from "@mantine/core";
 import { IconArrowLeft, IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
 import { Link, Outlet, redirect, useFetcher } from "react-router";
 import type { Route } from "./+types/object-storage.$cluster.$namespace.$name";
+import { formText } from "~/lib/form";
 import { StatusBadge } from "~/ui/status-badge";
-import {
-  ConfirmDeleteModal,
-  DetailTabs,
-  ResourceIdentity,
-  ResourceLink,
-} from "~/ui";
+import { ConfirmDeleteModal, DetailTabs, ResourceIdentity, ResourceLink } from "~/ui";
 import { notifyActionError, notifyActionSuccess } from "~/lib/action-feedback";
 import { actionFailure } from "~/lib/errors";
-import {
-  detailTabPath,
-  objectStorageListPath,
-  objectStoragePath,
-} from "~/lib/format";
+import { detailTabPath, objectStorageListPath, objectStoragePath } from "~/lib/format";
 import {
   deleteObjectBucket,
   getObjectBucket,
@@ -54,7 +39,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     return { ok: false, error: "Missing path params" };
   }
   const form = await request.formData();
-  const intent = String(form.get("intent") ?? "");
+  const intent = formText(form, "intent");
   if (intent !== "delete") {
     return { ok: false, error: `Unknown intent: ${intent}`, intent };
   }
@@ -71,9 +56,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 }
 
-export default function ObjectStorageDetailLayout({
-  loaderData,
-}: Route.ComponentProps) {
+export default function ObjectStorageDetailLayout({ loaderData }: Route.ComponentProps) {
   const { bucket } = loaderData;
   const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -176,7 +159,7 @@ export default function ObjectStorageDetailLayout({
         onClose={() => setDeleteOpen(false)}
         onConfirm={() => {
           setDeleteOpen(false);
-          fetcher.submit({ intent: "delete" }, { method: "post" });
+          void fetcher.submit({ intent: "delete" }, { method: "post" });
         }}
       />
     </Stack>

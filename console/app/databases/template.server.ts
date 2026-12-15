@@ -6,10 +6,7 @@ import {
   KMC_RESOURCE_DATABASE,
   MANAGED_BY_LABEL,
 } from "~/lib/k8s/constants";
-import {
-  DATABASE_SIZE_PRESETS,
-  resolvePostgresImage,
-} from "./options";
+import { DATABASE_SIZE_PRESETS, resolvePostgresImage } from "./options";
 
 export function ownershipLabels(input: {
   name: string;

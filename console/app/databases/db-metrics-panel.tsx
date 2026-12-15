@@ -121,8 +121,8 @@ export function DatabaseMetricsPanel({
   const url = metricsUrl(cluster, namespace, name, range);
 
   useEffect(() => {
-    fetcher.load(url);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    void fetcher.load(url);
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [url, lastRefreshedAt]);
 
   const data = fetcher.data;

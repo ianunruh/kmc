@@ -61,7 +61,7 @@ async function patchScheduleStatus(
     namespace,
   });
   const annotations: Record<string, string> = {
-    ...(cm.metadata?.annotations ?? {}),
+    ...cm.metadata?.annotations,
   };
   if (patch.lastRunAt) {
     annotations[KMC_ANN_SCHEDULE_LAST_RUN_AT] = patch.lastRunAt;
@@ -151,9 +151,7 @@ export async function runScheduledSnapshotOnce(input: {
       name: configMapName,
       namespace,
     });
-    const parsed = parseSnapshotScheduleDoc(
-      cm.data?.[KMC_SNAPSHOT_SCHEDULE_DATA_KEY],
-    );
+    const parsed = parseSnapshotScheduleDoc(cm.data?.[KMC_SNAPSHOT_SCHEDULE_DATA_KEY]);
     if (!parsed) {
       throw new Error("schedule.json missing or invalid");
     }
@@ -176,12 +174,7 @@ export async function runScheduledSnapshotOnce(input: {
   // Skip if a snapshot for this VM is still in progress (any kind).
   let existing;
   try {
-    existing = await listVmSnapshotsWithClient(
-      custom,
-      clusterId,
-      namespace,
-      doc.vmName,
-    );
+    existing = await listVmSnapshotsWithClient(custom, clusterId, namespace, doc.vmName);
   } catch (err) {
     const message = formatError(err);
     await patchScheduleStatus(core, namespace, configMapName, {
@@ -191,9 +184,7 @@ export async function runScheduledSnapshotOnce(input: {
     throw new Error(message, { cause: err });
   }
 
-  const inflight = existing.find(
-    (s) => !s.readyToUse && isInProgressPhase(s.phase),
-  );
+  const inflight = existing.find((s) => !s.readyToUse && isInProgressPhase(s.phase));
   if (inflight) {
     await patchScheduleStatus(core, namespace, configMapName, {
       lastRunAt: now,
@@ -252,10 +243,7 @@ export async function runScheduledSnapshotOnce(input: {
         await deleteVmSnapshotWithClient(custom, namespace, snap.name);
         pruned.push(snap.name);
       } catch (err) {
-        console.error(
-          `[kmc:snapshot-run] prune ${snap.name} failed:`,
-          formatError(err),
-        );
+        console.error(`[kmc:snapshot-run] prune ${snap.name} failed:`, formatError(err));
       }
     }
   } catch (err) {

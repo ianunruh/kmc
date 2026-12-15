@@ -9,7 +9,7 @@ import test from "node:test";
 import { runWithActor } from "~/lib/auth/actor.server";
 import { getClusterClients } from "~/lib/k8s/clients.server";
 
-test("VM lists send separate impersonation groups to an HTTP/2-capable API server", async (t) => {
+void test("VM lists send separate impersonation groups to an HTTP/2-capable API server", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "kmc-impersonation-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
 

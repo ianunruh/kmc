@@ -13,9 +13,7 @@ import type { loader as detailLoader } from "./instancetypes.$cluster.$name";
 const LAYOUT_ID = "routes/instancetypes.$cluster.$name";
 
 export default function InstanceTypeOverviewTab() {
-  const data = useRouteLoaderData(LAYOUT_ID) as Awaited<
-    ReturnType<typeof detailLoader>
-  >;
+  const data = useRouteLoaderData(LAYOUT_ID) as Awaited<ReturnType<typeof detailLoader>>;
   const { it } = data;
 
   return (

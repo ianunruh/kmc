@@ -11,5 +11,4 @@ README.md
 config/secrets
 config/clusters.yaml
 **/*.md
-.eslintcache
 *.tsbuildinfo

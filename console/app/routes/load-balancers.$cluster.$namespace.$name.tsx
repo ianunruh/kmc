@@ -1,22 +1,10 @@
-import {
-  Alert,
-  Anchor,
-  Badge,
-  Button,
-  Group,
-  Stack,
-  Title,
-} from "@mantine/core";
+import { Alert, Anchor, Badge, Button, Group, Stack, Title } from "@mantine/core";
 import { IconArrowLeft, IconPencil, IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
 import { Link, Outlet, redirect, useFetcher } from "react-router";
 import type { Route } from "./+types/load-balancers.$cluster.$namespace.$name";
-import {
-  ConfirmDeleteModal,
-  CopyButton,
-  DetailTabs,
-  ResourceIdentity,
-} from "~/ui";
+import { formText } from "~/lib/form";
+import { ConfirmDeleteModal, CopyButton, DetailTabs, ResourceIdentity } from "~/ui";
 import { notifyActionError, notifyActionSuccess } from "~/lib/action-feedback";
 import { actionFailure } from "~/lib/errors";
 import {
@@ -25,10 +13,7 @@ import {
   loadBalancerPath,
   loadBalancersListPath,
 } from "~/lib/format";
-import {
-  deleteLoadBalancer,
-  getLoadBalancer,
-} from "~/backends/backends.server";
+import { deleteLoadBalancer, getLoadBalancer } from "~/backends/backends.server";
 import { membershipModeLabel } from "~/backends/membership";
 import { useFetcherResult } from "~/lib/use-fetcher-result";
 import { tracedLoader } from "~/lib/request-traces.server";
@@ -52,7 +37,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     return { ok: false, error: "Missing path params" };
   }
   const form = await request.formData();
-  const intent = String(form.get("intent") ?? "");
+  const intent = formText(form, "intent");
   if (intent !== "delete") {
     return { ok: false, error: `Unknown intent: ${intent}`, intent };
   }
@@ -69,9 +54,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 }
 
-export default function LoadBalancerDetailLayout({
-  loaderData,
-}: Route.ComponentProps) {
+export default function LoadBalancerDetailLayout({ loaderData }: Route.ComponentProps) {
   const { lb } = loaderData;
   const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -163,20 +146,20 @@ export default function LoadBalancerDetailLayout({
 
       {!lb.externalAddress && (
         <Alert color="yellow" variant="light" title="External address pending">
-          No VIP in <code>status.loadBalancer</code> yet. Ensure MetalLB (or
-          another LoadBalancer controller) is installed and has free IPs.
+          No VIP in <code>status.loadBalancer</code> yet. Ensure MetalLB (or another
+          LoadBalancer controller) is installed and has free IPs.
         </Alert>
       )}
       {lb.matchedVms.some((vm) => !vm.podNetwork) && (
         <Alert color="yellow" variant="light" title="Multus members">
-          One or more matched VMs are Multus-only. The Service still selects
-          virt-launcher pod IPs, not Multus guest addresses.
+          One or more matched VMs are Multus-only. The Service still selects virt-launcher
+          pod IPs, not Multus guest addresses.
         </Alert>
       )}
       {lb.matchedVms.length === 0 && (
         <Alert color="yellow" variant="light" title="No matching VMs">
-          No VMs currently match the Service selector. Group members may need a
-          restart for labels to appear on virt-launcher pods.
+          No VMs currently match the Service selector. Group members may need a restart
+          for labels to appear on virt-launcher pods.
         </Alert>
       )}
 
@@ -200,7 +183,7 @@ export default function LoadBalancerDetailLayout({
         loading={busy}
         onClose={() => setDeleteOpen(false)}
         onConfirm={() => {
-          fetcher.submit({ intent: "delete" }, { method: "post" });
+          void fetcher.submit({ intent: "delete" }, { method: "post" });
           setDeleteOpen(false);
         }}
       />

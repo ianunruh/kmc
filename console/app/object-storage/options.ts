@@ -11,7 +11,9 @@ export function isObjectBucketStorageClass(
   const p = sc.provisioner?.toLowerCase() ?? "";
   if (p.includes(OBJECT_BUCKET_PROVISIONER_HINT)) return true;
   // Name heuristic for clusters that omit provisioner in catalog payloads
-  return /object/.test(sc.name.toLowerCase()) && /ceph|rook|rgw|s3/.test(sc.name.toLowerCase());
+  return (
+    /object/.test(sc.name.toLowerCase()) && /ceph|rook|rgw|s3/.test(sc.name.toLowerCase())
+  );
 }
 
 /** Prefer a Ceph object class when present; otherwise first bucket SC. */

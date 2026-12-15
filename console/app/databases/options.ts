@@ -12,10 +12,7 @@ export type DatabaseSizePresetDef = {
 };
 
 /** Opinionated size tiers for kmc-managed PostgreSQL clusters. */
-export const DATABASE_SIZE_PRESETS: Record<
-  DatabaseSizePreset,
-  DatabaseSizePresetDef
-> = {
+export const DATABASE_SIZE_PRESETS: Record<DatabaseSizePreset, DatabaseSizePresetDef> = {
   small: {
     id: "small",
     label: "Small",
@@ -94,9 +91,7 @@ export const DEFAULT_DATABASE_POSTGRES_VERSION = "17";
 export const DEFAULT_DATABASE_SIZE: DatabaseSizePreset = "small";
 export const DEFAULT_DATABASE_INSTANCES = 1;
 
-export function resolvePostgresImage(
-  version: string,
-): DatabasePostgresImage | undefined {
+export function resolvePostgresImage(version: string): DatabasePostgresImage | undefined {
   return DATABASE_POSTGRES_IMAGES.find((img) => img.version === version);
 }
 

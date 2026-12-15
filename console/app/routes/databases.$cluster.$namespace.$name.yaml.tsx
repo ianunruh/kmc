@@ -2,11 +2,7 @@ import { Code, Group, Stack, Text } from "@mantine/core";
 import { useRouteLoaderData } from "react-router";
 import type { Route } from "./+types/databases.$cluster.$namespace.$name.yaml";
 import { DetailSection, YamlPanel } from "~/ui";
-import {
-  CNPG_CLUSTER_PLURAL,
-  CNPG_GROUP,
-  CNPG_VERSION,
-} from "~/lib/k8s/constants";
+import { CNPG_CLUSTER_PLURAL, CNPG_GROUP, CNPG_VERSION } from "~/lib/k8s/constants";
 import { getCustomObjectYaml } from "~/lib/k8s/yaml.server";
 import type { loader as detailLoader } from "./databases.$cluster.$namespace.$name";
 import { tracedLoader } from "~/lib/request-traces.server";
@@ -32,9 +28,7 @@ export const loader = tracedLoader(async ({ params }: Route.LoaderArgs) => {
 });
 
 export default function DatabaseYamlTab({ loaderData }: Route.ComponentProps) {
-  const data = useRouteLoaderData(LAYOUT_ID) as Awaited<
-    ReturnType<typeof detailLoader>
-  >;
+  const data = useRouteLoaderData(LAYOUT_ID) as Awaited<ReturnType<typeof detailLoader>>;
   const { db } = data;
   const hasLabels = Object.keys(db.labels).length > 0;
 

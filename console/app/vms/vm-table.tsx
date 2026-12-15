@@ -210,7 +210,7 @@ export function VmTable({ vms }: { vms: VmSummary[] }) {
     if (intent === "delete") {
       payload.retainDisks = options?.retainDisks ? "true" : "false";
     }
-    fetcher.submit(payload, { method: "post" });
+    void fetcher.submit(payload, { method: "post" });
   }
 
   function submitBulk(
@@ -245,7 +245,7 @@ export function VmTable({ vms }: { vms: VmSummary[] }) {
     if (intent === "bulk-delete") {
       payload.retainDisks = options?.retainDisks ? "true" : "false";
     }
-    fetcher.submit(payload, { method: "post" });
+    void fetcher.submit(payload, { method: "post" });
   }
 
   if (vms.length === 0) {

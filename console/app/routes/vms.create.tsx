@@ -27,6 +27,7 @@ import {
   useSubmit,
 } from "react-router";
 import type { Route } from "./+types/vms.create";
+import { formText } from "~/lib/form";
 import { notifyActionError } from "~/lib/action-feedback";
 import { getRequestSession } from "~/lib/auth/middleware.server";
 import { logServerError } from "~/lib/errors";
@@ -45,7 +46,8 @@ import {
   instanceTypeSelectData,
   preferredInstanceTypeName,
 } from "~/instancetypes/options";
-import { createVm, listClusters } from "~/vms/vms.server";
+import { createVm } from "~/vms/vms.server";
+import { listClusters } from "~/lib/k8s/cluster-health.server";
 import type {
   ClusterCatalog,
   CreateVmDiskSourceMode,
@@ -99,23 +101,23 @@ export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
 
-  const cluster = String(form.get("cluster") ?? "").trim();
-  const namespace = String(form.get("namespace") ?? "").trim();
-  const name = String(form.get("name") ?? "").trim();
-  const countRaw = String(form.get("count") ?? "1").trim();
+  const cluster = formText(form, "cluster").trim();
+  const namespace = formText(form, "namespace").trim();
+  const name = formText(form, "name").trim();
+  const countRaw = formText(form, "count", "1").trim();
   const count = Number(countRaw);
-  const sizeMode = String(form.get("sizeMode") ?? "manual");
-  const instanceType = String(form.get("instanceType") ?? "").trim() || undefined;
-  const cpuCoresRaw = String(form.get("cpuCores") ?? "").trim();
-  const memory = String(form.get("memory") ?? "").trim() || undefined;
-  const diskSourceRaw = String(form.get("diskSource") ?? "image").trim();
+  const sizeMode = formText(form, "sizeMode", "manual");
+  const instanceType = formText(form, "instanceType").trim() || undefined;
+  const cpuCoresRaw = formText(form, "cpuCores").trim();
+  const memory = formText(form, "memory").trim() || undefined;
+  const diskSourceRaw = formText(form, "diskSource", "image").trim();
   const diskSource: CreateVmDiskSourceMode =
     diskSourceRaw === "existingDataVolume" ? "existingDataVolume" : "image";
-  const diskSize = String(form.get("diskSize") ?? "").trim();
-  const storageClass = String(form.get("storageClass") ?? "").trim() || undefined;
-  const imageValue = String(form.get("image") ?? "").trim();
-  const existingDataVolume = String(form.get("existingDataVolume") ?? "").trim();
-  const networksRaw = String(form.get("networks") ?? "").trim();
+  const diskSize = formText(form, "diskSize").trim();
+  const storageClass = formText(form, "storageClass").trim() || undefined;
+  const imageValue = formText(form, "image").trim();
+  const existingDataVolume = formText(form, "existingDataVolume").trim();
+  const networksRaw = formText(form, "networks").trim();
   const multusNetworks = networksRaw
     ? networksRaw
         .split(",")
@@ -124,9 +126,9 @@ export async function action({ request }: Route.ActionArgs) {
     : [];
   /** Multus + pod dual-home (default on); form sends "false" to opt out. */
   const includePodNetwork = form.get("includePodNetwork") !== "false";
-  const sshKeyMode = String(form.get("sshKeyMode") ?? "paste").trim();
-  const savedSshKeyId = String(form.get("savedSshKeyId") ?? "").trim();
-  let sshPublicKey = String(form.get("sshPublicKey") ?? "").trim();
+  const sshKeyMode = formText(form, "sshKeyMode", "paste").trim();
+  const savedSshKeyId = formText(form, "savedSshKeyId").trim();
+  let sshPublicKey = formText(form, "sshPublicKey").trim();
   const start = form.get("start") !== "false";
   const installGuestAgent = form.get("installGuestAgent") !== "false";
 
@@ -218,7 +220,7 @@ export async function action({ request }: Route.ActionArgs) {
   }
 
   // Optional secondary blank disks (JSON array from the form).
-  const extraDisksRaw = String(form.get("extraDisks") ?? "").trim();
+  const extraDisksRaw = formText(form, "extraDisks").trim();
   if (extraDisksRaw) {
     let parsed: unknown;
     try {
@@ -431,7 +433,7 @@ export default function CreateVmPage({ loaderData, actionData }: Route.Component
         })),
       );
     }
-    submit(data, { method: "post" });
+    void submit(data, { method: "post" });
   });
 
   // Honor deep-link query params if the user navigates with them after mount.
@@ -451,25 +453,25 @@ export default function CreateVmPage({ loaderData, actionData }: Route.Component
       form.setFieldValue("diskSource", "image");
       form.setFieldValue("image", image);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [searchParams]);
 
   const catalog = catalogFetcher.data;
 
   useEffect(() => {
     if (!form.values.cluster) return;
-    catalogFetcher.load(`/api/catalog/${form.values.cluster}`);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    void catalogFetcher.load(`/api/catalog/${form.values.cluster}`);
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [form.values.cluster]);
 
   useEffect(() => {
     if (!form.values.cluster || !form.values.namespace) {
       return;
     }
-    networksFetcher.load(
+    void networksFetcher.load(
       `/api/networks/${form.values.cluster}?namespace=${encodeURIComponent(form.values.namespace)}`,
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [form.values.cluster, form.values.namespace]);
 
   useEffect(() => {
@@ -480,10 +482,10 @@ export default function CreateVmPage({ loaderData, actionData }: Route.Component
     ) {
       return;
     }
-    dataVolumesFetcher.load(
+    void dataVolumesFetcher.load(
       `/api/datavolumes/${form.values.cluster}?namespace=${encodeURIComponent(form.values.namespace)}`,
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [form.values.cluster, form.values.namespace, form.values.diskSource]);
 
   useEffect(() => {
@@ -533,7 +535,7 @@ export default function CreateVmPage({ loaderData, actionData }: Route.Component
         );
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [catalog]);
 
   useEffect(() => {
@@ -548,7 +550,7 @@ export default function CreateVmPage({ loaderData, actionData }: Route.Component
     } else {
       form.setFieldValue("networks", []);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [networksFetcher.data]);
 
   useEffect(() => {

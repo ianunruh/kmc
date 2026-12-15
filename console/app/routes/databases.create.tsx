@@ -1,22 +1,13 @@
-import {
-  Alert,
-  Button,
-  Select,
-  Stack,
-  Text,
-  TextInput,
-} from "@mantine/core";
+import { Alert, Button, Select, Stack, Text, TextInput } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { useEffect, useMemo } from "react";
 import { Link, redirect, useFetcher, useNavigation, useSubmit } from "react-router";
 import type { Route } from "./+types/databases.create";
+import { formText } from "~/lib/form";
 import { notifyActionError } from "~/lib/action-feedback";
 import { FormActions, FormSection, PageHeader } from "~/ui";
 import { logServerError } from "~/lib/errors";
-import {
-  databasePath,
-  validateDns1123Label,
-} from "~/lib/format";
+import { databasePath, validateDns1123Label } from "~/lib/format";
 import { getSearchParam } from "~/lib/search-params";
 import { createDatabase } from "~/databases/databases.server";
 import {
@@ -29,7 +20,7 @@ import {
   DEFAULT_DATABASE_SIZE,
   isDatabaseSizePreset,
 } from "~/databases/options";
-import { listClusters } from "~/vms/vms.server";
+import { listClusters } from "~/lib/k8s/cluster-health.server";
 import type { ClusterCatalog, DatabaseSizePreset } from "~/lib/types";
 import { tracedLoader } from "~/lib/request-traces.server";
 
@@ -51,14 +42,14 @@ export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
 
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
-  const cluster = String(form.get("cluster") ?? "").trim();
-  const namespace = String(form.get("namespace") ?? "").trim();
-  const name = String(form.get("name") ?? "").trim();
-  const sizeRaw = String(form.get("size") ?? "").trim();
-  const instancesRaw = String(form.get("instances") ?? "").trim();
-  const postgresVersion = String(form.get("postgresVersion") ?? "").trim();
-  const storageClass = String(form.get("storageClass") ?? "").trim() || undefined;
-  const storageSize = String(form.get("storageSize") ?? "").trim() || undefined;
+  const cluster = formText(form, "cluster").trim();
+  const namespace = formText(form, "namespace").trim();
+  const name = formText(form, "name").trim();
+  const sizeRaw = formText(form, "size").trim();
+  const instancesRaw = formText(form, "instances").trim();
+  const postgresVersion = formText(form, "postgresVersion").trim();
+  const storageClass = formText(form, "storageClass").trim() || undefined;
+  const storageSize = formText(form, "storageSize").trim() || undefined;
 
   try {
     if (!isDatabaseSizePreset(sizeRaw)) {
@@ -124,8 +115,8 @@ export default function CreateDatabasePage({
 
   useEffect(() => {
     if (!form.values.cluster) return;
-    catalogFetcher.load(`/api/catalog/${form.values.cluster}`);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    void catalogFetcher.load(`/api/catalog/${form.values.cluster}`);
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [form.values.cluster]);
 
   useEffect(() => {
@@ -134,7 +125,7 @@ export default function CreateDatabasePage({
     if (!form.values.storageClass && catalog.defaultStorageClass) {
       form.setFieldValue("storageClass", catalog.defaultStorageClass);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [catalogFetcher.data]);
 
   useEffect(() => {
@@ -163,7 +154,7 @@ export default function CreateDatabasePage({
   const storagePlaceholder = sizePreset.storageSize;
 
   const onSubmit = form.onSubmit((values) => {
-    submit(
+    void submit(
       {
         cluster: values.cluster,
         namespace: values.namespace,
@@ -281,17 +272,18 @@ export default function CreateDatabasePage({
               description={`Optional override (default ${storagePlaceholder} from size preset)`}
               placeholder={storagePlaceholder}
               value={form.values.storageSize}
-              onChange={(e) =>
-                form.setFieldValue("storageSize", e.currentTarget.value)
-              }
+              onChange={(e) => form.setFieldValue("storageSize", e.currentTarget.value)}
             />
           </FormSection>
 
           <FormSection title="Defaults">
             <Text size="sm" c="dimmed">
               Creates a CNPG Cluster with superuser access enabled, bootstrap
-              database/owner <Text span ff="monospace">app</Text>, and kmc
-              ownership labels. After Ready, the detail page shows app and
+              database/owner{" "}
+              <Text span ff="monospace">
+                app
+              </Text>
+              , and kmc ownership labels. After Ready, the detail page shows app and
               superuser connection secrets for copy/paste.
             </Text>
           </FormSection>

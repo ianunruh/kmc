@@ -13,7 +13,7 @@ import { Notifications } from "@mantine/notifications";
 import type { Route } from "./+types/root";
 import { consoleVariables, theme } from "./theme";
 import { AppChrome } from "./shell/app-chrome";
-import { listClusters } from "./vms/vms.server";
+import { listClusters } from "./lib/k8s/cluster-health.server";
 import { RefreshProvider } from "./lib/refresh";
 import type { ClusterInfo } from "./lib/types";
 import { authMiddleware, getRequestSession } from "./lib/auth/middleware.server";

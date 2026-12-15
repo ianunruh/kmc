@@ -3,19 +3,11 @@ import { IconArrowLeft, IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
 import { Link, Outlet, redirect, useFetcher } from "react-router";
 import type { Route } from "./+types/port-forwards.$cluster.$namespace.$name";
-import {
-  ConfirmDeleteModal,
-  DetailTabs,
-  ResourceIdentity,
-  StatusBadge,
-} from "~/ui";
+import { formText } from "~/lib/form";
+import { ConfirmDeleteModal, DetailTabs, ResourceIdentity, StatusBadge } from "~/ui";
 import { notifyActionError, notifyActionSuccess } from "~/lib/action-feedback";
 import { actionFailure } from "~/lib/errors";
-import {
-  detailTabPath,
-  portForwardPath,
-  portForwardsListPath,
-} from "~/lib/format";
+import { detailTabPath, portForwardPath, portForwardsListPath } from "~/lib/format";
 import { useFetcherResult } from "~/lib/use-fetcher-result";
 import { deletePortForward, getPortForward } from "~/vpcs/vpcs.server";
 import { tracedLoader } from "~/lib/request-traces.server";
@@ -39,7 +31,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     return { ok: false, error: "Missing path params" };
   }
   const form = await request.formData();
-  const intent = String(form.get("intent") ?? "");
+  const intent = formText(form, "intent");
   if (intent !== "delete") {
     return { ok: false, error: `Unknown intent: ${intent}`, intent };
   }
@@ -62,9 +54,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 }
 
-export default function PortForwardDetailLayout({
-  loaderData,
-}: Route.ComponentProps) {
+export default function PortForwardDetailLayout({ loaderData }: Route.ComponentProps) {
   const { pf } = loaderData;
   const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -83,9 +73,7 @@ export default function PortForwardDetailLayout({
     }
   });
 
-  const displayTitle = pf.public
-    ? `${pf.public}:${pf.publicPort}`
-    : pf.name;
+  const displayTitle = pf.public ? `${pf.public}:${pf.publicPort}` : pf.name;
 
   return (
     <Stack gap="md">
@@ -155,7 +143,7 @@ export default function PortForwardDetailLayout({
         onClose={() => setDeleteOpen(false)}
         onConfirm={() => {
           setDeleteOpen(false);
-          fetcher.submit({ intent: "delete" }, { method: "post" });
+          void fetcher.submit({ intent: "delete" }, { method: "post" });
         }}
       />
     </Stack>

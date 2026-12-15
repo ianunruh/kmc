@@ -71,7 +71,13 @@ export type Claim = {
   capacity?: number;
 };
 export type State =
-  "ok" | "absent" | "forbidden" | "unavailable" | "unconfigured" | "timeout" | "empty";
+  | "ok"
+  | "absent"
+  | "forbidden"
+  | "unavailable"
+  | "unconfigured"
+  | "timeout"
+  | "empty";
 export type Cluster = {
   id: string;
   observed: number;

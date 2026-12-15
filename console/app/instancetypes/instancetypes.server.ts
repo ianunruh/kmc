@@ -7,7 +7,7 @@ import type {
 } from "~/lib/types";
 import { getClusterClients, getConfiguredContexts } from "~/lib/k8s/clients.server";
 import { KMC_MANAGED_BY, MANAGED_BY_LABEL } from "~/lib/k8s/constants";
-import { listClusters } from "~/vms/vms.server";
+import { listClusters } from "~/lib/k8s/cluster-health.server";
 import {
   deriveInstanceTypeSize,
   isBuiltinClusterInstanceType,
@@ -40,10 +40,7 @@ function mapSummary(
   const labels = it.metadata?.labels ?? {};
   const name = it.metadata?.name ?? "unknown";
   const className = labels["instancetype.kubevirt.io/class"] || undefined;
-  const size = deriveInstanceTypeSize(
-    name,
-    labels["instancetype.kubevirt.io/size"],
-  );
+  const size = deriveInstanceTypeSize(name, labels["instancetype.kubevirt.io/size"]);
   const vendor = labels["instancetype.kubevirt.io/vendor"] || undefined;
   const commonVersion =
     labels["instancetype.kubevirt.io/common-instancetypes-version"] || undefined;
@@ -57,8 +54,7 @@ function mapSummary(
     cluster,
     name,
     cpu: Number.isFinite(cpu) ? cpu : 0,
-    memory:
-      it.spec?.memory?.guest ?? labels["instancetype.kubevirt.io/memory"] ?? "",
+    memory: it.spec?.memory?.guest ?? labels["instancetype.kubevirt.io/memory"] ?? "",
     age: it.metadata?.creationTimestamp ?? "",
     class: className,
     size,
@@ -227,14 +223,14 @@ export async function updateClusterInstanceType(
       metadata: {
         ...existing.metadata,
         labels: {
-          ...(existing.metadata?.labels ?? {}),
+          ...existing.metadata?.labels,
           [MANAGED_BY_LABEL]: KMC_MANAGED_BY,
           "instancetype.kubevirt.io/cpu": String(input.cpu),
           "instancetype.kubevirt.io/memory": input.memory,
         },
       },
       spec: {
-        ...(existing.spec ?? {}),
+        ...existing.spec,
         cpu: { guest: input.cpu },
         memory: { guest: input.memory },
       },

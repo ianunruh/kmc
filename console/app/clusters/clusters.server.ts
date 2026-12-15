@@ -35,7 +35,7 @@ import {
 import { getClusterClients, getConfiguredContexts } from "~/lib/k8s/clients.server";
 import { isForbiddenError, isNotFoundError } from "~/lib/k8s/networking-cr.server";
 import { getCustomObjectYaml } from "~/lib/k8s/yaml.server";
-import { listClusters } from "~/vms/vms.server";
+import { listClusters } from "~/lib/k8s/cluster-health.server";
 
 type ObjectRef = {
   apiVersion?: string;

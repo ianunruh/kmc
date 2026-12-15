@@ -2,11 +2,7 @@ import { Code, Group, Stack, Text } from "@mantine/core";
 import { useRouteLoaderData } from "react-router";
 import type { Route } from "./+types/object-storage.$cluster.$namespace.$name.yaml";
 import { DetailSection, YamlPanel } from "~/ui";
-import {
-  OBC_CLAIM_PLURAL,
-  OBC_GROUP,
-  OBC_VERSION,
-} from "~/lib/k8s/constants";
+import { OBC_CLAIM_PLURAL, OBC_GROUP, OBC_VERSION } from "~/lib/k8s/constants";
 import { getCustomObjectYaml } from "~/lib/k8s/yaml.server";
 import type { loader as detailLoader } from "./object-storage.$cluster.$namespace.$name";
 import { tracedLoader } from "~/lib/request-traces.server";
@@ -31,12 +27,8 @@ export const loader = tracedLoader(async ({ params }: Route.LoaderArgs) => {
   return { yaml };
 });
 
-export default function ObjectStorageYamlTab({
-  loaderData,
-}: Route.ComponentProps) {
-  const data = useRouteLoaderData(LAYOUT_ID) as Awaited<
-    ReturnType<typeof detailLoader>
-  >;
+export default function ObjectStorageYamlTab({ loaderData }: Route.ComponentProps) {
+  const data = useRouteLoaderData(LAYOUT_ID) as Awaited<ReturnType<typeof detailLoader>>;
   const { bucket } = data;
   const hasLabels = Object.keys(bucket.labels).length > 0;
 

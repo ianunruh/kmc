@@ -107,9 +107,9 @@ export function VmMetricsPanel({
   useEffect(() => {
     // Client-side load of Prometheus-backed series; re-runs on range change
     // and when the global auto-refresh cycle completes.
-    fetcher.load(url);
+    void fetcher.load(url);
     // fetcher identity is stable enough; depend on url + refresh tick only
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [url, lastRefreshedAt]);
 
   const data = fetcher.data;

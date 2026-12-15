@@ -67,18 +67,17 @@ async function setBackendGroupLabel(opts: {
     delete (body as { status?: unknown }).status;
 
     body.metadata = body.metadata ?? {};
-    body.metadata.labels = { ...(body.metadata.labels ?? {}) };
+    body.metadata.labels = { ...body.metadata.labels };
     body.spec = body.spec ?? {};
     body.spec.template = body.spec.template ?? {};
     body.spec.template.metadata = body.spec.template.metadata ?? {};
     body.spec.template.metadata.labels = {
-      ...(body.spec.template.metadata.labels ?? {}),
+      ...body.spec.template.metadata.labels,
     };
 
     if (opts.groupId) {
       body.metadata.labels[KMC_LABEL_BACKEND_GROUP] = opts.groupId;
-      body.spec.template.metadata.labels[KMC_LABEL_BACKEND_GROUP] =
-        opts.groupId;
+      body.spec.template.metadata.labels[KMC_LABEL_BACKEND_GROUP] = opts.groupId;
     } else {
       delete body.metadata.labels[KMC_LABEL_BACKEND_GROUP];
       delete body.spec.template.metadata.labels[KMC_LABEL_BACKEND_GROUP];
@@ -129,9 +128,7 @@ export async function stampBackendGroup(opts: {
         await fetchVm(opts.cluster, opts.namespace, vmName);
       } catch (err) {
         if (isNotFound(err)) {
-          throw new Error(
-            `VirtualMachine "${opts.namespace}/${vmName}" not found`,
-          );
+          throw new Error(`VirtualMachine "${opts.namespace}/${vmName}" not found`);
         }
         throw new Error(formatError(err), { cause: err });
       }

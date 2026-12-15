@@ -48,10 +48,7 @@ import {
 import { notifyActionError, notifyActionSuccess } from "~/lib/action-feedback";
 import { useRefresh } from "~/lib/refresh";
 import { useFetcherResult } from "~/lib/use-fetcher-result";
-import type {
-  FloatingIpAssociation,
-  PortForwardAssociation,
-} from "~/lib/types";
+import type { FloatingIpAssociation, PortForwardAssociation } from "~/lib/types";
 
 const LAYOUT_ID = "routes/vpcs.$cluster.$namespace.$name";
 
@@ -68,11 +65,10 @@ export default function VpcOverviewTab() {
   const { refreshNow } = useRefresh();
   const [disassociateTarget, setDisassociateTarget] =
     useState<FloatingIpAssociation | null>(null);
-  const [releaseTarget, setReleaseTarget] = useState<FloatingIpAssociation | null>(
+  const [releaseTarget, setReleaseTarget] = useState<FloatingIpAssociation | null>(null);
+  const [deletePfTarget, setDeletePfTarget] = useState<PortForwardAssociation | null>(
     null,
   );
-  const [deletePfTarget, setDeletePfTarget] =
-    useState<PortForwardAssociation | null>(null);
   const [attachRouterName, setAttachRouterName] = useState(
     attachableRouters[0]?.name ?? "",
   );
@@ -279,9 +275,7 @@ export default function VpcOverviewTab() {
                   data={attachableRouters.map((r) => ({
                     value: r.name,
                     label: `${r.name}${
-                      r.vpcNames.length
-                        ? ` · ${r.vpcNames.join(", ")}`
-                        : ""
+                      r.vpcNames.length ? ` · ${r.vpcNames.join(", ")}` : ""
                     }${r.hasExternal ? " · external" : ""}`,
                   }))}
                   value={attachRouterName || null}
@@ -294,15 +288,13 @@ export default function VpcOverviewTab() {
                 <Button
                   size="sm"
                   leftSection={<IconLink size={16} />}
-                  loading={
-                    busy && fetcher.formData?.get("intent") === "attach-router"
-                  }
+                  loading={busy && fetcher.formData?.get("intent") === "attach-router"}
                   disabled={busy || !attachRouterName}
                   onClick={() => {
                     const fd = new FormData();
                     fd.set("intent", "attach-router");
                     fd.set("routerName", attachRouterName);
-                    fetcher.submit(fd, {
+                    void fetcher.submit(fd, {
                       method: "post",
                       action: vpcPath(vpc),
                     });
@@ -386,8 +378,8 @@ export default function VpcOverviewTab() {
       >
         {!vpc.cidr ? (
           <Text size="sm" c="dimmed">
-            Enable private IPAM (CIDR) and a router external gateway to
-            associate floating public addresses with private VMs.
+            Enable private IPAM (CIDR) and a router external gateway to associate floating
+            public addresses with private VMs.
           </Text>
         ) : vpc.floatingIps.length === 0 ? (
           <Text size="sm" c="dimmed">
@@ -399,8 +391,8 @@ export default function VpcOverviewTab() {
           <Stack gap="sm">
             {!vpc.router?.hasExternal && (
               <Alert color="yellow" variant="light" title="No external gateway">
-                These mappings are reserved in policy but not applied until the router
-                has an external gateway.
+                These mappings are reserved in policy but not applied until the router has
+                an external gateway.
               </Alert>
             )}
             <ResourceTable
@@ -551,8 +543,8 @@ export default function VpcOverviewTab() {
       >
         {!vpc.cidr ? (
           <Text size="sm" c="dimmed">
-            Enable private IPAM (CIDR) and a router external gateway to map public
-            ports to private VMs.
+            Enable private IPAM (CIDR) and a router external gateway to map public ports
+            to private VMs.
           </Text>
         ) : vpc.portForwards.length === 0 ? (
           <Text size="sm" c="dimmed">
@@ -634,7 +626,7 @@ export default function VpcOverviewTab() {
         onConfirm={() => {
           if (!disassociateTarget) return;
           // Layout action shares this URL; ".." skips the layout, "." uses ?index (405).
-          fetcher.submit(
+          void fetcher.submit(
             {
               intent: "disassociate",
               idOrPublic: disassociateTarget.id,
@@ -668,7 +660,7 @@ export default function VpcOverviewTab() {
         loading={busy}
         onConfirm={() => {
           if (!releaseTarget) return;
-          fetcher.submit(
+          void fetcher.submit(
             {
               intent: "release",
               idOrPublic: releaseTarget.id,
@@ -703,7 +695,7 @@ export default function VpcOverviewTab() {
         loading={busy}
         onConfirm={() => {
           if (!deletePfTarget) return;
-          fetcher.submit(
+          void fetcher.submit(
             {
               intent: "delete-port-forward",
               id: deletePfTarget.id,

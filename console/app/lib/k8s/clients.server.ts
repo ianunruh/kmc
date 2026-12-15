@@ -315,6 +315,10 @@ export function getSettingsClusterClients(): ClusterClients {
   };
 }
 
+export type K8sRequestInit = Pick<RequestInit, "method" | "headers" | "signal"> & {
+  body?: string | Uint8Array | null;
+};
+
 /**
  * Authenticated request against the current kubeconfig cluster.
  *
@@ -324,7 +328,7 @@ export function getSettingsClusterClients(): ClusterClients {
 export async function k8sFetch(
   kc: k8s.KubeConfig,
   path: string,
-  init: RequestInit = {},
+  init: K8sRequestInit = {},
   timeoutMs?: number,
 ): Promise<Response> {
   const cluster = kc.getCurrentCluster();
@@ -359,14 +363,7 @@ export async function k8sFetch(
   }
   opts.headers = headerObject;
 
-  const body =
-    init.body == null
-      ? undefined
-      : typeof init.body === "string"
-        ? init.body
-        : Buffer.isBuffer(init.body)
-          ? init.body
-          : String(init.body);
+  const { body } = init;
 
   const transport = url.protocol === "https:" ? https : http;
   const info = requestInfoFromUrl(String(opts.method ?? "GET"), url.toString());

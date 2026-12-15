@@ -143,7 +143,7 @@ export default function RouterApplianceTab({ loaderData }: Route.ComponentProps)
     if (sshMode === "saved") fd.set("savedSshKeyId", savedKeyId);
     else fd.set("sshPublicKey", sshPaste.trim());
     // Layout action shares this URL; ".." skips the layout, "." uses ?index (405).
-    fetcher.submit(fd, { method: "post", action: routerPath(router) });
+    void fetcher.submit(fd, { method: "post", action: routerPath(router) });
     setRecreateConfirmOpen(false);
   }
 

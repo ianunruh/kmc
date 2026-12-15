@@ -99,10 +99,7 @@ function mapSummary(cluster: ClusterId, snap: KubeVmSnapshot): VmSnapshotSummary
     cluster,
     namespace: snap.metadata?.namespace ?? "default",
     name: snap.metadata?.name ?? "unknown",
-    vmName:
-      snap.spec?.source?.name?.trim() ||
-      labels[KMC_LABEL_VM]?.trim() ||
-      "",
+    vmName: snap.spec?.source?.name?.trim() || labels[KMC_LABEL_VM]?.trim() || "",
     phase: snap.status?.phase ?? "Unknown",
     readyToUse: snap.status?.readyToUse === true,
     indications: snap.status?.indications ?? [],

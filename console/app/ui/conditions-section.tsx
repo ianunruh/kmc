@@ -31,11 +31,7 @@ export function ConditionsSection({
                 size="sm"
                 variant="light"
                 color={
-                  c.status === "True"
-                    ? "teal"
-                    : c.status === "False"
-                      ? "gray"
-                      : "yellow"
+                  c.status === "True" ? "teal" : c.status === "False" ? "gray" : "yellow"
                 }
               >
                 {c.status}

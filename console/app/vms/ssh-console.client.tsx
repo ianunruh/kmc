@@ -95,10 +95,9 @@ export function SshConsole({ cluster, namespace, name, onStatus }: Props) {
       }
       if (ArrayBuffer.isView(data)) {
         term.write(
-          decoder.decode(
-            new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
-            { stream: true },
-          ),
+          decoder.decode(new Uint8Array(data.buffer, data.byteOffset, data.byteLength), {
+            stream: true,
+          }),
         );
       }
     };
@@ -263,9 +262,7 @@ export function SshConsole({ cluster, namespace, name, onStatus }: Props) {
           overflow: "hidden",
         }}
         onClick={() => {
-          const el = hostRef.current?.querySelector(
-            "textarea, .xterm-helper-textarea",
-          );
+          const el = hostRef.current?.querySelector("textarea, .xterm-helper-textarea");
           (el as HTMLTextAreaElement | null)?.focus();
         }}
       />

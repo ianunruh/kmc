@@ -1,21 +1,10 @@
-import {
-  Alert,
-  Anchor,
-  Badge,
-  Button,
-  Group,
-  Stack,
-  Title,
-} from "@mantine/core";
+import { Alert, Anchor, Badge, Button, Group, Stack, Title } from "@mantine/core";
 import { IconArrowLeft, IconPencil, IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
 import { Link, Outlet, redirect, useFetcher } from "react-router";
 import type { Route } from "./+types/instancetypes.$cluster.$name";
-import {
-  ConfirmDeleteModal,
-  DetailTabs,
-  ResourceIdentity,
-} from "~/ui";
+import { formText } from "~/lib/form";
+import { ConfirmDeleteModal, DetailTabs, ResourceIdentity } from "~/ui";
 import { notifyActionError } from "~/lib/action-feedback";
 import { actionFailure } from "~/lib/errors";
 import {
@@ -51,7 +40,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     return { ok: false, error: "Missing path params" };
   }
   const form = await request.formData();
-  const intent = String(form.get("intent") ?? "");
+  const intent = formText(form, "intent");
   if (intent !== "delete") {
     return { ok: false, error: `Unknown intent: ${intent}`, intent };
   }
@@ -67,9 +56,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 }
 
-export default function InstanceTypeDetailLayout({
-  loaderData,
-}: Route.ComponentProps) {
+export default function InstanceTypeDetailLayout({ loaderData }: Route.ComponentProps) {
   const { it } = loaderData;
   const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -114,9 +101,7 @@ export default function InstanceTypeDetailLayout({
                 to: instanceTypesListPath({ cluster: it.cluster }),
               },
               { label: "VirtualMachineClusterInstancetype" },
-              ...(it.class
-                ? [{ label: instanceTypeClassLabel(it.class) }]
-                : []),
+              ...(it.class ? [{ label: instanceTypeClassLabel(it.class) }] : []),
             ]}
           />
         </div>
@@ -148,8 +133,8 @@ export default function InstanceTypeDetailLayout({
       {it.builtin && (
         <Alert color="blue" variant="light" title="Built-in instance type">
           Provided by the KubeVirt operator / common-instancetypes
-          {it.vendor ? ` (${it.vendor})` : ""}. These types are managed outside
-          kmc and cannot be edited or deleted here.
+          {it.vendor ? ` (${it.vendor})` : ""}. These types are managed outside kmc and
+          cannot be edited or deleted here.
         </Alert>
       )}
 
@@ -173,7 +158,7 @@ export default function InstanceTypeDetailLayout({
           onClose={() => setDeleteOpen(false)}
           onConfirm={() => {
             setDeleteOpen(false);
-            fetcher.submit({ intent: "delete" }, { method: "post" });
+            void fetcher.submit({ intent: "delete" }, { method: "post" });
           }}
         />
       )}

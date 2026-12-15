@@ -9,19 +9,19 @@ export function formatError(err: unknown): string {
 
   while (current != null && !seen.has(current)) {
     seen.add(current);
-    if (current instanceof Error) {
-      if (current.message) parts.push(current.message);
-      current = current.cause;
-      continue;
+    const message =
+      typeof current === "object" && "message" in current ? current.message : current;
+    if (
+      typeof message === "string" ||
+      typeof message === "number" ||
+      typeof message === "boolean" ||
+      typeof message === "bigint" ||
+      typeof message === "symbol"
+    ) {
+      parts.push(String(message));
     }
-    if (typeof current === "object" && current !== null && "message" in current) {
-      const msg = (current as { message?: unknown }).message;
-      if (msg) parts.push(String(msg));
-      current = "cause" in current ? (current as { cause?: unknown }).cause : undefined;
-      continue;
-    }
-    parts.push(String(current));
-    break;
+    current =
+      typeof current === "object" && "cause" in current ? current.cause : undefined;
   }
 
   // de-dupe consecutive identical segments

@@ -3,6 +3,7 @@ import { useForm } from "@mantine/form";
 import { useEffect } from "react";
 import { Link, redirect, useNavigation, useSubmit } from "react-router";
 import type { Route } from "./+types/namespaces.$cluster.$name.edit";
+import { formText } from "~/lib/form";
 import { FormActions, FormSection, PageHeader } from "~/ui";
 import { notifyActionError } from "~/lib/action-feedback";
 import { logServerError } from "~/lib/errors";
@@ -41,7 +42,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 
   const form = await request.formData();
-  const intent = String(form.get("intent") ?? "save");
+  const intent = formText(form, "intent", "save");
 
   try {
     if (intent === "clear") {
@@ -49,21 +50,21 @@ export async function action({ request, params }: Route.ActionArgs) {
       return redirect(namespacePath({ cluster, name }));
     }
 
-    const enableQuota = String(form.get("enableQuota") ?? "") === "true";
+    const enableQuota = formText(form, "enableQuota") === "true";
     if (!enableQuota) {
       await deleteNamespaceQuota(cluster, name);
       return redirect(namespacePath({ cluster, name }));
     }
 
-    const vmsRaw = String(form.get("vms") ?? "").trim();
-    const pvcsRaw = String(form.get("pvcs") ?? "").trim();
+    const vmsRaw = formText(form, "vms").trim();
+    const pvcsRaw = formText(form, "pvcs").trim();
     await upsertNamespaceQuota({
       cluster,
       name,
       quota: {
-        cpu: String(form.get("cpu") ?? "").trim() || undefined,
-        memory: String(form.get("memory") ?? "").trim() || undefined,
-        storage: String(form.get("storage") ?? "").trim() || undefined,
+        cpu: formText(form, "cpu").trim() || undefined,
+        memory: formText(form, "memory").trim() || undefined,
+        storage: formText(form, "storage").trim() || undefined,
         vms: vmsRaw === "" ? undefined : Number(vmsRaw),
         pvcs: pvcsRaw === "" ? undefined : Number(pvcsRaw),
       },
@@ -119,7 +120,7 @@ export default function EditNamespaceQuotasPage({
       if (limitsPayload.vms != null) fd.set("vms", String(limitsPayload.vms));
       if (limitsPayload.pvcs != null) fd.set("pvcs", String(limitsPayload.pvcs));
     }
-    submit(fd, { method: "post" });
+    void submit(fd, { method: "post" });
   });
 
   return (
@@ -144,9 +145,8 @@ export default function EditNamespaceQuotasPage({
 
       {externalQuotas.length > 0 && (
         <Alert color="yellow" variant="light" title="External quotas present">
-          This namespace also has{" "}
-          {externalQuotas.map((q) => q.name).join(", ")} not managed by kmc.
-          Those continue to enforce independently; this form only edits{" "}
+          This namespace also has {externalQuotas.map((q) => q.name).join(", ")} not
+          managed by kmc. Those continue to enforce independently; this form only edits{" "}
           <Text span ff="monospace" size="sm">
             kmc-quota
           </Text>
@@ -177,7 +177,7 @@ export default function EditNamespaceQuotasPage({
                 onClick={() => {
                   const fd = new FormData();
                   fd.set("intent", "clear");
-                  submit(fd, { method: "post" });
+                  void submit(fd, { method: "post" });
                 }}
               >
                 Remove quota

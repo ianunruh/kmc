@@ -19,8 +19,6 @@ export const loader = tracedLoader(async ({ params }: Route.LoaderArgs) => {
   return { events };
 });
 
-export default function ObjectStorageEventsTab({
-  loaderData,
-}: Route.ComponentProps) {
+export default function ObjectStorageEventsTab({ loaderData }: Route.ComponentProps) {
   return <EventsPanel events={loaderData.events} showKind />;
 }

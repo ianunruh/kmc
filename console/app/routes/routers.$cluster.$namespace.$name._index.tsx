@@ -151,7 +151,7 @@ export default function RouterOverviewTab() {
                 onClick={() => {
                   const fd = new FormData();
                   fd.set("intent", "restart-vm");
-                  fetcher.submit(fd, {
+                  void fetcher.submit(fd, {
                     method: "post",
                     action: routerPath(router),
                   });
@@ -342,7 +342,7 @@ export default function RouterOverviewTab() {
                     const fd = new FormData();
                     fd.set("intent", "attach-vpc");
                     fd.set("vpcName", attachVpc);
-                    fetcher.submit(fd, {
+                    void fetcher.submit(fd, {
                       method: "post",
                       action: routerPath(router),
                     });
@@ -396,7 +396,7 @@ export default function RouterOverviewTab() {
           fd.set("intent", "detach-vpc");
           fd.set("vpcName", detachTarget.vpc);
           if (detachForce) fd.set("force", "true");
-          fetcher.submit(fd, {
+          void fetcher.submit(fd, {
             method: "post",
             action: routerPath(router),
           });
@@ -507,7 +507,7 @@ export default function RouterOverviewTab() {
                 fd.set("sshKeyMode", sshMode);
                 if (sshMode === "saved") fd.set("savedSshKeyId", savedKeyId);
                 else fd.set("sshPublicKey", sshPaste.trim());
-                fetcher.submit(fd, {
+                void fetcher.submit(fd, {
                   method: "post",
                   action: routerPath(router),
                 });

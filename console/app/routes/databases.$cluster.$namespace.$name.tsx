@@ -1,22 +1,11 @@
-import {
-  Anchor,
-  Badge,
-  Button,
-  Group,
-  Stack,
-  Title,
-} from "@mantine/core";
+import { Anchor, Badge, Button, Group, Stack, Title } from "@mantine/core";
 import { IconArrowLeft, IconTerminal2, IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
 import { Link, Outlet, redirect, useFetcher } from "react-router";
 import type { Route } from "./+types/databases.$cluster.$namespace.$name";
+import { formText } from "~/lib/form";
 import { StatusBadge } from "~/ui/status-badge";
-import {
-  ConfirmDeleteModal,
-  DetailTabs,
-  ResourceIdentity,
-  ResourceLink,
-} from "~/ui";
+import { ConfirmDeleteModal, DetailTabs, ResourceIdentity, ResourceLink } from "~/ui";
 import { notifyActionError, notifyActionSuccess } from "~/lib/action-feedback";
 import { actionFailure } from "~/lib/errors";
 import {
@@ -53,7 +42,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     return { ok: false, error: "Missing path params" };
   }
   const form = await request.formData();
-  const intent = String(form.get("intent") ?? "");
+  const intent = formText(form, "intent");
   if (intent !== "delete") {
     return { ok: false, error: `Unknown intent: ${intent}`, intent };
   }
@@ -186,7 +175,7 @@ export default function DatabaseDetailLayout({ loaderData }: Route.ComponentProp
         onClose={() => setDeleteOpen(false)}
         onConfirm={() => {
           setDeleteOpen(false);
-          fetcher.submit({ intent: "delete" }, { method: "post" });
+          void fetcher.submit({ intent: "delete" }, { method: "post" });
         }}
       />
     </Stack>

@@ -164,7 +164,12 @@ export function detailTabPath(base: string, tab: string = "overview"): string {
 }
 
 export type VmDetailTab =
-  "overview" | "access" | "networking" | "storage" | "events" | "yaml";
+  | "overview"
+  | "access"
+  | "networking"
+  | "storage"
+  | "events"
+  | "yaml";
 
 /** Tab subpages under the VM detail layout (overview is the index URL). */
 export function vmTabPath(

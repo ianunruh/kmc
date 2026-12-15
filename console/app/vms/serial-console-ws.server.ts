@@ -10,6 +10,7 @@ import type { IncomingMessage, Server as HttpServer } from "node:http";
 import type { Duplex } from "node:stream";
 import type { RequestOptions as HttpsRequestOptions } from "node:https";
 import WebSocket, { WebSocketServer } from "ws";
+import { formatError } from "~/lib/errors";
 import { getClusterClients } from "~/lib/k8s/clients.server";
 import { runWithActor, toActor } from "~/lib/auth/actor.server";
 import { isImpersonateMode } from "~/lib/auth/mode.server";
@@ -332,7 +333,9 @@ function pipeSockets(client: WebSocket, upstream: WebSocket): void {
       // KubeVirt + browser: always binary frames (plain stream).
       to.send(toBuffer(data), { binary: true });
     } catch (err) {
-      closeBoth(`${from === "client" ? "upstream" : "client"} send failed: ${err}`);
+      closeBoth(
+        `${from === "client" ? "upstream" : "client"} send failed: ${formatError(err)}`,
+      );
     }
   };
 

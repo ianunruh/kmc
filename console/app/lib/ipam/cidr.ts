@@ -35,9 +35,7 @@ export function parseIpv4(ip: string): number {
 
 export function formatIpv4(n: number): string {
   const x = n >>> 0;
-  return [(x >>> 24) & 0xff, (x >>> 16) & 0xff, (x >>> 8) & 0xff, x & 0xff].join(
-    ".",
-  );
+  return [(x >>> 24) & 0xff, (x >>> 16) & 0xff, (x >>> 8) & 0xff, x & 0xff].join(".");
 }
 
 export function parseCidr(cidr: string): ParsedCidr {
@@ -52,7 +50,7 @@ export function parseCidr(cidr: string): ParsedCidr {
     throw new Error(`Invalid CIDR prefix: ${cidr}`);
   }
   const addr = parseIpv4(ip);
-  const mask = prefix === 0 ? 0 : ((0xffffffff << (32 - prefix)) >>> 0);
+  const mask = prefix === 0 ? 0 : (0xffffffff << (32 - prefix)) >>> 0;
   const network = (addr & mask) >>> 0;
   const hostBits = 32 - prefix;
   const size = hostBits === 32 ? 0x100000000 : 1 << hostBits;

@@ -5,13 +5,10 @@ import type {
   DataVolumeDetail,
   DataVolumeSummary,
 } from "~/lib/types";
-import {
-  KMC_LABEL_RETAINED_FROM_VM,
-  REUSABLE_DV_PHASES,
-} from "~/lib/k8s/constants";
+import { KMC_LABEL_RETAINED_FROM_VM, REUSABLE_DV_PHASES } from "~/lib/k8s/constants";
 import { getClusterClients, getConfiguredContexts } from "~/lib/k8s/clients.server";
 import { getImageNamespace } from "~/lib/k8s/image-catalog.server";
-import { listClusters } from "~/vms/vms.server";
+import { listClusters } from "~/lib/k8s/cluster-health.server";
 
 interface KubeDataVolume {
   metadata?: {
@@ -323,7 +320,7 @@ export async function createDataVolume(
       source = { http: { url: input.source.url } };
       break;
     default:
-      throw new Error(`Unsupported source kind: ${input.source.kind}`);
+      throw new Error(`Unsupported source kind: ${String(input.source.kind)}`);
   }
 
   const body = {
@@ -334,7 +331,7 @@ export async function createDataVolume(
       namespace: input.namespace,
       labels: {
         "app.kubernetes.io/managed-by": "kmc",
-        ...(input.labels ?? {}),
+        ...input.labels,
       },
     },
     spec: {
@@ -441,8 +438,7 @@ export async function listReusableDataVolumes(
   const reusable = items
     .filter(
       (dv) =>
-        (REUSABLE_DV_PHASES as readonly string[]).includes(dv.phase) &&
-        !isInUse(dv),
+        (REUSABLE_DV_PHASES as readonly string[]).includes(dv.phase) && !isInUse(dv),
     )
     .map((dv) => ({
       name: dv.name,

@@ -1,16 +1,9 @@
-import {
-  Alert,
-  Button,
-  Code,
-  Select,
-  Stack,
-  Text,
-  TextInput,
-} from "@mantine/core";
+import { Alert, Button, Code, Select, Stack, Text, TextInput } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { useEffect, useMemo } from "react";
 import { Link, redirect, useNavigation, useSubmit } from "react-router";
 import type { Route } from "./+types/floating-ips.create";
+import { formText } from "~/lib/form";
 import { FormActions, FormSection, PageHeader } from "~/ui";
 import { notifyActionError } from "~/lib/action-feedback";
 import { logServerError } from "~/lib/errors";
@@ -48,13 +41,13 @@ export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
 
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
-  const mode = String(form.get("mode") ?? "associate").trim();
-  const cluster = String(form.get("cluster") ?? "").trim();
-  const namespace = String(form.get("namespace") ?? "").trim();
-  const vpcName = String(form.get("vpcName") ?? "").trim();
-  const targetVm = String(form.get("targetVm") ?? "").trim() || undefined;
-  const privateIpv4 = String(form.get("privateIpv4") ?? "").trim() || undefined;
-  const publicIpv4 = String(form.get("publicIpv4") ?? "").trim() || undefined;
+  const mode = formText(form, "mode", "associate").trim();
+  const cluster = formText(form, "cluster").trim();
+  const namespace = formText(form, "namespace").trim();
+  const vpcName = formText(form, "vpcName").trim();
+  const targetVm = formText(form, "targetVm").trim() || undefined;
+  const privateIpv4 = formText(form, "privateIpv4").trim() || undefined;
+  const publicIpv4 = formText(form, "publicIpv4").trim() || undefined;
 
   if (!cluster || !namespace || !vpcName) {
     return { error: "Cluster, namespace, and VPC are required" };
@@ -145,9 +138,7 @@ export default function FloatingIpCreatePage({
           ? "Select a VM"
           : null,
       privateIpv4: (v, values) =>
-        values.mode === "associate" &&
-        values.targetMode === "ip" &&
-        !v.trim()
+        values.mode === "associate" && values.targetMode === "ip" && !v.trim()
           ? "Private IPv4 is required"
           : null,
     },
@@ -195,13 +186,13 @@ export default function FloatingIpCreatePage({
     if (!form.values.cluster && clusterOptions[0]) {
       form.setFieldValue("cluster", clusterOptions[0]);
     }
-  }, [clusterOptions]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [clusterOptions]); // oxlint-disable-line react/exhaustive-deps
 
   useEffect(() => {
     if (!form.values.vpcKey && vpcOptions[0]) {
       form.setFieldValue("vpcKey", vpcOptions[0].value);
     }
-  }, [vpcOptions]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [vpcOptions]); // oxlint-disable-line react/exhaustive-deps
 
   const onSubmit = form.onSubmit((values) => {
     if (!selected) return;
@@ -220,7 +211,7 @@ export default function FloatingIpCreatePage({
     if (values.publicIpv4.trim()) {
       fd.set("publicIpv4", values.publicIpv4.trim());
     }
-    submit(fd, { method: "post" });
+    void submit(fd, { method: "post" });
   });
 
   const blocked = eligible.length === 0;
@@ -273,10 +264,7 @@ export default function FloatingIpCreatePage({
               disabled={blocked}
               value={form.values.mode}
               onChange={(v) =>
-                form.setFieldValue(
-                  "mode",
-                  v === "reserve" ? "reserve" : "associate",
-                )
+                form.setFieldValue("mode", v === "reserve" ? "reserve" : "associate")
               }
             />
           </FormSection>

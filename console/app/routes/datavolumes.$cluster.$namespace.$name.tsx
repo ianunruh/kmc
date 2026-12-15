@@ -1,22 +1,11 @@
-import {
-  Alert,
-  Anchor,
-  Button,
-  Group,
-  Stack,
-  Title,
-} from "@mantine/core";
+import { Alert, Anchor, Button, Group, Stack, Title } from "@mantine/core";
 import { IconArrowLeft, IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
 import { Link, Outlet, redirect, useFetcher } from "react-router";
 import type { Route } from "./+types/datavolumes.$cluster.$namespace.$name";
+import { formText } from "~/lib/form";
 import { StatusBadge } from "~/ui/status-badge";
-import {
-  ConfirmDeleteModal,
-  DetailTabs,
-  ResourceIdentity,
-  ResourceLink,
-} from "~/ui";
+import { ConfirmDeleteModal, DetailTabs, ResourceIdentity, ResourceLink } from "~/ui";
 import { notifyActionError, notifyActionSuccess } from "~/lib/action-feedback";
 import { actionFailure } from "~/lib/errors";
 import { dataVolumePath, dataVolumesListPath, detailTabPath } from "~/lib/format";
@@ -43,7 +32,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     return { ok: false, error: "Missing path params" };
   }
   const form = await request.formData();
-  const intent = String(form.get("intent") ?? "");
+  const intent = formText(form, "intent");
   if (intent !== "delete") {
     return { ok: false, error: `Unknown intent: ${intent}`, intent };
   }
@@ -147,7 +136,7 @@ export default function DataVolumeDetailLayout({ loaderData }: Route.ComponentPr
         onClose={() => setDeleteOpen(false)}
         onConfirm={() => {
           setDeleteOpen(false);
-          fetcher.submit({ intent: "delete" }, { method: "post" });
+          void fetcher.submit({ intent: "delete" }, { method: "post" });
         }}
       />
     </Stack>

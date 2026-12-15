@@ -33,7 +33,11 @@ const RESOURCE_META: Record<
   "limits.memory": { label: "Memory (limits)", unitKind: "memory", order: 21 },
   [QUOTA_RESOURCE.storage]: { label: "Storage", unitKind: "storage", order: 30 },
   [QUOTA_RESOURCE.vms]: { label: "Virtual machines", unitKind: "count", order: 40 },
-  [QUOTA_RESOURCE.pvcs]: { label: "Persistent volume claims", unitKind: "count", order: 50 },
+  [QUOTA_RESOURCE.pvcs]: {
+    label: "Persistent volume claims",
+    unitKind: "count",
+    order: 50,
+  },
   pods: { label: "Pods", unitKind: "count", order: 60 },
   services: { label: "Services", unitKind: "count", order: 70 },
   "count/datavolumes.cdi.kubevirt.io": {
@@ -153,8 +157,8 @@ export function mapResourceQuota(
   managedByKmc: boolean,
 ): NamespaceQuota {
   const hard = {
-    ...(rq.spec?.hard ?? {}),
-    ...(rq.status?.hard ?? {}),
+    ...rq.spec?.hard,
+    ...rq.status?.hard,
   };
   // Prefer status.hard (enforced) when present for display values of hard keys.
   const displayHard = rq.status?.hard ?? rq.spec?.hard ?? {};

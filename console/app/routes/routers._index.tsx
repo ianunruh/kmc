@@ -14,6 +14,7 @@ import { IconDotsVertical, IconPlus, IconSearch, IconTrash } from "@tabler/icons
 import { useMemo, useState } from "react";
 import { Link, useFetcher } from "react-router";
 import type { Route } from "./+types/routers._index";
+import { formText } from "~/lib/form";
 import {
   BulkActionBar,
   ConfirmBulkDeleteModal,
@@ -59,7 +60,7 @@ export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
 
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
-  const intent = String(form.get("intent") ?? "");
+  const intent = formText(form, "intent");
 
   if (intent === "bulk-delete") {
     const { targets, error } = parseNamespacedBulkTargets(form.get("targets"));
@@ -77,9 +78,9 @@ export async function action({ request }: Route.ActionArgs) {
     });
   }
 
-  const cluster = String(form.get("cluster") ?? "");
-  const namespace = String(form.get("namespace") ?? "");
-  const name = String(form.get("name") ?? "");
+  const cluster = formText(form, "cluster");
+  const namespace = formText(form, "namespace");
+  const name = formText(form, "name");
   if (intent !== "delete") {
     return { ok: false, error: `Unknown intent: ${intent}`, intent };
   }
@@ -379,7 +380,7 @@ export default function RoutersPage({ loaderData }: Route.ComponentProps) {
         onClose={() => setDeleteTarget(null)}
         onConfirm={() => {
           if (!deleteTarget) return;
-          fetcher.submit(
+          void fetcher.submit(
             {
               intent: "delete",
               cluster: deleteTarget.cluster,
@@ -401,7 +402,7 @@ export default function RoutersPage({ loaderData }: Route.ComponentProps) {
         loading={busy}
         onClose={() => setBulkDeleteOpen(false)}
         onConfirm={() => {
-          fetcher.submit(
+          void fetcher.submit(
             {
               intent: "bulk-delete",
               targets: bulkTargetsJson(

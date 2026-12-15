@@ -56,13 +56,7 @@ function CapacityRow({ row }: { row: NamespaceQuotaResource }) {
   );
 }
 
-function QuotaBlock({
-  quota,
-  showName,
-}: {
-  quota: NamespaceQuota;
-  showName: boolean;
-}) {
+function QuotaBlock({ quota, showName }: { quota: NamespaceQuota; showName: boolean }) {
   if (quota.resources.length === 0) {
     return (
       <Text size="sm" c="dimmed">
@@ -109,8 +103,8 @@ export function NamespaceCapacityPanel({
     return (
       <DetailSection title="Capacity" actions={actions}>
         <Text size="sm" c="dimmed">
-          No ResourceQuota in this namespace. Set quotas to cap CPU, memory,
-          storage, and VM count for the project.
+          No ResourceQuota in this namespace. Set quotas to cap CPU, memory, storage, and
+          VM count for the project.
         </Text>
       </DetailSection>
     );

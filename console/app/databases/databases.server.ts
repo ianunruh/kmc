@@ -20,7 +20,7 @@ import {
 } from "~/lib/k8s/constants";
 import { assertVmNamespaceAllowed } from "~/lib/k8s/catalog.server";
 import { getClusterClients, getConfiguredContexts } from "~/lib/k8s/clients.server";
-import { listClusters } from "~/vms/vms.server";
+import { listClusters } from "~/lib/k8s/cluster-health.server";
 import { isDatabaseSizePreset } from "./options";
 import { buildDatabaseClusterManifest } from "./template.server";
 
@@ -176,8 +176,7 @@ function mapDetail(cluster: ClusterId, c: KubeCnpgCluster): DatabaseDetail {
     annotations: Object.fromEntries(
       Object.entries(c.metadata?.annotations ?? {}).filter(
         ([k]) =>
-          !k.startsWith("kubectl.kubernetes.io/") &&
-          !k.startsWith("argocd.argoproj.io/"),
+          !k.startsWith("kubectl.kubernetes.io/") && !k.startsWith("argocd.argoproj.io/"),
       ),
     ),
     conditions: (c.status?.conditions ?? []).map((cond) => ({
@@ -204,9 +203,7 @@ function mapDetail(cluster: ClusterId, c: KubeCnpgCluster): DatabaseDetail {
   };
 }
 
-function decodeSecretData(
-  data?: Record<string, string>,
-): Record<string, string> {
+function decodeSecretData(data?: Record<string, string>): Record<string, string> {
   const out: Record<string, string> = {};
   if (!data) return out;
   for (const [key, value] of Object.entries(data)) {
@@ -238,8 +235,7 @@ function mapCredentialsFromSecret(
   data: Record<string, string>,
 ): DatabaseRoleCredentials {
   const host = data.host?.trim() || undefined;
-  const username =
-    data.username?.trim() || data.user?.trim() || undefined;
+  const username = data.username?.trim() || data.user?.trim() || undefined;
   return {
     role,
     secretName,
@@ -266,9 +262,7 @@ async function readRoleCredentials(
       name: secretName,
       namespace,
     });
-    const data = decodeSecretData(
-      secret.data as Record<string, string> | undefined,
-    );
+    const data = decodeSecretData(secret.data as Record<string, string> | undefined);
     return mapCredentialsFromSecret(role, secretName, namespace, data);
   } catch (err) {
     const msg = formatError(err);
@@ -311,12 +305,7 @@ async function loadDatabaseCredentials(
     return { appCredentials, superuserCredentials };
   }
 
-  const appCredentials = await readRoleCredentials(
-    cluster,
-    namespace,
-    appName,
-    "app",
-  );
+  const appCredentials = await readRoleCredentials(cluster, namespace, appName, "app");
   return { appCredentials };
 }
 
@@ -408,7 +397,7 @@ export async function createDatabase(
   if (!input.namespace?.trim()) throw new Error("namespace is required");
   if (!input.name?.trim()) throw new Error("name is required");
   if (!isDatabaseSizePreset(input.size)) {
-    throw new Error(`size must be small, medium, or large (got "${input.size}")`);
+    throw new Error(`size must be small, medium, or large (got "${String(input.size)}")`);
   }
   if (!input.postgresVersion?.trim()) {
     throw new Error("postgresVersion is required");
@@ -518,12 +507,7 @@ export async function resolvePsqlSessionTarget(
     );
   }
 
-  const appCreds = await readRoleCredentials(
-    cluster,
-    namespace,
-    `${name}-app`,
-    "app",
-  );
+  const appCreds = await readRoleCredentials(cluster, namespace, `${name}-app`, "app");
   if (appCreds.error) {
     throw new Error(appCreds.error);
   }
@@ -531,19 +515,13 @@ export async function resolvePsqlSessionTarget(
   const username = appCreds.username?.trim();
   const password = appCreds.password;
   const database =
-    appCreds.database?.trim() ||
-    obj.spec?.bootstrap?.initdb?.database?.trim() ||
-    "app";
+    appCreds.database?.trim() || obj.spec?.bootstrap?.initdb?.database?.trim() || "app";
 
   if (!username) {
-    throw new Error(
-      `App secret ${namespace}/${name}-app is missing username`,
-    );
+    throw new Error(`App secret ${namespace}/${name}-app is missing username`);
   }
   if (password == null || password === "") {
-    throw new Error(
-      `App secret ${namespace}/${name}-app is missing password`,
-    );
+    throw new Error(`App secret ${namespace}/${name}-app is missing password`);
   }
 
   return { podName, username, password, database };

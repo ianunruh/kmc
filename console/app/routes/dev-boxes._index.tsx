@@ -18,6 +18,7 @@ import {
 import { useMemo, useState } from "react";
 import { Link, useFetcher, useRouteLoaderData } from "react-router";
 import type { Route } from "./+types/dev-boxes._index";
+import { formText } from "~/lib/form";
 import { StatusBadge } from "~/ui/status-badge";
 import {
   ConfirmDeleteModal,
@@ -57,10 +58,10 @@ export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
 
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
-  const intent = String(form.get("intent") ?? "");
-  const cluster = String(form.get("cluster") ?? "");
-  const namespace = String(form.get("namespace") ?? "");
-  const name = String(form.get("name") ?? "");
+  const intent = formText(form, "intent");
+  const cluster = formText(form, "cluster");
+  const namespace = formText(form, "namespace");
+  const name = formText(form, "name");
   if (!cluster || !namespace || !name) {
     return { ok: false, error: "Missing cluster, namespace, or name", intent };
   }
@@ -355,7 +356,7 @@ export default function DevBoxesPage({ loaderData }: Route.ComponentProps) {
         onClose={() => setDeleteTarget(null)}
         onConfirm={() => {
           if (!deleteTarget) return;
-          fetcher.submit(
+          void fetcher.submit(
             {
               intent: "delete",
               cluster: deleteTarget.cluster,

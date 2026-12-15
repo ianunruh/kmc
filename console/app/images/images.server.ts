@@ -15,7 +15,7 @@ import {
 import { getClusterClients, getConfiguredContexts } from "~/lib/k8s/clients.server";
 import { getImageNamespace, listReadyImages } from "~/lib/k8s/image-catalog.server";
 import { toResourceYaml } from "~/lib/k8s/yaml.server";
-import { listClusters } from "~/vms/vms.server";
+import { listClusters } from "~/lib/k8s/cluster-health.server";
 
 export { getImageNamespace, listReadyImages };
 
@@ -190,13 +190,13 @@ function mapDetail(
 ): ImageDetail {
   const summary = mapMerged(cluster, namespace, name, dv, pvc);
   const labels = {
-    ...(dv?.metadata?.labels ?? {}),
-    ...(pvc?.metadata?.labels ?? {}),
+    ...dv?.metadata?.labels,
+    ...pvc?.metadata?.labels,
   };
   const annotations = Object.fromEntries(
     Object.entries({
-      ...(dv?.metadata?.annotations ?? {}),
-      ...(pvc?.metadata?.annotations ?? {}),
+      ...dv?.metadata?.annotations,
+      ...pvc?.metadata?.annotations,
     }).filter(
       ([k]) =>
         !k.startsWith("cdi.kubevirt.io/storage.clone.token") &&
@@ -413,20 +413,13 @@ export async function createImage(input: CreateImageRequest): Promise<ImageSumma
           name: input.name,
           namespace,
         });
-        const nextLabels = {
-          ...(pvc.metadata?.labels ?? {}),
-          [IMAGE_PREFERENCE_LABEL]: preference,
-        };
+        pvc.metadata ??= {};
+        pvc.metadata.labels ??= {};
+        pvc.metadata.labels[IMAGE_PREFERENCE_LABEL] = preference;
         await core.replaceNamespacedPersistentVolumeClaim({
           name: input.name,
           namespace,
-          body: {
-            ...pvc,
-            metadata: {
-              ...pvc.metadata,
-              labels: nextLabels,
-            },
-          },
+          body: pvc,
         });
       } catch {
         // PVC may not exist yet during import — DV label is the fallback.
@@ -461,19 +454,14 @@ export async function updateImagePreference(
       name,
       namespace,
     });
-    const labels = { ...(pvc.metadata?.labels ?? {}) };
-    if (pref) labels[IMAGE_PREFERENCE_LABEL] = pref;
-    else delete labels[IMAGE_PREFERENCE_LABEL];
+    pvc.metadata ??= {};
+    pvc.metadata.labels ??= {};
+    if (pref) pvc.metadata.labels[IMAGE_PREFERENCE_LABEL] = pref;
+    else delete pvc.metadata.labels[IMAGE_PREFERENCE_LABEL];
     await core.replaceNamespacedPersistentVolumeClaim({
       name,
       namespace,
-      body: {
-        ...pvc,
-        metadata: {
-          ...pvc.metadata,
-          labels,
-        },
-      },
+      body: pvc,
     });
     touched = true;
   } catch (err) {
@@ -491,7 +479,7 @@ export async function updateImagePreference(
       plural: "datavolumes",
       name,
     })) as KubeDataVolume;
-    const labels = { ...(dv.metadata?.labels ?? {}) };
+    const labels = { ...dv.metadata?.labels };
     if (pref) labels[IMAGE_PREFERENCE_LABEL] = pref;
     else delete labels[IMAGE_PREFERENCE_LABEL];
     await custom.replaceNamespacedCustomObject({

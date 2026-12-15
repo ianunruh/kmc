@@ -131,9 +131,9 @@ export default function VmSshTerminalPage({ loaderData }: Route.ComponentProps) 
 
       {!live && (
         <Alert color="yellow" variant="light" title="VM may not accept SSH">
-          Status is <strong>{vm.status}</strong>. Terminal requires a live VMI with
-          sshd and the platform console key in the guest{" "}
-          <code>authorized_keys</code> (injected at create for VMs launched from kmc).
+          Status is <strong>{vm.status}</strong>. Terminal requires a live VMI with sshd
+          and the platform console key in the guest <code>authorized_keys</code> (injected
+          at create for VMs launched from kmc).
         </Alert>
       )}
 

@@ -3,6 +3,7 @@ import { IconPlus, IconSearch } from "@tabler/icons-react";
 import { useMemo } from "react";
 import { Link, useRouteLoaderData } from "react-router";
 import type { Route } from "./+types/home";
+import { formText } from "~/lib/form";
 import { VmTable } from "~/vms/vm-table";
 import { ConsolePaper, FilterBar, PageHeader } from "~/ui";
 import {
@@ -39,7 +40,7 @@ export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
 
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
-  const intent = String(form.get("intent") ?? "");
+  const intent = formText(form, "intent");
 
   if (intent === "bulk-start" || intent === "bulk-stop" || intent === "bulk-delete") {
     const { targets, error } = parseNamespacedBulkTargets(form.get("targets"));
@@ -78,9 +79,9 @@ export async function action({ request }: Route.ActionArgs) {
     }
   }
 
-  const cluster = String(form.get("cluster") ?? "");
-  const namespace = String(form.get("namespace") ?? "");
-  const name = String(form.get("name") ?? "");
+  const cluster = formText(form, "cluster");
+  const namespace = formText(form, "namespace");
+  const name = formText(form, "name");
 
   if (!cluster || !namespace || !name) {
     return { ok: false, error: "Missing cluster, namespace, or name", intent };

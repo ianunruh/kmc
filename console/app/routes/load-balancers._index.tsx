@@ -15,11 +15,13 @@ import { IconDotsVertical, IconPlus, IconSearch, IconTrash } from "@tabler/icons
 import { useMemo, useState } from "react";
 import { Link, useFetcher } from "react-router";
 import type { Route } from "./+types/load-balancers._index";
+import { formText } from "~/lib/form";
 import {
   BulkActionBar,
   ConfirmBulkDeleteModal,
   ConfirmDeleteModal,
   ConsolePaper,
+  CopyableValue,
   FilterBar,
   PageHeader,
   ResourceLink,
@@ -46,13 +48,9 @@ import {
   loadBalancersListPath,
   vmPath,
 } from "~/lib/format";
-import { CopyableValue } from "~/ui";
 import { clusterFromRequest } from "~/lib/search-params";
 import { matchesQuery, useListFilters } from "~/lib/use-list-filters";
-import {
-  deleteLoadBalancer,
-  listLoadBalancers,
-} from "~/backends/backends.server";
+import { deleteLoadBalancer, listLoadBalancers } from "~/backends/backends.server";
 import { membershipModeLabel } from "~/backends/membership";
 import { useRefresh } from "~/lib/refresh";
 import type { BackendSummary, BulkActionResult } from "~/lib/types";
@@ -70,7 +68,7 @@ export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
 
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
-  const intent = String(form.get("intent") ?? "");
+  const intent = formText(form, "intent");
 
   if (intent === "bulk-delete") {
     const { targets, error } = parseNamespacedBulkTargets(form.get("targets"));
@@ -88,9 +86,9 @@ export async function action({ request }: Route.ActionArgs) {
     });
   }
 
-  const cluster = String(form.get("cluster") ?? "");
-  const namespace = String(form.get("namespace") ?? "");
-  const name = String(form.get("name") ?? "");
+  const cluster = formText(form, "cluster");
+  const namespace = formText(form, "namespace");
+  const name = formText(form, "name");
 
   if (intent !== "delete") {
     return { ok: false, error: `Unknown intent: ${intent}`, intent };
@@ -111,9 +109,7 @@ export async function action({ request }: Route.ActionArgs) {
   }
 }
 
-type ActionResult =
-  | { ok?: boolean; error?: string; intent?: string }
-  | BulkActionResult;
+type ActionResult = { ok?: boolean; error?: string; intent?: string } | BulkActionResult;
 
 export default function LoadBalancersPage({ loaderData }: Route.ComponentProps) {
   const { items, clusters } = loaderData;
@@ -237,11 +233,7 @@ export default function LoadBalancersPage({ loaderData }: Route.ComponentProps) 
         </FilterBar>
 
         <Stack gap="sm">
-          <BulkActionBar
-            selectedCount={selectedCount}
-            onClear={clear}
-            disabled={busy}
-          >
+          <BulkActionBar selectedCount={selectedCount} onClear={clear} disabled={busy}>
             <Button
               size="xs"
               variant="light"
@@ -343,8 +335,7 @@ export default function LoadBalancersPage({ loaderData }: Route.ComponentProps) 
                       {lb.ports.length > 0
                         ? lb.ports
                             .map(
-                              (p) =>
-                                `${p.port}→${p.targetPort}/${p.protocol ?? "TCP"}`,
+                              (p) => `${p.port}→${p.targetPort}/${p.protocol ?? "TCP"}`,
                             )
                             .join(", ")
                         : "—"}
@@ -354,8 +345,7 @@ export default function LoadBalancersPage({ loaderData }: Route.ComponentProps) 
                     <Text
                       size="sm"
                       c={
-                        lb.endpointsTotal != null &&
-                        (lb.endpointsReady ?? 0) === 0
+                        lb.endpointsTotal != null && (lb.endpointsReady ?? 0) === 0
                           ? "orange"
                           : "dimmed"
                       }
@@ -422,7 +412,7 @@ export default function LoadBalancersPage({ loaderData }: Route.ComponentProps) 
         onClose={() => setDeleteTarget(null)}
         onConfirm={() => {
           if (!deleteTarget) return;
-          fetcher.submit(
+          void fetcher.submit(
             {
               intent: "delete",
               cluster: deleteTarget.cluster,
@@ -445,7 +435,7 @@ export default function LoadBalancersPage({ loaderData }: Route.ComponentProps) 
         loading={busy}
         onClose={() => setBulkDeleteOpen(false)}
         onConfirm={() => {
-          fetcher.submit(
+          void fetcher.submit(
             {
               intent: "bulk-delete",
               targets: bulkTargetsJson(

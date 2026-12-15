@@ -21,7 +21,7 @@ import {
 } from "~/lib/k8s/constants";
 import { getClusterClients, getConfiguredContexts } from "~/lib/k8s/clients.server";
 import { toResourceYaml } from "~/lib/k8s/yaml.server";
-import { listClusters } from "~/vms/vms.server";
+import { listClusters } from "~/lib/k8s/cluster-health.server";
 import {
   labelsMatchSelector,
   membershipAnnotations,
@@ -98,8 +98,7 @@ function mapPorts(
       name: p.name,
       port: p.port ?? 0,
       targetPort,
-      protocol:
-        p.protocol === "UDP" ? "UDP" : p.protocol === "TCP" ? "TCP" : undefined,
+      protocol: p.protocol === "UDP" ? "UDP" : p.protocol === "TCP" ? "TCP" : undefined,
     };
   });
 }
@@ -216,9 +215,7 @@ function validateMembership(membership: BackendMembership): void {
       throw new Error("select at least one VM for the group");
     }
     if (membership.vmNames.length > KMC_MAX_BACKEND_GROUP_VMS) {
-      throw new Error(
-        `at most ${KMC_MAX_BACKEND_GROUP_VMS} VMs per backend group`,
-      );
+      throw new Error(`at most ${KMC_MAX_BACKEND_GROUP_VMS} VMs per backend group`);
     }
   }
 }
@@ -269,8 +266,7 @@ export async function listVmsMatchingSelector(
     }
     const networks = vm.spec?.template?.spec?.networks ?? [];
     const podNetwork =
-      networks.length === 0 ||
-      networks.some((n) => n.pod != null && n.multus == null);
+      networks.length === 0 || networks.some((n) => n.pod != null && n.multus == null);
     const status = vm.status?.printableStatus ?? "Unknown";
     matched.push({
       name,
@@ -304,8 +300,8 @@ export async function getVmPodTemplateLabels(
       };
     };
     return {
-      ...(vm.metadata?.labels ?? {}),
-      ...(vm.spec?.template?.metadata?.labels ?? {}),
+      ...vm.metadata?.labels,
+      ...vm.spec?.template?.metadata?.labels,
       // kubevirt.io/vm is always on the virt-launcher pod
       "kubevirt.io/vm": vmName,
     };
@@ -331,16 +327,14 @@ export async function createBackend(
     membership = {
       ...membership,
       groupId: membership.groupId.trim() || input.name,
-      vmNames: [...new Set(membership.vmNames.map((n) => n.trim()).filter(Boolean))].sort(),
+      vmNames: [
+        ...new Set(membership.vmNames.map((n) => n.trim()).filter(Boolean)),
+      ].sort(),
     };
   }
 
   if (membership.mode === "single-vm") {
-    await ensureSingleVmExists(
-      input.cluster,
-      input.namespace,
-      membership.vmName,
-    );
+    await ensureSingleVmExists(input.cluster, input.namespace, membership.vmName);
   }
 
   if (membership.mode === "group") {
@@ -371,9 +365,7 @@ export async function createBackend(
         // ignore
       }
     }
-    throw new Error(
-      `Service "${input.namespace}/${input.name}" already exists`,
-    );
+    throw new Error(`Service "${input.namespace}/${input.name}" already exists`);
   } catch (err) {
     if (err instanceof Error && err.message.includes("already exists")) {
       throw err;
@@ -441,9 +433,7 @@ export async function updateBackend(
   }
   const labels = existing.metadata?.labels ?? {};
   if (labels[KMC_LABEL_RESOURCE] !== KMC_RESOURCE_BACKEND) {
-    throw new Error(
-      `Service "${namespace}/${name}" is not a kmc backend; not updating`,
-    );
+    throw new Error(`Service "${namespace}/${name}" is not a kmc backend; not updating`);
   }
 
   const prevMembership = membershipFromServiceMeta(
@@ -459,9 +449,7 @@ export async function updateBackend(
         ...nextMembership,
         groupId: nextMembership.groupId.trim() || name,
         vmNames: [
-          ...new Set(
-            nextMembership.vmNames.map((n) => n.trim()).filter(Boolean),
-          ),
+          ...new Set(nextMembership.vmNames.map((n) => n.trim()).filter(Boolean)),
         ].sort(),
       };
     }
@@ -472,8 +460,7 @@ export async function updateBackend(
 
   // Stamp group members before patching the Service selector
   if (nextMembership?.mode === "group") {
-    const prevNames =
-      prevMembership.mode === "group" ? prevMembership.vmNames : [];
+    const prevNames = prevMembership.mode === "group" ? prevMembership.vmNames : [];
     const nextNames = nextMembership.vmNames;
     const toAdd = nextNames.filter((n) => !prevNames.includes(n));
     const toRemove = prevNames.filter((n) => !nextNames.includes(n));
@@ -514,8 +501,8 @@ export async function updateBackend(
   delete (body as { status?: unknown }).status;
 
   body.metadata = body.metadata ?? {};
-  body.metadata.labels = { ...(body.metadata.labels ?? {}) };
-  body.metadata.annotations = { ...(body.metadata.annotations ?? {}) };
+  body.metadata.labels = { ...body.metadata.labels };
+  body.metadata.annotations = { ...body.metadata.annotations };
   body.spec = body.spec ?? {};
 
   if (nextMembership) {
@@ -527,10 +514,7 @@ export async function updateBackend(
     delete body.metadata.annotations[KMC_ANN_MEMBER_VMS];
 
     Object.assign(body.metadata.labels, membershipLabels(nextMembership));
-    Object.assign(
-      body.metadata.annotations,
-      membershipAnnotations(nextMembership),
-    );
+    Object.assign(body.metadata.annotations, membershipAnnotations(nextMembership));
     body.spec.selector = resolveServiceSelector(nextMembership);
   }
 
@@ -553,10 +537,7 @@ export async function updateBackend(
   }
 
   // Drop empty annotations object
-  if (
-    body.metadata.annotations &&
-    Object.keys(body.metadata.annotations).length === 0
-  ) {
+  if (body.metadata.annotations && Object.keys(body.metadata.annotations).length === 0) {
     delete body.metadata.annotations;
   }
 
@@ -599,11 +580,7 @@ export async function deleteBackend(
     const fromAnn = membership.vmNames;
     let names = fromAnn;
     try {
-      const live = await listVmsWithBackendGroup(
-        cluster,
-        namespace,
-        membership.groupId,
-      );
+      const live = await listVmsWithBackendGroup(cluster, namespace, membership.groupId);
       names = [...new Set([...fromAnn, ...live])].sort();
     } catch {
       // use annotation only
@@ -626,9 +603,7 @@ export async function deleteBackendIfManaged(
   if (!svc) return;
   const labels = svc.metadata?.labels ?? {};
   if (labels[KMC_LABEL_RESOURCE] !== KMC_RESOURCE_BACKEND) {
-    throw new Error(
-      `Service "${namespace}/${name}" is not a kmc backend; not deleting`,
-    );
+    throw new Error(`Service "${namespace}/${name}" is not a kmc backend; not deleting`);
   }
   await deleteBackend(cluster, namespace, name);
 }
@@ -718,9 +693,7 @@ export async function deleteLoadBalancer(
   const svc = await readServiceOptional(cluster, namespace, name);
   if (!svc) return;
   if ((svc.spec?.type ?? "ClusterIP") !== "LoadBalancer") {
-    throw new Error(
-      `Service "${namespace}/${name}" is not a LoadBalancer backend`,
-    );
+    throw new Error(`Service "${namespace}/${name}" is not a LoadBalancer backend`);
   }
   await deleteBackend(cluster, namespace, name);
 }
@@ -728,11 +701,7 @@ export async function deleteLoadBalancer(
 export async function updateLoadBalancer(
   input: UpdateBackendRequest,
 ): Promise<BackendSummary> {
-  const existing = await readServiceOptional(
-    input.cluster,
-    input.namespace,
-    input.name,
-  );
+  const existing = await readServiceOptional(input.cluster, input.namespace, input.name);
   if (!existing) {
     throw new Response("Load balancer not found", { status: 404 });
   }
@@ -788,9 +757,7 @@ export async function listBackends(clusterFilter?: ClusterId): Promise<{
           svcs.map(async (svc) => {
             const ns = svc.metadata?.namespace ?? "default";
             const n = svc.metadata?.name ?? "";
-            const endpoints = n
-              ? await readEndpointsCounts(id, ns, n)
-              : null;
+            const endpoints = n ? await readEndpointsCounts(id, ns, n) : null;
             return mapSummary(id, svc, endpoints);
           }),
         );

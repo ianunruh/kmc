@@ -1,11 +1,6 @@
 import { Alert, Code, SimpleGrid, Stack, Text } from "@mantine/core";
 import { useRouteLoaderData } from "react-router";
-import {
-  CopyableValue,
-  DetailField,
-  DetailSection,
-  RevealableValue,
-} from "~/ui";
+import { CopyableValue, DetailField, DetailSection, RevealableValue } from "~/ui";
 import type { loader as detailLoader } from "./object-storage.$cluster.$namespace.$name";
 
 const LAYOUT_ID = "routes/object-storage.$cluster.$namespace.$name";
@@ -22,9 +17,7 @@ function bucketPathUrl(
 }
 
 export default function ObjectStorageAccessTab() {
-  const data = useRouteLoaderData(LAYOUT_ID) as Awaited<
-    ReturnType<typeof detailLoader>
-  >;
+  const data = useRouteLoaderData(LAYOUT_ID) as Awaited<ReturnType<typeof detailLoader>>;
   const { bucket, externalEndpoint } = data;
   const creds = bucket.credentials;
   const bucketName = creds?.bucketName || bucket.bucketName;
@@ -52,8 +45,8 @@ export default function ObjectStorageAccessTab() {
               value={<CopyableValue value={externalBucketUrl} />}
             />
             <Text size="xs" c="dimmed" mt="sm">
-              Public S3 API for this cluster. In-cluster endpoint is not
-              available until the claim ConfigMap is ready.
+              Public S3 API for this cluster. In-cluster endpoint is not available until
+              the claim ConfigMap is ready.
             </Text>
           </DetailSection>
         ) : null}
@@ -70,17 +63,10 @@ export default function ObjectStorageAccessTab() {
   }
 
   const inClusterBase =
-    creds.endpoint ||
-    (creds.bucketHost ? `http://${creds.bucketHost}` : undefined);
-  const externalBucketUrl = bucketPathUrl(
-    externalEndpoint ?? undefined,
-    bucketName,
-  );
+    creds.endpoint || (creds.bucketHost ? `http://${creds.bucketHost}` : undefined);
+  const externalBucketUrl = bucketPathUrl(externalEndpoint ?? undefined, bucketName);
   const inClusterBucketUrl = bucketPathUrl(inClusterBase, bucketName);
-  const cliEndpoint =
-    externalEndpoint ||
-    inClusterBase ||
-    undefined;
+  const cliEndpoint = externalEndpoint || inClusterBase || undefined;
 
   return (
     <Stack gap="md">
@@ -110,9 +96,7 @@ export default function ObjectStorageAccessTab() {
           />
           <DetailField
             label="Bucket name"
-            value={
-              bucketName ? <CopyableValue value={bucketName} /> : undefined
-            }
+            value={bucketName ? <CopyableValue value={bucketName} /> : undefined}
           />
           <DetailField
             label="Region"
@@ -128,8 +112,8 @@ export default function ObjectStorageAccessTab() {
           />
         </SimpleGrid>
         <Text size="xs" c="dimmed" mt="sm">
-          Path-style URLs including the bucket name. Prefer the external
-          endpoint from outside the cluster; use the in-cluster URL for pods.
+          Path-style URLs including the bucket name. Prefer the external endpoint from
+          outside the cluster; use the in-cluster URL for pods.
         </Text>
       </DetailSection>
 
@@ -143,9 +127,7 @@ export default function ObjectStorageAccessTab() {
           <DetailField
             label="Access key ID"
             value={
-              creds.accessKeyId ? (
-                <CopyableValue value={creds.accessKeyId} />
-              ) : undefined
+              creds.accessKeyId ? <CopyableValue value={creds.accessKeyId} /> : undefined
             }
           />
           <DetailField
@@ -158,8 +140,7 @@ export default function ObjectStorageAccessTab() {
           />
           <Text size="xs" c="dimmed">
             From Secret <Code>{creds.secretName}</Code> · ConfigMap{" "}
-            <Code>{creds.configMapName}</Code> (AWS_ACCESS_KEY_ID /
-            AWS_SECRET_ACCESS_KEY)
+            <Code>{creds.configMapName}</Code> (AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY)
           </Text>
         </SimpleGrid>
       </DetailSection>

@@ -126,10 +126,7 @@ export function sortInstanceTypes<T extends SortableInstanceType>(items: T[]): T
 }
 
 export function instanceTypeOptionLabel(it: InstanceTypeInfo): string {
-  const size =
-    it.cpu || it.memory
-      ? `${it.cpu ?? "?"}c / ${it.memory ?? "?"}`
-      : null;
+  const size = it.cpu || it.memory ? `${it.cpu ?? "?"}c / ${it.memory ?? "?"}` : null;
   return size ? `${it.name} · ${size}` : it.name;
 }
 
@@ -188,23 +185,13 @@ export function instanceTypeSelectData(
 }
 
 /** Prefer a sensible default from common-instancetypes (u1.medium, etc.). */
-export function preferredInstanceTypeName(
-  items: InstanceTypeInfo[],
-): string | undefined {
+export function preferredInstanceTypeName(items: InstanceTypeInfo[]): string | undefined {
   if (items.length === 0) return undefined;
-  const preferred = [
-    "u1.medium",
-    "u1.large",
-    "u1.small",
-    "o1.medium",
-    "u1.xlarge",
-  ];
+  const preferred = ["u1.medium", "u1.large", "u1.small", "o1.medium", "u1.xlarge"];
   for (const name of preferred) {
     if (items.some((it) => it.name === name)) return name;
   }
-  const general = sortInstanceTypes(
-    items.filter((it) => it.class === "general.purpose"),
-  );
+  const general = sortInstanceTypes(items.filter((it) => it.class === "general.purpose"));
   if (general[0]) return general[0].name;
   return sortInstanceTypes(items)[0]?.name;
 }

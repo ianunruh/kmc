@@ -17,12 +17,8 @@ export const loader = tracedLoader(async ({ params }: Route.LoaderArgs) => {
   return { yaml };
 });
 
-export default function LoadBalancerYamlTab({
-  loaderData,
-}: Route.ComponentProps) {
-  const data = useRouteLoaderData(LAYOUT_ID) as Awaited<
-    ReturnType<typeof detailLoader>
-  >;
+export default function LoadBalancerYamlTab({ loaderData }: Route.ComponentProps) {
+  const data = useRouteLoaderData(LAYOUT_ID) as Awaited<ReturnType<typeof detailLoader>>;
   const { lb } = data;
   const hasLabels = Object.keys(lb.labels).length > 0;
   const hasAnnotations = Object.keys(lb.annotations).length > 0;

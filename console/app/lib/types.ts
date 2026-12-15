@@ -534,7 +534,13 @@ export interface ClusterCatalog {
 }
 
 export type VmLifecycleIntent =
-  "stop" | "start" | "restart" | "softreboot" | "pause" | "unpause" | "delete";
+  | "stop"
+  | "start"
+  | "restart"
+  | "softreboot"
+  | "pause"
+  | "unpause"
+  | "delete";
 
 /** Bulk lifecycle intents on the VM list (home action). */
 export type VmBulkLifecycleIntent = "bulk-start" | "bulk-stop" | "bulk-delete";
@@ -1662,8 +1668,7 @@ export interface UpdateVpcRequest {
  * Short status for badges (derived from Ready condition / phase).
  * Raw CNPG phase stays on `phase` for detail.
  */
-export type DatabaseStatus =
-  "Ready" | "Provisioning" | "NotReady" | "Failed" | "Unknown" | string;
+export type DatabaseStatus = string;
 
 /** Create-form size tiers → fixed CPU/memory/storage (see databases/options.ts). */
 export type DatabaseSizePreset = "small" | "medium" | "large";
@@ -1771,8 +1776,7 @@ export interface CreateDatabaseRequest {
  * Short status for badges (from OBC `status.phase`).
  * Common values: Bound, Pending, Released, Failed.
  */
-export type ObjectBucketStatus =
-  "Bound" | "Pending" | "Released" | "Failed" | "Unknown" | string;
+export type ObjectBucketStatus = string;
 
 export interface ObjectBucketSummary {
   cluster: ClusterId;
@@ -1845,15 +1849,7 @@ export interface CreateObjectBucketRequest {
 // --- Cluster API (CAPI + CAPK / KubeVirt) ---
 
 /** Derived short status for CAPI Cluster list badges. */
-export type KubeClusterStatus =
-  | "Ready"
-  | "Provisioning"
-  | "NotReady"
-  | "Paused"
-  | "Deleting"
-  | "Failed"
-  | "Unknown"
-  | string;
+export type KubeClusterStatus = string;
 
 export interface KubeClusterReplicaCounts {
   desired: number;
@@ -1964,7 +1960,10 @@ export interface KubeClusterDetail extends KubeClusterSummary {
 
 /** Why live guest-cluster data could not be loaded. */
 export type WorkloadClusterConnectErrorKind =
-  "forbidden" | "not-found" | "unreachable" | "invalid";
+  | "forbidden"
+  | "not-found"
+  | "unreachable"
+  | "invalid";
 
 export interface WorkloadClusterConnectError {
   kind: WorkloadClusterConnectErrorKind;
@@ -2044,7 +2043,12 @@ export interface WorkloadClusterWorkloadsResult {
 // --- Network topology (VPCs / Multus NADs ↔ VMs) ---
 
 export type TopologyNetworkKind =
-  "vpc" | "multus" | "pod" | "httproute" | "loadbalancer" | "transitgateway";
+  | "vpc"
+  | "multus"
+  | "pod"
+  | "httproute"
+  | "loadbalancer"
+  | "transitgateway";
 
 export interface TopologyNetworkNode {
   /**

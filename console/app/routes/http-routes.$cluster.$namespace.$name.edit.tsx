@@ -1,21 +1,9 @@
-import {
-  Alert,
-  Button,
-  NumberInput,
-  Select,
-  Stack,
-  TextInput,
-} from "@mantine/core";
+import { Alert, Button, NumberInput, Select, Stack, TextInput } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { useEffect, useMemo } from "react";
-import {
-  Link,
-  redirect,
-  useFetcher,
-  useNavigation,
-  useSubmit,
-} from "react-router";
+import { Link, redirect, useFetcher, useNavigation, useSubmit } from "react-router";
 import type { Route } from "./+types/http-routes.$cluster.$namespace.$name.edit";
+import { formText } from "~/lib/form";
 import { notifyActionError } from "~/lib/action-feedback";
 import { FormActions, FormSection, PageHeader } from "~/ui";
 import { logServerError } from "~/lib/errors";
@@ -25,10 +13,7 @@ import {
   listGateways,
   updateHttpRoute,
 } from "~/httproutes/httproutes.server";
-import {
-  BackendMembershipFields,
-  multusWarningVms,
-} from "~/backends/membership-fields";
+import { BackendMembershipFields, multusWarningVms } from "~/backends/membership-fields";
 import {
   formatLabelSelector,
   groupMembership,
@@ -52,11 +37,7 @@ type VmOption = {
 
 type VmsFetcherData = { vms: VmOption[] };
 
-const PATH_TYPES: HttpRoutePathType[] = [
-  "PathPrefix",
-  "Exact",
-  "RegularExpression",
-];
+const PATH_TYPES: HttpRoutePathType[] = ["PathPrefix", "Exact", "RegularExpression"];
 
 export function meta({ params }: Route.MetaArgs) {
   return [{ title: `Edit ${params.name ?? "HTTP Route"} · kmc` }];
@@ -81,20 +62,20 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 
   const form = await request.formData();
-  const host = String(form.get("host") ?? "").trim();
-  const path = String(form.get("path") ?? "").trim() || "/";
-  const pathType = (String(form.get("pathType") ?? "PathPrefix").trim() ||
+  const host = formText(form, "host").trim();
+  const path = formText(form, "path").trim() || "/";
+  const pathType = (formText(form, "pathType", "PathPrefix").trim() ||
     "PathPrefix") as HttpRoutePathType;
   const servicePort = Number(form.get("servicePort") ?? "80");
   const targetPort = Number(form.get("targetPort") ?? "80");
-  const gatewayRef = String(form.get("gatewayRef") ?? "").trim();
-  const sectionName = String(form.get("sectionName") ?? "").trim();
-  const membershipMode = String(
-    form.get("membershipMode") ?? "",
-  ).trim() as BackendMembershipMode | "";
-  const vmName = String(form.get("vmName") ?? "").trim();
-  const vmNamesRaw = String(form.get("vmNames") ?? "").trim();
-  const matchLabelsText = String(form.get("matchLabelsText") ?? "").trim();
+  const gatewayRef = formText(form, "gatewayRef").trim();
+  const sectionName = formText(form, "sectionName").trim();
+  const membershipMode = formText(form, "membershipMode").trim() as
+    | BackendMembershipMode
+    | "";
+  const vmName = formText(form, "vmName").trim();
+  const vmNamesRaw = formText(form, "vmNames").trim();
+  const matchLabelsText = formText(form, "matchLabelsText").trim();
   const editMembership = form.get("editMembership") === "true";
 
   const slash = gatewayRef.indexOf("/");
@@ -178,7 +159,7 @@ export default function EditHttpRoutePage({
       servicePort:
         typeof firstMatch?.servicePort === "number"
           ? firstMatch.servicePort
-          : route.servicePorts?.[0]?.port ?? 80,
+          : (route.servicePorts?.[0]?.port ?? 80),
       targetPort:
         typeof route.servicePorts?.[0]?.targetPort === "number"
           ? route.servicePorts[0].targetPort
@@ -187,14 +168,10 @@ export default function EditHttpRoutePage({
       sectionName: parent?.sectionName ?? "",
       editMembership: Boolean(route.backend?.exists),
       membershipMode: initialMode,
-      vmName:
-        membership?.mode === "single-vm" ? membership.vmName : route.vmName ?? "",
-      vmNames:
-        membership?.mode === "group" ? membership.vmNames : ([] as string[]),
+      vmName: membership?.mode === "single-vm" ? membership.vmName : (route.vmName ?? ""),
+      vmNames: membership?.mode === "group" ? membership.vmNames : ([] as string[]),
       matchLabelsText:
-        membership?.mode === "labels"
-          ? formatLabelSelector(membership.matchLabels)
-          : "",
+        membership?.mode === "labels" ? formatLabelSelector(membership.matchLabels) : "",
     },
     validate: {
       host: (v) => {
@@ -208,10 +185,10 @@ export default function EditHttpRoutePage({
   });
 
   useEffect(() => {
-    vmsFetcher.load(
+    void vmsFetcher.load(
       `/api/vms/${route.cluster}?namespace=${encodeURIComponent(route.namespace)}`,
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [route.cluster, route.namespace]);
 
   useEffect(() => {
@@ -220,10 +197,7 @@ export default function EditHttpRoutePage({
     }
   }, [actionData]);
 
-  const vms = useMemo(
-    () => vmsFetcher.data?.vms ?? [],
-    [vmsFetcher.data?.vms],
-  );
+  const vms = useMemo(() => vmsFetcher.data?.vms ?? [], [vmsFetcher.data?.vms]);
 
   const selectedGateway = useMemo(
     () => gateways.find((g) => `${g.namespace}/${g.name}` === form.values.gatewayRef),
@@ -259,7 +233,7 @@ export default function EditHttpRoutePage({
 
   const onSubmitFixed = form.onSubmit((values) => {
     if (multusBlocked) return;
-    submit(
+    void submit(
       {
         host: values.host,
         path: values.path,
@@ -320,25 +294,14 @@ export default function EditHttpRoutePage({
                 onChange={(v) => form.setFieldValue("sectionName", v ?? "")}
               />
             )}
-            <TextInput
-              label="Host"
-              required
-              {...form.getInputProps("host")}
-            />
-            <TextInput
-              label="Path"
-              required
-              {...form.getInputProps("path")}
-            />
+            <TextInput label="Host" required {...form.getInputProps("host")} />
+            <TextInput label="Path" required {...form.getInputProps("path")} />
             <Select
               label="Path type"
               data={PATH_TYPES}
               value={form.values.pathType}
               onChange={(v) =>
-                form.setFieldValue(
-                  "pathType",
-                  (v as HttpRoutePathType) ?? "PathPrefix",
-                )
+                form.setFieldValue("pathType", (v as HttpRoutePathType) ?? "PathPrefix")
               }
             />
             <NumberInput

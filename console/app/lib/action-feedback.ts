@@ -42,8 +42,7 @@ export function notifyBulkResult(
   if (summary.succeeded > 0) parts.push(`${summary.succeeded} ${verb}`);
   if (summary.skipped > 0) parts.push(`${summary.skipped} skipped`);
   if (summary.failed > 0) parts.push(`${summary.failed} failed`);
-  const message =
-    parts.length > 0 ? parts.join(" · ") : `No resources ${verb}`;
+  const message = parts.length > 0 ? parts.join(" · ") : `No resources ${verb}`;
 
   const firstFailure = results?.find((r) => r.status === "failed" && r.error);
   const detail =

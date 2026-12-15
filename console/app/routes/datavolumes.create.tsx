@@ -3,12 +3,13 @@ import { useForm } from "@mantine/form";
 import { useEffect, useMemo } from "react";
 import { Link, redirect, useFetcher, useNavigation, useSubmit } from "react-router";
 import type { Route } from "./+types/datavolumes.create";
+import { formText } from "~/lib/form";
 import { notifyActionError } from "~/lib/action-feedback";
 import { FormActions, FormSection, PageHeader } from "~/ui";
 import { logServerError } from "~/lib/errors";
 import { dataVolumePath, validateDns1123Label } from "~/lib/format";
 import { createDataVolume } from "~/datavolumes/datavolumes.server";
-import { listClusters } from "~/vms/vms.server";
+import { listClusters } from "~/lib/k8s/cluster-health.server";
 import type { ClusterCatalog, CreateDataVolumeRequest } from "~/lib/types";
 import { tracedLoader } from "~/lib/request-traces.server";
 
@@ -22,17 +23,16 @@ export const loader = tracedLoader(async () => {
 
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
-  const cluster = String(form.get("cluster") ?? "").trim();
-  const namespace = String(form.get("namespace") ?? "").trim();
-  const name = String(form.get("name") ?? "").trim();
-  const size = String(form.get("size") ?? "").trim();
-  const storageClass = String(form.get("storageClass") ?? "").trim() || undefined;
-  const volumeMode = String(form.get("volumeMode") ?? "Block") as "Block" | "Filesystem";
-  const sourceKind = String(form.get("sourceKind") ?? "blank") as
-    "blank" | "pvc" | "http";
-  const pvcNamespace = String(form.get("pvcNamespace") ?? "").trim() || undefined;
-  const pvcName = String(form.get("pvcName") ?? "").trim() || undefined;
-  const url = String(form.get("url") ?? "").trim() || undefined;
+  const cluster = formText(form, "cluster").trim();
+  const namespace = formText(form, "namespace").trim();
+  const name = formText(form, "name").trim();
+  const size = formText(form, "size").trim();
+  const storageClass = formText(form, "storageClass").trim() || undefined;
+  const volumeMode = formText(form, "volumeMode", "Block") as "Block" | "Filesystem";
+  const sourceKind = formText(form, "sourceKind", "blank") as "blank" | "pvc" | "http";
+  const pvcNamespace = formText(form, "pvcNamespace").trim() || undefined;
+  const pvcName = formText(form, "pvcName").trim() || undefined;
+  const url = formText(form, "url").trim() || undefined;
 
   const payload: CreateDataVolumeRequest = {
     cluster,
@@ -98,8 +98,8 @@ export default function CreateDataVolumePage({
 
   useEffect(() => {
     if (!form.values.cluster) return;
-    catalogFetcher.load(`/api/catalog/${form.values.cluster}`);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    void catalogFetcher.load(`/api/catalog/${form.values.cluster}`);
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [form.values.cluster]);
 
   useEffect(() => {
@@ -112,7 +112,7 @@ export default function CreateDataVolumePage({
       form.setFieldValue("pvcNamespace", catalog.images[0].namespace);
       form.setFieldValue("pvcName", catalog.images[0].name);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [catalogFetcher.data]);
 
   useEffect(() => {
@@ -144,7 +144,7 @@ export default function CreateDataVolumePage({
   );
 
   const onSubmit = form.onSubmit((values) => {
-    submit(
+    void submit(
       {
         cluster: values.cluster,
         namespace: values.namespace,

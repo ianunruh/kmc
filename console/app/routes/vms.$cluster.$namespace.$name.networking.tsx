@@ -19,6 +19,7 @@ import {
 import { useState } from "react";
 import { Link, useFetcher } from "react-router";
 import type { Route } from "./+types/vms.$cluster.$namespace.$name.networking";
+import { formText } from "~/lib/form";
 import {
   ConfirmActionModal,
   ConfirmDeleteModal,
@@ -53,10 +54,7 @@ import type {
   HttpRouteSummary,
   PortForwardSummary,
 } from "~/lib/types";
-import {
-  deleteLoadBalancer,
-  listLoadBalancersForVm,
-} from "~/backends/backends.server";
+import { deleteLoadBalancer, listLoadBalancersForVm } from "~/backends/backends.server";
 import { deleteHttpRoute, listHttpRoutesForVm } from "~/httproutes/httproutes.server";
 import {
   deletePortForward,
@@ -114,8 +112,7 @@ export const loader = tracedLoader(async ({ params }: Route.LoaderArgs) => {
 
   const vpcPrefill = vm.networks.find((n) => n.vpc)?.vpc;
   const hasPodNetwork =
-    vm.networks.length === 0 ||
-    vm.networks.some((n) => n.pod && !n.multusNetworkName);
+    vm.networks.length === 0 || vm.networks.some((n) => n.pod && !n.multusNetworkName);
 
   return {
     floatingIps,
@@ -140,12 +137,12 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 
   const form = await request.formData();
-  const intent = String(form.get("intent") ?? "");
+  const intent = formText(form, "intent");
 
   try {
     if (intent === "disassociate-fip") {
-      const vpcName = String(form.get("vpcName") ?? "").trim();
-      const idOrPublic = String(form.get("idOrPublic") ?? "").trim();
+      const vpcName = formText(form, "vpcName").trim();
+      const idOrPublic = formText(form, "idOrPublic").trim();
       if (!vpcName || !idOrPublic) {
         return { ok: false, error: "Missing floating IP identity", intent };
       }
@@ -158,8 +155,8 @@ export async function action({ request, params }: Route.ActionArgs) {
       return { ok: true, intent };
     }
     if (intent === "delete-port-forward") {
-      const vpcName = String(form.get("vpcName") ?? "").trim();
-      const id = String(form.get("id") ?? "").trim();
+      const vpcName = formText(form, "vpcName").trim();
+      const id = formText(form, "id").trim();
       if (!vpcName || !id) {
         return { ok: false, error: "Missing port forward identity", intent };
       }
@@ -172,7 +169,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       return { ok: true, intent };
     }
     if (intent === "delete-http-route") {
-      const routeName = String(form.get("name") ?? "").trim();
+      const routeName = formText(form, "name").trim();
       if (!routeName) {
         return { ok: false, error: "Missing HTTPRoute name", intent };
       }
@@ -180,7 +177,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       return { ok: true, intent };
     }
     if (intent === "delete-load-balancer") {
-      const lbName = String(form.get("name") ?? "").trim();
+      const lbName = formText(form, "name").trim();
       if (!lbName) {
         return { ok: false, error: "Missing load balancer name", intent };
       }
@@ -214,7 +211,9 @@ export default function VmNetworkingTab({ loaderData }: Route.ComponentProps) {
     null,
   );
   const [deletePfTarget, setDeletePfTarget] = useState<PortForwardSummary | null>(null);
-  const [deleteRouteTarget, setDeleteRouteTarget] = useState<HttpRouteSummary | null>(null);
+  const [deleteRouteTarget, setDeleteRouteTarget] = useState<HttpRouteSummary | null>(
+    null,
+  );
   const [deleteLbTarget, setDeleteLbTarget] = useState<BackendSummary | null>(null);
   const busy = fetcher.state !== "idle";
 
@@ -413,8 +412,8 @@ export default function VmNetworkingTab({ loaderData }: Route.ComponentProps) {
         }
       >
         <Text size="sm" c="dimmed" mb="sm">
-          VPC plane · public address mapped through the router external gateway to this
-          VM (any protocol).
+          VPC plane · public address mapped through the router external gateway to this VM
+          (any protocol).
         </Text>
         {floatingIps.length === 0 ? (
           <Text size="sm" c="dimmed">
@@ -565,10 +564,7 @@ export default function VmNetworkingTab({ loaderData }: Route.ComponentProps) {
                             {pf.public}:{pf.publicPort}
                           </Code>
                         </ResourceLink>
-                        <CopyButton
-                          value={`${pf.public}:${pf.publicPort}`}
-                          size="xs"
-                        />
+                        <CopyButton value={`${pf.public}:${pf.publicPort}`} size="xs" />
                       </Group>
                     </Table.Td>
                     <Table.Td>
@@ -728,7 +724,8 @@ export default function VmNetworkingTab({ loaderData }: Route.ComponentProps) {
                       <Text
                         size="sm"
                         c={
-                          route.endpointsTotal != null && (route.endpointsReady ?? 0) === 0
+                          route.endpointsTotal != null &&
+                          (route.endpointsReady ?? 0) === 0
                             ? "orange"
                             : "dimmed"
                         }
@@ -806,8 +803,8 @@ export default function VmNetworkingTab({ loaderData }: Route.ComponentProps) {
         </Text>
         {!hasPodNetwork ? (
           <Alert color="yellow" variant="light" title="No pod network" mb="sm">
-            Load balancers select virt-launcher pod IPs. Dual-home this VM before
-            creating a VIP.
+            Load balancers select virt-launcher pod IPs. Dual-home this VM before creating
+            a VIP.
           </Alert>
         ) : null}
         {loadBalancers.length === 0 ? (
@@ -835,9 +832,7 @@ export default function VmNetworkingTab({ loaderData }: Route.ComponentProps) {
                 {loadBalancers.map((lb) => (
                   <Table.Tr key={lb.name}>
                     <Table.Td>
-                      <ResourceLink to={loadBalancerPath(lb)}>
-                        {lb.name}
-                      </ResourceLink>
+                      <ResourceLink to={loadBalancerPath(lb)}>{lb.name}</ResourceLink>
                     </Table.Td>
                     <Table.Td>
                       {lb.externalAddress ? (
@@ -853,8 +848,7 @@ export default function VmNetworkingTab({ loaderData }: Route.ComponentProps) {
                         {lb.ports.length > 0
                           ? lb.ports
                               .map(
-                                (p) =>
-                                  `${p.port}→${p.targetPort}/${p.protocol ?? "TCP"}`,
+                                (p) => `${p.port}→${p.targetPort}/${p.protocol ?? "TCP"}`,
                               )
                               .join(", ")
                           : "—"}
@@ -907,7 +901,7 @@ export default function VmNetworkingTab({ loaderData }: Route.ComponentProps) {
         loading={busy}
         onConfirm={() => {
           if (!disassociateTarget) return;
-          fetcher.submit(
+          void fetcher.submit(
             {
               intent: "disassociate-fip",
               vpcName: disassociateTarget.vpcName,
@@ -942,7 +936,7 @@ export default function VmNetworkingTab({ loaderData }: Route.ComponentProps) {
         loading={busy}
         onConfirm={() => {
           if (!deletePfTarget) return;
-          fetcher.submit(
+          void fetcher.submit(
             {
               intent: "delete-port-forward",
               vpcName: deletePfTarget.vpcName,
@@ -984,7 +978,7 @@ export default function VmNetworkingTab({ loaderData }: Route.ComponentProps) {
         onClose={() => setDeleteRouteTarget(null)}
         onConfirm={() => {
           if (!deleteRouteTarget) return;
-          fetcher.submit(
+          void fetcher.submit(
             {
               intent: "delete-http-route",
               name: deleteRouteTarget.name,
@@ -1010,7 +1004,7 @@ export default function VmNetworkingTab({ loaderData }: Route.ComponentProps) {
         onClose={() => setDeleteLbTarget(null)}
         onConfirm={() => {
           if (!deleteLbTarget) return;
-          fetcher.submit(
+          void fetcher.submit(
             {
               intent: "delete-load-balancer",
               name: deleteLbTarget.name,

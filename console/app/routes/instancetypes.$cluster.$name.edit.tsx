@@ -3,6 +3,7 @@ import { useForm } from "@mantine/form";
 import { useEffect } from "react";
 import { Link, redirect, useNavigation, useSubmit } from "react-router";
 import type { Route } from "./+types/instancetypes.$cluster.$name.edit";
+import { formText } from "~/lib/form";
 import { FormActions, FormSection, PageHeader } from "~/ui";
 import { notifyActionError } from "~/lib/action-feedback";
 import { logServerError } from "~/lib/errors";
@@ -37,7 +38,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
   const form = await request.formData();
   const cpu = Number(form.get("cpu") ?? 1);
-  const memory = String(form.get("memory") ?? "").trim();
+  const memory = formText(form, "memory").trim();
 
   try {
     await updateClusterInstanceType({ cluster, name, cpu, memory });
@@ -76,7 +77,7 @@ export default function EditInstanceTypePage({
   }, [actionData]);
 
   const onSubmit = form.onSubmit((values) => {
-    submit({ cpu: String(values.cpu), memory: values.memory }, { method: "post" });
+    void submit({ cpu: String(values.cpu), memory: values.memory }, { method: "post" });
   });
 
   return (

@@ -3,12 +3,13 @@ import { useForm } from "@mantine/form";
 import { useEffect, useMemo } from "react";
 import { Link, redirect, useFetcher, useNavigation, useSubmit } from "react-router";
 import type { Route } from "./+types/images.create";
+import { formText } from "~/lib/form";
 import { notifyActionError } from "~/lib/action-feedback";
 import { FormActions, FormSection, PageHeader } from "~/ui";
 import { logServerError } from "~/lib/errors";
 import { imagePath, validateDns1123Label } from "~/lib/format";
 import { createImage, getImageNamespace } from "~/images/images.server";
-import { listClusters } from "~/vms/vms.server";
+import { listClusters } from "~/lib/k8s/cluster-health.server";
 import type { ClusterCatalog, CreateImageRequest } from "~/lib/types";
 import { tracedLoader } from "~/lib/request-traces.server";
 
@@ -25,13 +26,13 @@ export const loader = tracedLoader(async () => {
 
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
-  const cluster = String(form.get("cluster") ?? "").trim();
-  const name = String(form.get("name") ?? "").trim();
-  const url = String(form.get("url") ?? "").trim();
-  const size = String(form.get("size") ?? "").trim();
-  const storageClass = String(form.get("storageClass") ?? "").trim() || undefined;
-  const volumeMode = String(form.get("volumeMode") ?? "Block") as "Block" | "Filesystem";
-  const preference = String(form.get("preference") ?? "").trim() || undefined;
+  const cluster = formText(form, "cluster").trim();
+  const name = formText(form, "name").trim();
+  const url = formText(form, "url").trim();
+  const size = formText(form, "size").trim();
+  const storageClass = formText(form, "storageClass").trim() || undefined;
+  const volumeMode = formText(form, "volumeMode", "Block") as "Block" | "Filesystem";
+  const preference = formText(form, "preference").trim() || undefined;
 
   const payload: CreateImageRequest = {
     cluster,
@@ -94,8 +95,8 @@ export default function CreateImagePage({
 
   useEffect(() => {
     if (!form.values.cluster) return;
-    catalogFetcher.load(`/api/catalog/${form.values.cluster}`);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    void catalogFetcher.load(`/api/catalog/${form.values.cluster}`);
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [form.values.cluster]);
 
   useEffect(() => {
@@ -104,7 +105,7 @@ export default function CreateImagePage({
     if (!form.values.storageClass && catalog.defaultStorageClass) {
       form.setFieldValue("storageClass", catalog.defaultStorageClass);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [catalogFetcher.data]);
 
   useEffect(() => {
@@ -128,7 +129,7 @@ export default function CreateImagePage({
   );
 
   const onSubmit = form.onSubmit((values) => {
-    submit(
+    void submit(
       {
         cluster: values.cluster,
         name: values.name,

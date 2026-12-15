@@ -19,6 +19,7 @@ import { IconPlus } from "@tabler/icons-react";
 import { useEffect, useMemo, useState } from "react";
 import { useFetcher } from "react-router";
 import type { Route } from "./+types/vms.$cluster.$namespace.$name.storage";
+import { formText } from "~/lib/form";
 import {
   ClampedText,
   ConfirmActionModal,
@@ -102,11 +103,11 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 
   const form = await request.formData();
-  const intent = String(form.get("intent") ?? "");
+  const intent = formText(form, "intent");
 
   try {
     if (intent === "create-snapshot") {
-      const snapshotName = String(form.get("snapshotName") ?? "").trim() || undefined;
+      const snapshotName = formText(form, "snapshotName").trim() || undefined;
       const result = await createVmSnapshot({
         cluster,
         namespace,
@@ -116,7 +117,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       return { ok: true, intent, snapshotName: result.name };
     }
     if (intent === "delete-snapshot") {
-      const snapshotName = String(form.get("snapshotName") ?? "").trim();
+      const snapshotName = formText(form, "snapshotName").trim();
       if (!snapshotName) {
         return { ok: false, error: "Missing snapshot name", intent };
       }
@@ -124,7 +125,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       return { ok: true, intent, snapshotName };
     }
     if (intent === "restore-snapshot") {
-      const snapshotName = String(form.get("snapshotName") ?? "").trim();
+      const snapshotName = formText(form, "snapshotName").trim();
       if (!snapshotName) {
         return { ok: false, error: "Missing snapshot name", intent };
       }
@@ -137,14 +138,13 @@ export async function action({ request, params }: Route.ActionArgs) {
       return { ok: true, intent, snapshotName, restoreName: result.name };
     }
     if (intent === "upsert-snapshot-schedule") {
-      const cron = String(form.get("cron") ?? "").trim();
+      const cron = formText(form, "cron").trim();
       const retainRaw = Number(form.get("retain"));
       const retain = Number.isFinite(retainRaw)
         ? Math.trunc(retainRaw)
         : SNAPSHOT_SCHEDULE_RETAIN_DEFAULT;
       const enabled = form.get("enabled") !== "false";
-      const failureDeadline =
-        String(form.get("failureDeadline") ?? "").trim() || undefined;
+      const failureDeadline = formText(form, "failureDeadline").trim() || undefined;
       const result = await upsertVmSnapshotSchedule({
         cluster,
         namespace,
@@ -166,15 +166,14 @@ export async function action({ request, params }: Route.ActionArgs) {
       return { ok: true, intent };
     }
     if (intent === "attach-disk") {
-      const sourceRaw = String(form.get("source") ?? "blank").trim();
+      const sourceRaw = formText(form, "source", "blank").trim();
       const source: VmDiskSourceMode =
         sourceRaw === "existingDataVolume" ? "existingDataVolume" : "blank";
-      const volumeName = String(form.get("volumeName") ?? "").trim() || undefined;
-      const size = String(form.get("size") ?? "").trim() || undefined;
-      const storageClass =
-        String(form.get("storageClass") ?? "").trim() || undefined;
+      const volumeName = formText(form, "volumeName").trim() || undefined;
+      const size = formText(form, "size").trim() || undefined;
+      const storageClass = formText(form, "storageClass").trim() || undefined;
       const existingDataVolumeName =
-        String(form.get("existingDataVolumeName") ?? "").trim() || undefined;
+        formText(form, "existingDataVolumeName").trim() || undefined;
       const result = await attachVmDisk({
         cluster,
         namespace,
@@ -194,7 +193,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       };
     }
     if (intent === "detach-disk") {
-      const volumeName = String(form.get("volumeName") ?? "").trim();
+      const volumeName = formText(form, "volumeName").trim();
       if (!volumeName) {
         return { ok: false, error: "Missing volume name", intent };
       }
@@ -286,14 +285,14 @@ export default function VmStorageTab({ loaderData }: Route.ComponentProps) {
   useEffect(() => {
     if (!addDiskOpen) return;
     if (catalogFetcher.state === "idle" && !catalogFetcher.data) {
-      catalogFetcher.load(`/api/catalog/${encodeURIComponent(vm.cluster)}`);
+      void catalogFetcher.load(`/api/catalog/${encodeURIComponent(vm.cluster)}`);
     }
     if (diskSource === "existingDataVolume") {
-      dataVolumesFetcher.load(
+      void dataVolumesFetcher.load(
         `/api/datavolumes/${encodeURIComponent(vm.cluster)}?namespace=${encodeURIComponent(vm.namespace)}`,
       );
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [addDiskOpen, diskSource, vm.cluster, vm.namespace]);
 
   useFetcherResult(fetcher, (data) => {
@@ -346,9 +345,7 @@ export default function VmStorageTab({ loaderData }: Route.ComponentProps) {
             : "Disk attached",
         );
       } else if (data.intent === "detach-disk") {
-        const bits = [
-          data.volumeName ? `Detached ${data.volumeName}` : "Disk detached",
-        ];
+        const bits = [data.volumeName ? `Detached ${data.volumeName}` : "Disk detached"];
         if (data.deletedDataVolume && data.dataVolumeName) {
           bits.push(`deleted DataVolume ${data.dataVolumeName}`);
         } else if (data.retainedDataVolume && data.dataVolumeName) {
@@ -411,7 +408,7 @@ export default function VmStorageTab({ loaderData }: Route.ComponentProps) {
     schedulePreset === "custom" ? scheduleCronCustom.trim() : schedulePreset;
 
   const scheduleCronLabel = schedule
-    ? cronPresetLabel(schedule.cron) ?? schedule.cron
+    ? (cronPresetLabel(schedule.cron) ?? schedule.cron)
     : null;
 
   return (
@@ -438,8 +435,8 @@ export default function VmStorageTab({ loaderData }: Route.ComponentProps) {
         }
       >
         <Text size="sm" c="dimmed" mb="sm">
-          Extra disks can be attached while the VM is running. New disks show up
-          raw in the guest — format and mount them yourself.
+          Extra disks can be attached while the VM is running. New disks show up raw in
+          the guest — format and mount them yourself.
         </Text>
         {vm.volumes.length === 0 ? (
           <Text size="sm" c="dimmed">
@@ -544,8 +541,8 @@ export default function VmStorageTab({ loaderData }: Route.ComponentProps) {
           </Text>
         ) : !vm.guestAgent?.connected ? (
           <Text size="sm" c="dimmed">
-            Guest agent is offline. Install qemu-guest-agent in the guest to show
-            mounts and free space.
+            Guest agent is offline. Install qemu-guest-agent in the guest to show mounts
+            and free space.
           </Text>
         ) : !vm.guestAgent.filesystems?.length ? (
           <Text size="sm" c="dimmed">
@@ -655,8 +652,8 @@ export default function VmStorageTab({ loaderData }: Route.ComponentProps) {
         }
       >
         <Text size="sm" c="dimmed" mb="sm">
-          Take snapshots on a schedule and keep only the newest ones. Snapshots
-          you create by hand are never removed automatically.
+          Take snapshots on a schedule and keep only the newest ones. Snapshots you create
+          by hand are never removed automatically.
         </Text>
         {!schedule ? (
           <Text size="sm" c="dimmed">
@@ -690,35 +687,22 @@ export default function VmStorageTab({ loaderData }: Route.ComponentProps) {
                   </Text>
                 }
               />
-              <DetailField
-                label="Keep"
-                value={`Last ${schedule.retain} automatic`}
-              />
+              <DetailField label="Keep" value={`Last ${schedule.retain} automatic`} />
             </Group>
             <Group gap="lg" wrap="wrap">
               <DetailField
                 label="Last run"
-                value={
-                  schedule.lastRunAt ? formatDateTime(schedule.lastRunAt) : "—"
-                }
+                value={schedule.lastRunAt ? formatDateTime(schedule.lastRunAt) : "—"}
               />
               <DetailField
                 label="Last success"
                 value={
-                  schedule.lastSuccessAt
-                    ? formatDateTime(schedule.lastSuccessAt)
-                    : "—"
+                  schedule.lastSuccessAt ? formatDateTime(schedule.lastSuccessAt) : "—"
                 }
               />
               <DetailField
                 label="Latest snapshot"
-                value={
-                  schedule.lastSnapshot ? (
-                    <Code>{schedule.lastSnapshot}</Code>
-                  ) : (
-                    "—"
-                  )
-                }
+                value={schedule.lastSnapshot ? <Code>{schedule.lastSnapshot}</Code> : "—"}
               />
             </Group>
             {schedule.lastError ? (
@@ -757,9 +741,8 @@ export default function VmStorageTab({ loaderData }: Route.ComponentProps) {
         }
       >
         <Text size="sm" c="dimmed" mb="sm">
-          Capture the VM&apos;s disks so you can roll back later. Includes the
-          boot disk and any extra disks. Quality is better when the guest agent
-          is running.
+          Capture the VM&apos;s disks so you can roll back later. Includes the boot disk
+          and any extra disks. Quality is better when the guest agent is running.
         </Text>
         {vm.hasVmi && !vm.guestAgent?.connected && (
           <Alert color="gray" variant="light" mb="sm" title="Guest agent offline">
@@ -913,8 +896,8 @@ export default function VmStorageTab({ loaderData }: Route.ComponentProps) {
             <Text span fw={700}>
               {vm.name}
             </Text>
-            . If the VM is running, the disk appears live; if it is stopped, it
-            shows up on the next start.
+            . If the VM is running, the disk appears live; if it is stopped, it shows up
+            on the next start.
           </Text>
           <SegmentedControl
             fullWidth
@@ -997,7 +980,7 @@ export default function VmStorageTab({ loaderData }: Route.ComponentProps) {
                 } else {
                   payload.existingDataVolumeName = diskExistingDv.trim();
                 }
-                fetcher.submit(payload, { method: "post" });
+                void fetcher.submit(payload, { method: "post" });
               }}
             >
               Attach disk
@@ -1059,7 +1042,7 @@ export default function VmStorageTab({ loaderData }: Route.ComponentProps) {
                 const volumeName = detachTarget.name;
                 const deleteDisk = detachDeleteDisk;
                 setDetachTarget(null);
-                fetcher.submit(
+                void fetcher.submit(
                   {
                     intent: "detach-disk",
                     volumeName,
@@ -1091,8 +1074,8 @@ export default function VmStorageTab({ loaderData }: Route.ComponentProps) {
           </Text>
           {vm.hasVmi && !vm.guestAgent?.connected && (
             <Alert color="gray" variant="light" title="Guest agent offline">
-              This snapshot will still work, but it is like a sudden power-off
-              rather than a clean filesystem freeze.
+              This snapshot will still work, but it is like a sudden power-off rather than
+              a clean filesystem freeze.
             </Alert>
           )}
           <TextInput
@@ -1118,7 +1101,7 @@ export default function VmStorageTab({ loaderData }: Route.ComponentProps) {
                 const payload: Record<string, string> = { intent: "create-snapshot" };
                 const n = snapshotNameInput.trim();
                 if (n) payload.snapshotName = n;
-                fetcher.submit(payload, { method: "post" });
+                void fetcher.submit(payload, { method: "post" });
               }}
             >
               Create snapshot
@@ -1144,7 +1127,7 @@ export default function VmStorageTab({ loaderData }: Route.ComponentProps) {
           if (!deleteSnapshotTarget) return;
           const snapshotName = deleteSnapshotTarget.name;
           setDeleteSnapshotTarget(null);
-          fetcher.submit(
+          void fetcher.submit(
             { intent: "delete-snapshot", snapshotName },
             { method: "post" },
           );
@@ -1165,8 +1148,7 @@ export default function VmStorageTab({ loaderData }: Route.ComponentProps) {
               <Text span fw={700}>
                 {restoreSnapshotTarget.name}
               </Text>
-              . The VM will stop if it is running, and current disk data will be
-              replaced.
+              . The VM will stop if it is running, and current disk data will be replaced.
             </>
           ) : (
             ""
@@ -1176,7 +1158,7 @@ export default function VmStorageTab({ loaderData }: Route.ComponentProps) {
           if (!restoreSnapshotTarget) return;
           const snapshotName = restoreSnapshotTarget.name;
           setRestoreSnapshotTarget(null);
-          fetcher.submit(
+          void fetcher.submit(
             { intent: "restore-snapshot", snapshotName },
             { method: "post" },
           );
@@ -1191,8 +1173,8 @@ export default function VmStorageTab({ loaderData }: Route.ComponentProps) {
       >
         <Stack gap="md">
           <Text size="sm" c="dimmed">
-            Snapshots run on a timer (UTC). Only automatic ones count toward how
-            many you keep; manual snapshots are never cleaned up.
+            Snapshots run on a timer (UTC). Only automatic ones count toward how many you
+            keep; manual snapshots are never cleaned up.
           </Text>
           <Select
             label="How often"
@@ -1260,7 +1242,7 @@ export default function VmStorageTab({ loaderData }: Route.ComponentProps) {
                   return;
                 }
                 setScheduleModalOpen(false);
-                fetcher.submit(
+                void fetcher.submit(
                   {
                     intent: "upsert-snapshot-schedule",
                     cron: resolvedScheduleCron,
@@ -1281,9 +1263,7 @@ export default function VmStorageTab({ loaderData }: Route.ComponentProps) {
         opened={scheduleDeleteOpen}
         resourceName={schedule?.name ?? "schedule"}
         identity={
-          schedule
-            ? `${schedule.cluster}/${schedule.namespace}/${schedule.name}`
-            : ""
+          schedule ? `${schedule.cluster}/${schedule.namespace}/${schedule.name}` : ""
         }
         title="Remove snapshot schedule"
         confirmLabel="Remove schedule"
@@ -1292,10 +1272,7 @@ export default function VmStorageTab({ loaderData }: Route.ComponentProps) {
         onClose={() => setScheduleDeleteOpen(false)}
         onConfirm={() => {
           setScheduleDeleteOpen(false);
-          fetcher.submit(
-            { intent: "delete-snapshot-schedule" },
-            { method: "post" },
-          );
+          void fetcher.submit({ intent: "delete-snapshot-schedule" }, { method: "post" });
         }}
       />
     </Stack>

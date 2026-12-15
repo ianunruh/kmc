@@ -18,23 +18,16 @@ import {
   loadBalancerPath,
   vmPath,
 } from "~/lib/format";
-import {
-  formatLabelSelector,
-  membershipModeLabel,
-} from "~/backends/membership";
+import { formatLabelSelector, membershipModeLabel } from "~/backends/membership";
 import type { loader as detailLoader } from "./http-routes.$cluster.$namespace.$name";
 
 const LAYOUT_ID = "routes/http-routes.$cluster.$namespace.$name";
 
 export default function HttpRouteOverviewTab() {
-  const data = useRouteLoaderData(LAYOUT_ID) as Awaited<
-    ReturnType<typeof detailLoader>
-  >;
+  const data = useRouteLoaderData(LAYOUT_ID) as Awaited<ReturnType<typeof detailLoader>>;
   const { route } = data;
   const backend = route.backend;
-  const selectorText = backend
-    ? formatLabelSelector(backend.selector)
-    : "";
+  const selectorText = backend ? formatLabelSelector(backend.selector) : "";
   const matchedVms = backend?.matchedVms ?? [];
   const membership = backend?.membership;
   const parent = route.parentRefs[0];
@@ -72,25 +65,16 @@ export default function HttpRouteOverviewTab() {
               }
             />
             <DetailField label="Gateway" value={parentLabel} />
-            <DetailField
-              label="Listener"
-              value={parent?.sectionName}
-            />
+            <DetailField label="Listener" value={parent?.sectionName} />
             <DetailField
               label="Accepted"
               value={
-                route.accepted == null
-                  ? undefined
-                  : route.accepted
-                    ? "True"
-                    : "False"
+                route.accepted == null ? undefined : route.accepted ? "True" : "False"
               }
             />
             <DetailField
               label="Address"
-              value={
-                route.address ? <CopyableValue value={route.address} /> : undefined
-              }
+              value={route.address ? <CopyableValue value={route.address} /> : undefined}
             />
             <DetailField
               label="Hosts"
@@ -151,9 +135,9 @@ export default function HttpRouteOverviewTab() {
         <DetailSection title="Backend">
           {!backend || !backend.exists ? (
             <Text size="sm" c="dimmed">
-              Backend Service not found (name: {route.serviceName ?? route.name}).
-              If this HTTPRoute was created with expose-existing, restore the Service
-              or recreate the HTTPRoute.
+              Backend Service not found (name: {route.serviceName ?? route.name}). If this
+              HTTPRoute was created with expose-existing, restore the Service or recreate
+              the HTTPRoute.
             </Text>
           ) : (
             <SimpleGrid cols={2} spacing="sm">
@@ -243,15 +227,12 @@ export default function HttpRouteOverviewTab() {
         >
           {matchedVms.length === 0 ? (
             <Text size="sm" c="dimmed">
-              No VMs in this namespace match the Service selector. For group
-              membership, running guests may need a restart before virt-launcher
-              pods pick up the new labels.
+              No VMs in this namespace match the Service selector. For group membership,
+              running guests may need a restart before virt-launcher pods pick up the new
+              labels.
             </Text>
           ) : (
-            <ResourceTable
-              headers={["Name", "Status", "Network"]}
-              isEmpty={false}
-            >
+            <ResourceTable headers={["Name", "Status", "Network"]} isEmpty={false}>
               {matchedVms.map((vm) => (
                 <Table.Tr key={vm.name}>
                   <Table.Td>
@@ -288,10 +269,7 @@ export default function HttpRouteOverviewTab() {
 
       <DetailSection title="Service ports">
         {route.servicePorts && route.servicePorts.length > 0 ? (
-          <ResourceTable
-            headers={["Name", "Port", "Target", "Protocol"]}
-            isEmpty={false}
-          >
+          <ResourceTable headers={["Name", "Port", "Target", "Protocol"]} isEmpty={false}>
             {route.servicePorts.map((p, i) => (
               <Table.Tr key={`${p.name ?? "port"}-${p.port}-${i}`}>
                 <Table.Td>

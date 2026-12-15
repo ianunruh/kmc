@@ -406,7 +406,7 @@ export function buildVirtualMachineManifest(
 
   const annotations: Record<string, string> = {
     ...(allocations.length > 0 ? ipamAnnotations(allocations) : {}),
-    ...(opts?.annotations ?? {}),
+    ...opts?.annotations,
   };
   // Standalone root DV has no dataVolumeTemplates — stamp size for list/detail UI.
   if (diskSource === "image" && input.diskSize?.trim()) {

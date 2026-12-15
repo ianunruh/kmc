@@ -41,13 +41,8 @@ function vlanPoolConfigFromCr(cr: VlanPoolCr): VlanPoolConfig | null {
  */
 export async function listVlanPools(cluster: ClusterId): Promise<VlanPoolConfig[]> {
   try {
-    const items = await listClusterCustomObjects<VlanPoolCr>(
-      cluster,
-      PLURAL_VLAN_POOLS,
-    );
-    return items
-      .map(vlanPoolConfigFromCr)
-      .filter((p): p is VlanPoolConfig => p != null);
+    const items = await listClusterCustomObjects<VlanPoolCr>(cluster, PLURAL_VLAN_POOLS);
+    return items.map(vlanPoolConfigFromCr).filter((p): p is VlanPoolConfig => p != null);
   } catch (err) {
     if (!isNotFoundError(err) && !isForbiddenError(err)) {
       console.error(

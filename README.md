@@ -46,7 +46,7 @@ Makefile
 
 ## Prerequisites
 
-- Node 22+ and pnpm (console)
+- Node 22.22+ and pnpm 10 (console)
 - Go 1.24+ (controller; `GOTOOLCHAIN=auto` works with newer toolchains)
 - Working `kubectl` against your clusters (OIDC/exec auth is fine for local console mode)
 
@@ -572,7 +572,7 @@ From **repo root** (Makefile):
 
 ```bash
 make console-dev          # cd console && pnpm dev
-make console-check        # typecheck + lint + format
+make console-check        # typecheck + lint + format check
 make controller-build     # bin/kmc-controller
 make controller-test      # go test ./...
 make generate             # DeepCopy + CRD + RBAC from markers
@@ -585,10 +585,12 @@ pnpm dev           # Vite dev server (HMR + serial console WS proxy)
 pnpm build         # production build
 pnpm start         # custom Node server (SSR + serial console WS)
 pnpm typecheck     # typegen + tsc
-pnpm lint          # eslint
-pnpm format        # prettier --write
-pnpm format:check  # prettier --check
+pnpm lint          # typegen + type-aware Oxlint, including React hooks
+pnpm lint:fix      # apply safe Oxlint fixes
+pnpm format        # format with Oxfmt
+pnpm format:check  # check formatting without writing
 pnpm check         # typecheck + lint + format:check
+pnpm test          # run console tests
 ```
 
 ### Serial console

@@ -21,9 +21,7 @@ export function isBulkActionResult(data: unknown): data is BulkActionResult {
   );
 }
 
-export function summarizeBulkResults(
-  results: BulkItemResult[],
-): BulkActionSummary {
+export function summarizeBulkResults(results: BulkItemResult[]): BulkActionSummary {
   let succeeded = 0;
   let skipped = 0;
   let failed = 0;
@@ -39,12 +37,12 @@ function parseTargetArray(raw: FormDataEntryValue | null): {
   items?: unknown[];
   error?: string;
 } {
-  if (raw == null || String(raw).trim() === "") {
+  if (typeof raw !== "string" || raw.trim() === "") {
     return { error: "Missing targets" };
   }
   let parsed: unknown;
   try {
-    parsed = JSON.parse(String(raw));
+    parsed = JSON.parse(raw);
   } catch {
     return { error: "Invalid targets JSON" };
   }
@@ -60,8 +58,9 @@ function parseTargetArray(raw: FormDataEntryValue | null): {
   return { items: parsed };
 }
 
-function field(obj: object, name: string): string {
-  return String((obj as Record<string, unknown>)[name] ?? "").trim();
+export function targetField(obj: object, name: string): string {
+  const value = (obj as Record<string, unknown>)[name];
+  return typeof value === "string" ? value.trim() : "";
 }
 
 /** Parse namespaced targets: cluster / namespace / name. */
@@ -77,9 +76,9 @@ export function parseNamespacedBulkTargets(raw: FormDataEntryValue | null): {
     if (item == null || typeof item !== "object") {
       return { error: "Each target must be an object" };
     }
-    const cluster = field(item, "cluster");
-    const namespace = field(item, "namespace");
-    const name = field(item, "name");
+    const cluster = targetField(item, "cluster");
+    const namespace = targetField(item, "namespace");
+    const name = targetField(item, "name");
     if (!cluster || !namespace || !name) {
       return { error: "Each target needs cluster, namespace, and name" };
     }
@@ -101,8 +100,8 @@ export function parseClusterBulkTargets(raw: FormDataEntryValue | null): {
     if (item == null || typeof item !== "object") {
       return { error: "Each target must be an object" };
     }
-    const cluster = field(item, "cluster");
-    const name = field(item, "name");
+    const cluster = targetField(item, "cluster");
+    const name = targetField(item, "name");
     if (!cluster || !name) {
       return { error: "Each target needs cluster and name" };
     }
@@ -124,7 +123,7 @@ export function parseIdBulkTargets(raw: FormDataEntryValue | null): {
     if (item == null || typeof item !== "object") {
       return { error: "Each target must be an object" };
     }
-    const id = field(item, "id");
+    const id = targetField(item, "id");
     if (!id) return { error: "Each target needs id" };
     targets.push({ id });
   }
@@ -154,10 +153,10 @@ export function parseFloatingIpBulkTargets(raw: FormDataEntryValue | null): {
     if (item == null || typeof item !== "object") {
       return { error: "Each target must be an object" };
     }
-    const cluster = field(item, "cluster");
-    const namespace = field(item, "namespace");
-    const vpcName = field(item, "vpcName");
-    const idOrPublic = field(item, "idOrPublic") || field(item, "id");
+    const cluster = targetField(item, "cluster");
+    const namespace = targetField(item, "namespace");
+    const vpcName = targetField(item, "vpcName");
+    const idOrPublic = targetField(item, "idOrPublic") || targetField(item, "id");
     if (!cluster || !namespace || !vpcName || !idOrPublic) {
       return {
         error: "Each target needs cluster, namespace, vpcName, and idOrPublic",

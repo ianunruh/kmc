@@ -13,6 +13,7 @@ import { useForm } from "@mantine/form";
 import { useEffect, useMemo } from "react";
 import { Link, redirect, useNavigation, useSubmit } from "react-router";
 import type { Route } from "./+types/port-forwards.create";
+import { formText } from "~/lib/form";
 import { FormActions, FormSection, PageHeader } from "~/ui";
 import { notifyActionError } from "~/lib/action-feedback";
 import { logServerError } from "~/lib/errors";
@@ -45,14 +46,14 @@ export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
 
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
-  const cluster = String(form.get("cluster") ?? "").trim();
-  const namespace = String(form.get("namespace") ?? "").trim();
-  const vpcName = String(form.get("vpcName") ?? "").trim();
-  const targetVm = String(form.get("targetVm") ?? "").trim() || undefined;
-  const privateIpv4 = String(form.get("privateIpv4") ?? "").trim() || undefined;
-  const publicIpv4 = String(form.get("publicIpv4") ?? "").trim() || undefined;
+  const cluster = formText(form, "cluster").trim();
+  const namespace = formText(form, "namespace").trim();
+  const vpcName = formText(form, "vpcName").trim();
+  const targetVm = formText(form, "targetVm").trim() || undefined;
+  const privateIpv4 = formText(form, "privateIpv4").trim() || undefined;
+  const publicIpv4 = formText(form, "publicIpv4").trim() || undefined;
   const allocatePublic = form.get("allocatePublic") === "true";
-  const protocol = String(form.get("protocol") ?? "tcp").trim().toLowerCase();
+  const protocol = formText(form, "protocol", "tcp").trim().toLowerCase();
   const publicPort = Number(form.get("publicPort"));
   const privatePort = Number(form.get("privatePort"));
 
@@ -130,7 +131,9 @@ export default function CreatePortForwardPage({
       publicIpv4: prefill.publicIpv4,
       allocatePublic: false,
       protocol: (prefill.protocol === "udp" ? "udp" : "tcp") as "tcp" | "udp",
-      publicPort: prefill.publicPort ? Number(prefill.publicPort) : (22 as number | string),
+      publicPort: prefill.publicPort
+        ? Number(prefill.publicPort)
+        : (22 as number | string),
       privatePort: prefill.privatePort
         ? Number(prefill.privatePort)
         : (22 as number | string),
@@ -187,10 +190,7 @@ export default function CreatePortForwardPage({
     if (!selected) return [];
     return selected.publicIpv4Options.map((ip) => ({
       value: ip,
-      label:
-        ip === selected.externalPrimaryIpv4
-          ? `${ip} (router external)`
-          : `${ip}`,
+      label: ip === selected.externalPrimaryIpv4 ? `${ip} (router external)` : `${ip}`,
     }));
   }, [selected]);
 
@@ -198,13 +198,13 @@ export default function CreatePortForwardPage({
     if (!form.values.cluster && clusterOptions[0]) {
       form.setFieldValue("cluster", clusterOptions[0]);
     }
-  }, [clusterOptions]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [clusterOptions]); // oxlint-disable-line react/exhaustive-deps
 
   useEffect(() => {
     if (!form.values.vpcKey && vpcOptions[0]) {
       form.setFieldValue("vpcKey", vpcOptions[0].value);
     }
-  }, [vpcOptions]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [vpcOptions]); // oxlint-disable-line react/exhaustive-deps
 
   // Default public IP to router external when empty.
   useEffect(() => {
@@ -215,7 +215,7 @@ export default function CreatePortForwardPage({
     } else if (selected.publicIpv4Options[0]) {
       form.setFieldValue("publicIpv4", selected.publicIpv4Options[0]);
     }
-  }, [selected]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [selected]); // oxlint-disable-line react/exhaustive-deps
 
   const onSubmit = form.onSubmit((values) => {
     if (!selected) return;
@@ -236,7 +236,7 @@ export default function CreatePortForwardPage({
     } else if (values.publicIpv4.trim()) {
       fd.set("publicIpv4", values.publicIpv4.trim());
     }
-    submit(fd, { method: "post" });
+    void submit(fd, { method: "post" });
   });
 
   const blocked = eligible.length === 0;

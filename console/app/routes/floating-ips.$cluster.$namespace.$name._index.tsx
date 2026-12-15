@@ -47,19 +47,14 @@ export default function FloatingIpOverviewTab() {
             />
             <DetailField
               label="Programmed"
-              value={
-                fip.programmed == null ? "—" : fip.programmed ? "Yes" : "No"
-              }
+              value={fip.programmed == null ? "—" : fip.programmed ? "Yes" : "No"}
             />
             <DetailField label="Age" value={formatAge(fip.age)} />
             <DetailField label="Created" value={formatDateTime(fip.age)} />
             <DetailField
               label="Cluster"
               value={
-                <ResourceLink
-                  to={floatingIpsListPath({ cluster: fip.cluster })}
-                  dimmed
-                >
+                <ResourceLink to={floatingIpsListPath({ cluster: fip.cluster })} dimmed>
                   {fip.cluster}
                 </ResourceLink>
               }
@@ -79,10 +74,7 @@ export default function FloatingIpOverviewTab() {
               }
             />
             <DetailField label="Name" value={<Code>{fip.name}</Code>} />
-            <DetailField
-              label="UID"
-              value={fip.uid ? <Code>{fip.uid}</Code> : "—"}
-            />
+            <DetailField label="UID" value={fip.uid ? <Code>{fip.uid}</Code> : "—"} />
           </SimpleGrid>
         </DetailSection>
 
@@ -160,21 +152,11 @@ export default function FloatingIpOverviewTab() {
             />
             <DetailField
               label="Agent"
-              value={
-                fip.agentStatus ? (
-                  <StatusBadge status={fip.agentStatus} />
-                ) : (
-                  "—"
-                )
-              }
+              value={fip.agentStatus ? <StatusBadge status={fip.agentStatus} /> : "—"}
             />
             <DetailField
               label="Agent heartbeat"
-              value={
-                fip.agentHeartbeatAt
-                  ? formatDateTime(fip.agentHeartbeatAt)
-                  : "—"
-              }
+              value={fip.agentHeartbeatAt ? formatDateTime(fip.agentHeartbeatAt) : "—"}
             />
             <DetailField
               label="Pool"
@@ -190,9 +172,7 @@ export default function FloatingIpOverviewTab() {
             />
             <DetailField
               label="Policy ConfigMap"
-              value={
-                fip.policyConfigMap ? <Code>{fip.policyConfigMap}</Code> : "—"
-              }
+              value={fip.policyConfigMap ? <Code>{fip.policyConfigMap}</Code> : "—"}
             />
             {fip.observedGeneration != null ? (
               <DetailField
@@ -203,8 +183,8 @@ export default function FloatingIpOverviewTab() {
           </SimpleGrid>
           {fip.state === "held" ? (
             <Text size="sm" c="dimmed" mt="sm">
-              Held means the public address is reserved for this VPC but not mapped
-              to a private target. Associate to apply DNAT/SNAT via the router agent.
+              Held means the public address is reserved for this VPC but not mapped to a
+              private target. Associate to apply DNAT/SNAT via the router agent.
             </Text>
           ) : null}
         </DetailSection>

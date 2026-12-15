@@ -1,11 +1,6 @@
 import { Alert, Code, SimpleGrid, Stack, Text } from "@mantine/core";
 import { useRouteLoaderData } from "react-router";
-import {
-  CopyableValue,
-  DetailField,
-  DetailSection,
-  RevealableValue,
-} from "~/ui";
+import { CopyableValue, DetailField, DetailSection, RevealableValue } from "~/ui";
 import type { DatabaseRoleCredentials } from "~/lib/types";
 import type { loader as detailLoader } from "./databases.$cluster.$namespace.$name";
 
@@ -41,8 +36,7 @@ function CredentialsPanel({
     );
   }
 
-  const hostDisplay =
-    creds.hostFqdn || creds.host || fallbackHost || undefined;
+  const hostDisplay = creds.hostFqdn || creds.host || fallbackHost || undefined;
   const database = creds.database || fallbackDatabase;
   const uri = creds.fqdnUri || creds.uri;
 
@@ -60,9 +54,7 @@ function CredentialsPanel({
         />
         <DetailField
           label="Port"
-          value={
-            creds.port ? <CopyableValue value={creds.port} /> : undefined
-          }
+          value={creds.port ? <CopyableValue value={creds.port} /> : undefined}
         />
         <DetailField
           label="Database"
@@ -70,19 +62,11 @@ function CredentialsPanel({
         />
         <DetailField
           label="Username"
-          value={
-            creds.username ? (
-              <CopyableValue value={creds.username} />
-            ) : undefined
-          }
+          value={creds.username ? <CopyableValue value={creds.username} /> : undefined}
         />
         <DetailField
           label="Password"
-          value={
-            creds.password ? (
-              <RevealableValue value={creds.password} />
-            ) : undefined
-          }
+          value={creds.password ? <RevealableValue value={creds.password} /> : undefined}
         />
         <DetailField
           label="Connection URI"
@@ -100,9 +84,7 @@ function CredentialsPanel({
 }
 
 export default function DatabaseAccessTab() {
-  const data = useRouteLoaderData(LAYOUT_ID) as Awaited<
-    ReturnType<typeof detailLoader>
-  >;
+  const data = useRouteLoaderData(LAYOUT_ID) as Awaited<ReturnType<typeof detailLoader>>;
   const { db } = data;
 
   const writeFqdn = db.writeService
@@ -117,9 +99,7 @@ export default function DatabaseAccessTab() {
             label="Write service (RW)"
             value={
               db.writeService ? (
-                <CopyableValue
-                  value={serviceFqdn(db.writeService, db.namespace)}
-                />
+                <CopyableValue value={serviceFqdn(db.writeService, db.namespace)} />
               ) : undefined
             }
           />
@@ -127,9 +107,7 @@ export default function DatabaseAccessTab() {
             label="Read service"
             value={
               db.readService ? (
-                <CopyableValue
-                  value={serviceFqdn(db.readService, db.namespace)}
-                />
+                <CopyableValue value={serviceFqdn(db.readService, db.namespace)} />
               ) : undefined
             }
           />
@@ -137,9 +115,7 @@ export default function DatabaseAccessTab() {
             label="Read-only service"
             value={
               db.readOnlyService ? (
-                <CopyableValue
-                  value={serviceFqdn(db.readOnlyService, db.namespace)}
-                />
+                <CopyableValue value={serviceFqdn(db.readOnlyService, db.namespace)} />
               ) : (
                 <Text size="sm" c="dimmed">
                   — (single instance)
@@ -150,8 +126,8 @@ export default function DatabaseAccessTab() {
           <DetailField label="Port" value="5432" />
         </SimpleGrid>
         <Text size="xs" c="dimmed" mt="sm">
-          In-cluster apps use these ClusterIP services. Prefer the write service
-          for primary traffic; use read / read-only for replicas.
+          In-cluster apps use these ClusterIP services. Prefer the write service for
+          primary traffic; use read / read-only for replicas.
         </Text>
       </DetailSection>
 
@@ -172,8 +148,8 @@ export default function DatabaseAccessTab() {
           <DetailSection title="Superuser credentials">
             <Text size="sm" c="dimmed">
               Superuser access is disabled on this cluster (
-              <Code>enableSuperuserAccess: false</Code>). kmc-created databases
-              enable it by default.
+              <Code>enableSuperuserAccess: false</Code>). kmc-created databases enable it
+              by default.
             </Text>
           </DetailSection>
         )}

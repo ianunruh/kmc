@@ -34,6 +34,7 @@ import {
 import { useState } from "react";
 import { Link, Outlet, useFetcher, useNavigate } from "react-router";
 import type { Route } from "./+types/vms.$cluster.$namespace.$name";
+import { formText } from "~/lib/form";
 import { StatusBadge } from "~/ui/status-badge";
 import {
   ConfirmActionModal,
@@ -105,7 +106,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 
   const form = await request.formData();
-  const intent = String(form.get("intent") ?? "");
+  const intent = formText(form, "intent");
 
   try {
     if (intent === "stop") {
@@ -151,7 +152,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       return { ok: true, intent };
     }
     if (intent === "create-snapshot") {
-      const snapshotName = String(form.get("snapshotName") ?? "").trim() || undefined;
+      const snapshotName = formText(form, "snapshotName").trim() || undefined;
       const result = await createVmSnapshot({
         cluster,
         namespace,
@@ -241,7 +242,7 @@ export default function VmDetailLayout({ loaderData }: Route.ComponentProps) {
         } else {
           notifyActionSuccess("Done", "VM delete requested");
         }
-        navigate("/");
+        void navigate("/");
         return;
       }
       if (data.intent === "create-snapshot") {
@@ -273,7 +274,7 @@ export default function VmDetailLayout({ loaderData }: Route.ComponentProps) {
     if (intent === "delete") {
       payload.retainDisks = options?.retainDisks ? "true" : "false";
     }
-    fetcher.submit(payload, { method: "post" });
+    void fetcher.submit(payload, { method: "post" });
   }
 
   const intentBusy = (intent: string) =>
@@ -709,7 +710,7 @@ export default function VmDetailLayout({ loaderData }: Route.ComponentProps) {
                 const payload: Record<string, string> = { intent: "create-snapshot" };
                 const n = snapshotNameInput.trim();
                 if (n) payload.snapshotName = n;
-                fetcher.submit(payload, { method: "post" });
+                void fetcher.submit(payload, { method: "post" });
               }}
             >
               Create snapshot

@@ -20,6 +20,7 @@ import {
 import { useMemo, useState } from "react";
 import { Link, useFetcher } from "react-router";
 import type { Route } from "./+types/images._index";
+import { formText } from "~/lib/form";
 import { StatusBadge } from "~/ui/status-badge";
 import {
   BulkActionBar,
@@ -71,7 +72,7 @@ export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
 
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
-  const intent = String(form.get("intent") ?? "");
+  const intent = formText(form, "intent");
 
   if (intent === "bulk-delete") {
     const { targets, error } = parseClusterBulkTargets(form.get("targets"));
@@ -89,8 +90,8 @@ export async function action({ request }: Route.ActionArgs) {
     });
   }
 
-  const cluster = String(form.get("cluster") ?? "");
-  const name = String(form.get("name") ?? "");
+  const cluster = formText(form, "cluster");
+  const name = formText(form, "name");
 
   if (intent !== "delete") {
     return { ok: false, error: `Unknown intent: ${intent}`, intent };
@@ -394,7 +395,7 @@ export default function ImagesPage({ loaderData }: Route.ComponentProps) {
           if (!deleteTarget) return;
           const { cluster, name } = deleteTarget;
           setDeleteTarget(null);
-          fetcher.submit({ intent: "delete", cluster, name }, { method: "post" });
+          void fetcher.submit({ intent: "delete", cluster, name }, { method: "post" });
         }}
       />
 
@@ -408,7 +409,7 @@ export default function ImagesPage({ loaderData }: Route.ComponentProps) {
         loading={busy}
         onClose={() => setBulkDeleteOpen(false)}
         onConfirm={() => {
-          fetcher.submit(
+          void fetcher.submit(
             {
               intent: "bulk-delete",
               targets: bulkTargetsJson(

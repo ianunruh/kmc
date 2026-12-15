@@ -225,10 +225,7 @@ export async function deleteIpAddressClaim(
     });
   } catch (err) {
     if (isIpAddressNotFound(err)) return;
-    console.error(
-      `deleteIpAddressClaim ${ns}/${name}:`,
-      formatError(err),
-    );
+    console.error(`deleteIpAddressClaim ${ns}/${name}:`, formatError(err));
   }
 }
 
@@ -261,8 +258,7 @@ export async function listIpAddressClaimAddresses(opts: {
   const collect = (items: IpAddressListItem[] | undefined) => {
     for (const item of items ?? []) {
       const addr =
-        item.spec?.address?.trim() ||
-        item.metadata?.name?.replaceAll("-", "."); // weak fallback
+        item.spec?.address?.trim() || item.metadata?.name?.replaceAll("-", "."); // weak fallback
       const normalized = addressFromIpv4Annotation(addr ?? "") ?? addr;
       if (normalized) out.push(normalized);
     }
@@ -279,10 +275,7 @@ export async function listIpAddressClaimAddresses(opts: {
       return out;
     } catch (err) {
       if (!isIpAddressForbidden(err) && !isIpAddressNotFound(err)) {
-        console.error(
-          "listIpAddressClaimAddresses cluster:",
-          formatError(err),
-        );
+        console.error("listIpAddressClaimAddresses cluster:", formatError(err));
       }
       // fall through to namespaced list
     }
@@ -299,10 +292,7 @@ export async function listIpAddressClaimAddresses(opts: {
     collect(res.items);
   } catch (err) {
     if (!isIpAddressNotFound(err)) {
-      console.error(
-        `listIpAddressClaimAddresses ${ns}:`,
-        formatError(err),
-      );
+      console.error(`listIpAddressClaimAddresses ${ns}:`, formatError(err));
     }
   }
   return out;
@@ -344,19 +334,14 @@ export async function deleteIpAddressClaimsForVm(
       if (claim.namespace && claim.namespace !== ns) continue;
       const addr =
         item.spec?.address?.trim() ||
-        (item.metadata?.name
-          ? item.metadata.name.replaceAll("-", ".")
-          : "");
+        (item.metadata?.name ? item.metadata.name.replaceAll("-", ".") : "");
       if (!addr || seen.has(addr)) continue;
       seen.add(addr);
       await deleteIpAddressClaim(cluster, ns, addr);
     }
   } catch (err) {
     if (!isIpAddressNotFound(err)) {
-      console.error(
-        `deleteIpAddressClaimsForVm list ${ns}/${name}:`,
-        formatError(err),
-      );
+      console.error(`deleteIpAddressClaimsForVm list ${ns}/${name}:`, formatError(err));
     }
   }
 }

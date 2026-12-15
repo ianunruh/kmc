@@ -27,9 +27,7 @@ export const loader = tracedLoader(async ({ params }: Route.LoaderArgs) => {
 });
 
 export default function DataVolumeYamlTab({ loaderData }: Route.ComponentProps) {
-  const data = useRouteLoaderData(LAYOUT_ID) as Awaited<
-    ReturnType<typeof detailLoader>
-  >;
+  const data = useRouteLoaderData(LAYOUT_ID) as Awaited<ReturnType<typeof detailLoader>>;
   const { dv } = data;
   const hasLabels = Object.keys(dv.labels).length > 0;
 

@@ -6,11 +6,7 @@ import {
   type PromClient,
   type PromRangeSample,
 } from "./client.server";
-import type {
-  DatabaseMetricsSnapshot,
-  MetricsRange,
-  SeriesPoint,
-} from "./types";
+import type { DatabaseMetricsSnapshot, MetricsRange, SeriesPoint } from "./types";
 import { parseMetricsRange } from "./vm-metrics.server";
 
 export type { DatabaseMetricsSnapshot } from "./types";
@@ -62,9 +58,7 @@ function sumSeries(samples: PromRangeSample[]): SeriesPoint[] {
       byT.set(key, (byT.get(key) ?? 0) + Number(v));
     }
   }
-  return [...byT.entries()]
-    .sort((a, b) => a[0] - b[0])
-    .map(([t, v]) => ({ t, v }));
+  return [...byT.entries()].sort((a, b) => a[0] - b[0]).map(([t, v]) => ({ t, v }));
 }
 
 function maxSeries(samples: PromRangeSample[]): SeriesPoint[] {
@@ -80,9 +74,7 @@ function maxSeries(samples: PromRangeSample[]): SeriesPoint[] {
       byT.set(key, prev == null ? n : Math.max(prev, n));
     }
   }
-  return [...byT.entries()]
-    .sort((a, b) => a[0] - b[0])
-    .map(([t, v]) => ({ t, v }));
+  return [...byT.entries()].sort((a, b) => a[0] - b[0]).map(([t, v]) => ({ t, v }));
 }
 
 function lastValue(points: SeriesPoint[]): number | undefined {
@@ -230,9 +222,7 @@ export async function getDatabaseMetrics(opts: {
         e.read = p.v;
         byT.set(p.t, e);
       }
-      for (const [t, { hit, read }] of [...byT.entries()].sort(
-        (a, b) => a[0] - b[0],
-      )) {
+      for (const [t, { hit, read }] of [...byT.entries()].sort((a, b) => a[0] - b[0])) {
         const denom = hit + read;
         if (denom > 0) cacheHitRatio.push({ t, v: hit / denom });
       }

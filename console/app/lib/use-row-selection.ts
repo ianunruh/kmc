@@ -25,10 +25,8 @@ export function useRowSelection(visibleKeys: readonly string[]) {
   const selectedCount = selected.size;
   const visibleCount = visibleKeys.length;
 
-  const allSelected =
-    visibleCount > 0 && visibleKeys.every((k) => selected.has(k));
-  const someSelected =
-    !allSelected && visibleKeys.some((k) => selected.has(k));
+  const allSelected = visibleCount > 0 && visibleKeys.every((k) => selected.has(k));
+  const someSelected = !allSelected && visibleKeys.some((k) => selected.has(k));
 
   const isSelected = useCallback((key: string) => selected.has(key), [selected]);
 
@@ -84,9 +82,6 @@ export function resourceKey(r: {
 }
 
 /** Stable identity for cluster-scoped resources (no namespace). */
-export function clusterResourceKey(r: {
-  cluster: string;
-  name: string;
-}): string {
+export function clusterResourceKey(r: { cluster: string; name: string }): string {
   return `${r.cluster}/${r.name}`;
 }

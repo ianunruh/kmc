@@ -39,7 +39,7 @@ import {
 } from "~/lib/k8s/networking-cr.server";
 import { listFloatingIps, listPortForwards } from "~/vpcs/vpcs.server";
 
-import { listClusters } from "~/vms/vms.server";
+import { listClusters } from "~/lib/k8s/cluster-health.server";
 
 type KubeHttpRoute = {
   metadata?: {
@@ -420,8 +420,8 @@ async function loadClusterTopology(cluster: ClusterId): Promise<NetworkTopology>
     vms.push(node);
     vmByNsName.set(`${namespace}/${name}`, node);
     vmLabelsByKey.set(`${namespace}/${name}`, {
-      ...(vm.metadata?.labels ?? {}),
-      ...(vm.spec?.template?.metadata?.labels ?? {}),
+      ...vm.metadata?.labels,
+      ...vm.spec?.template?.metadata?.labels,
       "kubevirt.io/vm": name,
     });
 

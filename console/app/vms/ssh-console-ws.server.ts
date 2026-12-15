@@ -17,6 +17,7 @@ import { Duplex as DuplexStream } from "node:stream";
 import type { RequestOptions as HttpsRequestOptions } from "node:https";
 import { Client as SshClient, type ClientChannel } from "ssh2";
 import WebSocket, { WebSocketServer } from "ws";
+import { formatError } from "~/lib/errors";
 import { getClusterClients } from "~/lib/k8s/clients.server";
 import { runWithActor, toActor } from "~/lib/auth/actor.server";
 import { isImpersonateMode } from "~/lib/auth/mode.server";
@@ -260,10 +261,7 @@ function wsToDuplex(ws: WebSocket): DuplexStream {
   });
 
   stream.on("close", () => {
-    if (
-      ws.readyState === WebSocket.OPEN ||
-      ws.readyState === WebSocket.CONNECTING
-    ) {
+    if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
       try {
         ws.close();
       } catch {
@@ -289,12 +287,7 @@ async function openPortForward(
   const opts: HttpsRequestOptions = { headers: {} };
   await kc.applyToHTTPSOptions(opts);
 
-  const url = buildPortForwardUrl(
-    clusterInfo.server,
-    namespace,
-    name,
-    GUEST_SSH_PORT,
-  );
+  const url = buildPortForwardUrl(clusterInfo.server, namespace, name, GUEST_SSH_PORT);
 
   return new Promise((resolve, reject) => {
     let settled = false;
@@ -493,10 +486,7 @@ async function startSshSession(
   const { ws: upstream, sock } = tunnel;
   const username = getConsoleSshUser();
 
-  if (
-    client.readyState !== WebSocket.OPEN ||
-    upstream.readyState !== WebSocket.OPEN
-  ) {
+  if (client.readyState !== WebSocket.OPEN || upstream.readyState !== WebSocket.OPEN) {
     try {
       sock.destroy();
     } catch {
@@ -547,10 +537,9 @@ async function startSshSession(
       !parts.shell // not yet streaming — send error text
     ) {
       try {
-        client.send(
-          Buffer.from(`\r\n*** SSH failed: ${err.message} ***\r\n`, "utf8"),
-          { binary: true },
-        );
+        client.send(Buffer.from(`\r\n*** SSH failed: ${err.message} ***\r\n`, "utf8"), {
+          binary: true,
+        });
       } catch {
         /* ignore */
       }
@@ -583,10 +572,7 @@ async function startSshSession(
             try {
               client.send(toBuffer(data), { binary: true });
             } catch (sendErr) {
-              closeSession(
-                parts,
-                `client send failed: ${sendErr instanceof Error ? sendErr.message : sendErr}`,
-              );
+              closeSession(parts, `client send failed: ${formatError(sendErr)}`);
             }
           });
 
@@ -630,10 +616,7 @@ async function startSshSession(
             try {
               parts.shell.write(toBuffer(data));
             } catch (writeErr) {
-              closeSession(
-                parts,
-                `shell write failed: ${writeErr instanceof Error ? writeErr.message : writeErr}`,
-              );
+              closeSession(parts, `shell write failed: ${formatError(writeErr)}`);
             }
           });
 
@@ -731,9 +714,7 @@ export function attachSshConsoleWs(httpServer: HttpServer): void {
           keyPair = await getPlatformConsoleKeyPair();
         } catch (err) {
           const message =
-            err instanceof Error
-              ? err.message
-              : "Platform console SSH key unavailable";
+            err instanceof Error ? err.message : "Platform console SSH key unavailable";
           console.error("[kmc:ssh] platform key load failed:", message);
           rejectUpgrade(
             socket,
@@ -791,36 +772,31 @@ export function attachSshConsoleWs(httpServer: HttpServer): void {
               );
             });
             wss.emit("connection", client, req);
-            void startSshSession(
-              client,
-              tunnel,
-              keyPair,
-              cluster,
-              namespace,
-              name,
-            ).catch((err) => {
-              console.error("[kmc:ssh] startSshSession:", err);
-              try {
-                tunnel.sock.destroy();
-              } catch {
-                /* ignore */
-              }
-              try {
-                tunnel.ws.terminate();
-              } catch {
-                /* ignore */
-              }
-              try {
-                if (
-                  client.readyState === WebSocket.OPEN ||
-                  client.readyState === WebSocket.CONNECTING
-                ) {
-                  client.close(1011, "SSH session failed");
+            void startSshSession(client, tunnel, keyPair, cluster, namespace, name).catch(
+              (err) => {
+                console.error("[kmc:ssh] startSshSession:", err);
+                try {
+                  tunnel.sock.destroy();
+                } catch {
+                  /* ignore */
                 }
-              } catch {
-                /* ignore */
-              }
-            });
+                try {
+                  tunnel.ws.terminate();
+                } catch {
+                  /* ignore */
+                }
+                try {
+                  if (
+                    client.readyState === WebSocket.OPEN ||
+                    client.readyState === WebSocket.CONNECTING
+                  ) {
+                    client.close(1011, "SSH session failed");
+                  }
+                } catch {
+                  /* ignore */
+                }
+              },
+            );
           });
         } catch (err) {
           console.error("[kmc:ssh] handleUpgrade failed:", err);

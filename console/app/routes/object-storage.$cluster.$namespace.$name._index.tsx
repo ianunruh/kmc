@@ -7,19 +7,13 @@ import {
   ResourceLink,
   StatusBadge,
 } from "~/ui";
-import {
-  formatAge,
-  formatDateTime,
-  objectStorageListPath,
-} from "~/lib/format";
+import { formatAge, formatDateTime, objectStorageListPath } from "~/lib/format";
 import type { loader as detailLoader } from "./object-storage.$cluster.$namespace.$name";
 
 const LAYOUT_ID = "routes/object-storage.$cluster.$namespace.$name";
 
 export default function ObjectStorageOverviewTab() {
-  const data = useRouteLoaderData(LAYOUT_ID) as Awaited<
-    ReturnType<typeof detailLoader>
-  >;
+  const data = useRouteLoaderData(LAYOUT_ID) as Awaited<ReturnType<typeof detailLoader>>;
   const { bucket, externalEndpoint } = data;
 
   return (
@@ -79,18 +73,14 @@ export default function ObjectStorageOverviewTab() {
           <DetailField
             label="External endpoint"
             value={
-              externalEndpoint ? (
-                <CopyableValue value={externalEndpoint} />
-              ) : undefined
+              externalEndpoint ? <CopyableValue value={externalEndpoint} /> : undefined
             }
           />
           <DetailField
             label="Requested bucket"
             value={
               bucket.requestedBucketName ? (
-                <Code style={{ fontSize: 12 }}>
-                  {bucket.requestedBucketName}
-                </Code>
+                <Code style={{ fontSize: 12 }}>{bucket.requestedBucketName}</Code>
               ) : undefined
             }
           />
@@ -98,9 +88,7 @@ export default function ObjectStorageOverviewTab() {
             label="Generate prefix"
             value={
               bucket.generateBucketName ? (
-                <Code style={{ fontSize: 12 }}>
-                  {bucket.generateBucketName}
-                </Code>
+                <Code style={{ fontSize: 12 }}>{bucket.generateBucketName}</Code>
               ) : undefined
             }
           />

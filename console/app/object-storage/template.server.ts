@@ -6,9 +6,7 @@ import {
   MANAGED_BY_LABEL,
 } from "~/lib/k8s/constants";
 
-export function ownershipLabels(input: {
-  name: string;
-}): Record<string, string> {
+export function ownershipLabels(input: { name: string }): Record<string, string> {
   return {
     [MANAGED_BY_LABEL]: KMC_MANAGED_BY,
     [KMC_LABEL_RESOURCE]: KMC_RESOURCE_OBJECT_BUCKET,
@@ -41,9 +39,7 @@ export function buildObjectBucketClaimManifest(input: CreateObjectBucketRequest)
     },
     spec: {
       storageClassName: storageClass,
-      ...(exactBucket
-        ? { bucketName: exactBucket }
-        : { generateBucketName: name }),
+      ...(exactBucket ? { bucketName: exactBucket } : { generateBucketName: name }),
     },
   };
 }

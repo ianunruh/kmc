@@ -21,6 +21,7 @@ import {
 import { useMemo, useState } from "react";
 import { Link, useFetcher } from "react-router";
 import type { Route } from "./+types/instancetypes._index";
+import { formText } from "~/lib/form";
 import {
   BulkActionBar,
   ConfirmBulkDeleteModal,
@@ -74,7 +75,7 @@ export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
 
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
-  const intent = String(form.get("intent") ?? "");
+  const intent = formText(form, "intent");
 
   if (intent === "bulk-delete") {
     const { targets, error } = parseClusterBulkTargets(form.get("targets"));
@@ -92,8 +93,8 @@ export async function action({ request }: Route.ActionArgs) {
     });
   }
 
-  const cluster = String(form.get("cluster") ?? "");
-  const name = String(form.get("name") ?? "");
+  const cluster = formText(form, "cluster");
+  const name = formText(form, "name");
 
   if (intent !== "delete") {
     return { ok: false, error: `Unknown intent: ${intent}`, intent };
@@ -113,9 +114,7 @@ export async function action({ request }: Route.ActionArgs) {
   }
 }
 
-type ActionResult =
-  | { ok?: boolean; error?: string; intent?: string }
-  | BulkActionResult;
+type ActionResult = { ok?: boolean; error?: string; intent?: string } | BulkActionResult;
 
 export default function InstanceTypesPage({ loaderData }: Route.ComponentProps) {
   const { items, clusters } = loaderData;
@@ -272,11 +271,7 @@ export default function InstanceTypesPage({ loaderData }: Route.ComponentProps) 
         </FilterBar>
 
         <Stack gap="sm">
-          <BulkActionBar
-            selectedCount={selectedCount}
-            onClear={clear}
-            disabled={busy}
-          >
+          <BulkActionBar selectedCount={selectedCount} onClear={clear} disabled={busy}>
             <Button
               size="xs"
               variant="light"
@@ -439,7 +434,7 @@ export default function InstanceTypesPage({ loaderData }: Route.ComponentProps) 
         onClose={() => setDeleteTarget(null)}
         onConfirm={() => {
           if (!deleteTarget) return;
-          fetcher.submit(
+          void fetcher.submit(
             {
               intent: "delete",
               cluster: deleteTarget.cluster,
@@ -461,7 +456,7 @@ export default function InstanceTypesPage({ loaderData }: Route.ComponentProps) 
         loading={busy}
         onClose={() => setBulkDeleteOpen(false)}
         onConfirm={() => {
-          fetcher.submit(
+          void fetcher.submit(
             {
               intent: "bulk-delete",
               targets: bulkTargetsJson(

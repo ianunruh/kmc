@@ -56,7 +56,7 @@ export function RefreshProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     // Client-only: reading localStorage during render would mismatch SSR HTML.
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- hydrate preference after mount
+    // oxlint-disable-next-line react/set-state-in-effect -- hydrate preference after mount
     setEnabledState(readStoredEnabled());
     setHydrated(true);
   }, []);
@@ -85,7 +85,7 @@ export function RefreshProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!hydrated || !enabled) return;
 
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset countdown when auto-refresh is (re)enabled
+    // oxlint-disable-next-line react/set-state-in-effect -- reset countdown when auto-refresh is (re)enabled
     setSecondsLeft(AUTO_REFRESH_INTERVAL_SEC);
     const id = window.setInterval(() => {
       const rv = revalidatorRef.current;
@@ -93,7 +93,7 @@ export function RefreshProvider({ children }: { children: ReactNode }) {
 
       setSecondsLeft((left) => {
         if (left <= 1) {
-          rv.revalidate();
+          void rv.revalidate();
           return AUTO_REFRESH_INTERVAL_SEC;
         }
         return left - 1;
@@ -106,7 +106,7 @@ export function RefreshProvider({ children }: { children: ReactNode }) {
   const refreshNow = useCallback(() => {
     const rv = revalidatorRef.current;
     if (rv.state === "idle") {
-      rv.revalidate();
+      void rv.revalidate();
     }
     setSecondsLeft(AUTO_REFRESH_INTERVAL_SEC);
   }, []);

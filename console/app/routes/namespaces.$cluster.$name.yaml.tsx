@@ -19,9 +19,7 @@ export const loader = tracedLoader(async ({ params }: Route.LoaderArgs) => {
 });
 
 export default function NamespaceYamlTab({ loaderData }: Route.ComponentProps) {
-  const data = useRouteLoaderData(LAYOUT_ID) as Awaited<
-    ReturnType<typeof detailLoader>
-  >;
+  const data = useRouteLoaderData(LAYOUT_ID) as Awaited<ReturnType<typeof detailLoader>>;
   const { ns } = data;
   const hasLabels = Object.keys(ns.labels).length > 0;
   const hasAnnotations = Object.keys(ns.annotations).length > 0;

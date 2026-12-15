@@ -206,10 +206,10 @@ export default function RouterTailscaleTab() {
         ) : (
           <Stack gap="sm">
             <Text size="sm" c="dimmed">
-              Advertise attached VPC CIDRs to your tailnet. Create a tagged reusable
-              auth key Secret in this namespace, then enable. The agent installs
-              Tailscale if needed, joins, and programs <Code>tailscale0</Code>{" "}
-              forwarding. DHCP/NAT keep working independently.
+              Advertise attached VPC CIDRs to your tailnet. Create a tagged reusable auth
+              key Secret in this namespace, then enable. The agent installs Tailscale if
+              needed, joins, and programs <Code>tailscale0</Code> forwarding. DHCP/NAT
+              keep working independently.
             </Text>
             <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
               <TextInput
@@ -248,7 +248,7 @@ export default function RouterTailscaleTab() {
                 fd.set("secretKey", tsSecretKey.trim() || "TS_AUTHKEY");
                 if (tsHostname.trim()) fd.set("hostname", tsHostname.trim());
                 if (tsExtraRoutes.trim()) fd.set("extraRoutes", tsExtraRoutes);
-                fetcher.submit(fd, {
+                void fetcher.submit(fd, {
                   method: "post",
                   action: routerPath(router),
                 });
@@ -270,14 +270,14 @@ export default function RouterTailscaleTab() {
         message={
           <>
             The agent will stop advertising subnet routes and run{" "}
-            <Code>tailscale down</Code>. The node stays in the tailnet until you remove
-            it from the admin console. DHCP and SNAT are unchanged.
+            <Code>tailscale down</Code>. The node stays in the tailnet until you remove it
+            from the admin console. DHCP and SNAT are unchanged.
           </>
         }
         onConfirm={() => {
           const fd = new FormData();
           fd.set("intent", "clear-tailscale");
-          fetcher.submit(fd, {
+          void fetcher.submit(fd, {
             method: "post",
             action: routerPath(router),
           });

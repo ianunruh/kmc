@@ -37,12 +37,7 @@ function ColHeader({
   w?: number | string;
 }) {
   return (
-    <Text
-      size="sm"
-      fw={500}
-      style={{ flex, width: w, minWidth: w }}
-      component="div"
-    >
+    <Text size="sm" fw={500} style={{ flex, width: w, minWidth: w }} component="div">
       {children}
     </Text>
   );
@@ -65,8 +60,8 @@ export function BackendPortsFields({
   return (
     <Stack gap="xs">
       <Text size="xs" c="dimmed">
-        Service port is the VIP listen port; target is the guest / pod port.
-        Name is optional.
+        Service port is the VIP listen port; target is the guest / pod port. Name is
+        optional.
       </Text>
 
       <Group wrap="nowrap" gap="xs" px={0}>

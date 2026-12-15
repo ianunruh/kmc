@@ -9,20 +9,13 @@ import {
   Table,
 } from "~/ui";
 import { StatusBadge } from "~/ui/status-badge";
-import {
-  dataVolumesListPath,
-  formatAge,
-  formatDateTime,
-  vmPath,
-} from "~/lib/format";
+import { dataVolumesListPath, formatAge, formatDateTime, vmPath } from "~/lib/format";
 import type { loader as detailLoader } from "./datavolumes.$cluster.$namespace.$name";
 
 const LAYOUT_ID = "routes/datavolumes.$cluster.$namespace.$name";
 
 export default function DataVolumeOverviewTab() {
-  const data = useRouteLoaderData(LAYOUT_ID) as Awaited<
-    ReturnType<typeof detailLoader>
-  >;
+  const data = useRouteLoaderData(LAYOUT_ID) as Awaited<ReturnType<typeof detailLoader>>;
   const { dv } = data;
 
   return (

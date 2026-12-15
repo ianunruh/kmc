@@ -465,7 +465,7 @@ export function NetworkGraph({
                 onMouseEnter={() => setHoverId(n.id)}
                 onMouseLeave={() => setHoverId(null)}
                 onClick={() => {
-                  if (href) navigate(href);
+                  if (href) void navigate(href);
                 }}
                 role={href ? "link" : undefined}
                 tabIndex={href ? 0 : undefined}
@@ -473,7 +473,7 @@ export function NetworkGraph({
                   if (!href) return;
                   if (ev.key === "Enter" || ev.key === " ") {
                     ev.preventDefault();
-                    navigate(href);
+                    void navigate(href);
                   }
                 }}
               >
@@ -540,7 +540,7 @@ export function NetworkGraph({
                 onKeyDown={(ev) => {
                   if (ev.key === "Enter" || ev.key === " ") {
                     ev.preventDefault();
-                    navigate(href);
+                    void navigate(href);
                   }
                 }}
               >

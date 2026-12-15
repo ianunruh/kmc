@@ -1,19 +1,10 @@
 import { Badge, Button, Code, Group, Stack, Title } from "@mantine/core";
-import {
-  IconArrowLeft,
-  IconLink,
-  IconTrash,
-  IconUnlink,
-} from "@tabler/icons-react";
+import { IconArrowLeft, IconLink, IconTrash, IconUnlink } from "@tabler/icons-react";
 import { useState } from "react";
 import { Link, Outlet, redirect, useFetcher } from "react-router";
 import type { Route } from "./+types/floating-ips.$cluster.$namespace.$name";
-import {
-  ConfirmActionModal,
-  DetailTabs,
-  ResourceIdentity,
-  StatusBadge,
-} from "~/ui";
+import { formText } from "~/lib/form";
+import { ConfirmActionModal, DetailTabs, ResourceIdentity, StatusBadge } from "~/ui";
 import { notifyActionError, notifyActionSuccess } from "~/lib/action-feedback";
 import { actionFailure } from "~/lib/errors";
 import {
@@ -50,7 +41,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     return { ok: false, error: "Missing path params" };
   }
   const form = await request.formData();
-  const intent = String(form.get("intent") ?? "");
+  const intent = formText(form, "intent");
   const fip = await getFloatingIp(cluster, namespace, name);
 
   if (intent === "disassociate") {
@@ -94,9 +85,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   return { ok: false, error: `Unknown intent: ${intent}`, intent };
 }
 
-export default function FloatingIpDetailLayout({
-  loaderData,
-}: Route.ComponentProps) {
+export default function FloatingIpDetailLayout({ loaderData }: Route.ComponentProps) {
   const { fip } = loaderData;
   const fetcher = useFetcher<{ ok?: boolean; error?: string; intent?: string }>();
   const { refreshNow } = useRefresh();
@@ -228,14 +217,14 @@ export default function FloatingIpDetailLayout({
         confirmColor="orange"
         loading={busy}
         onConfirm={() => {
-          fetcher.submit({ intent: "disassociate" }, { method: "post" });
+          void fetcher.submit({ intent: "disassociate" }, { method: "post" });
           setDisassociateOpen(false);
         }}
         message={
           <>
             Unmap this floating IP from{" "}
-            {fip.private ? <Code>{fip.private}</Code> : "its private target"}? The
-            public address stays reserved (held) for this VPC until you release it.
+            {fip.private ? <Code>{fip.private}</Code> : "its private target"}? The public
+            address stays reserved (held) for this VPC until you release it.
           </>
         }
       />
@@ -248,7 +237,7 @@ export default function FloatingIpDetailLayout({
         confirmColor="red"
         loading={busy}
         onConfirm={() => {
-          fetcher.submit({ intent: "release" }, { method: "post" });
+          void fetcher.submit({ intent: "release" }, { method: "post" });
           setReleaseOpen(false);
         }}
         message={

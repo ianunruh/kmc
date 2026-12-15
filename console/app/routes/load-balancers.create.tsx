@@ -1,15 +1,9 @@
-import {
-  Alert,
-  Button,
-  Select,
-  Stack,
-  Text,
-  TextInput,
-} from "@mantine/core";
+import { Alert, Button, Select, Stack, Text, TextInput } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { useEffect, useMemo } from "react";
 import { Link, redirect, useFetcher, useNavigation, useSubmit } from "react-router";
 import type { Route } from "./+types/load-balancers.create";
+import { formText } from "~/lib/form";
 import { notifyActionError } from "~/lib/action-feedback";
 import { FormActions, FormSection, PageHeader } from "~/ui";
 import { logServerError } from "~/lib/errors";
@@ -19,15 +13,8 @@ import {
   validateDns1123Label,
 } from "~/lib/format";
 import { createLoadBalancer } from "~/backends/backends.server";
-import {
-  BackendMembershipFields,
-  multusWarningVms,
-} from "~/backends/membership-fields";
-import {
-  BackendPortsFields,
-  emptyPortRow,
-  type PortRow,
-} from "~/backends/ports-fields";
+import { BackendMembershipFields, multusWarningVms } from "~/backends/membership-fields";
+import { BackendPortsFields, emptyPortRow, type PortRow } from "~/backends/ports-fields";
 import {
   groupMembership,
   labelsMembership,
@@ -35,7 +22,7 @@ import {
   singleVmMembership,
 } from "~/backends/membership";
 import { getSearchParam } from "~/lib/search-params";
-import { listClusters } from "~/vms/vms.server";
+import { listClusters } from "~/lib/k8s/cluster-health.server";
 import type {
   BackendMembershipMode,
   BackendPortProtocol,
@@ -74,16 +61,14 @@ export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
 
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
-  const cluster = String(form.get("cluster") ?? "").trim();
-  const namespace = String(form.get("namespace") ?? "").trim();
-  const name = String(form.get("name") ?? "").trim();
-  const membershipMode = String(
-    form.get("membershipMode") ?? "single-vm",
-  ).trim() as BackendMembershipMode;
-  const vmName = String(form.get("vmName") ?? "").trim();
-  const vmNamesRaw = String(form.get("vmNames") ?? "").trim();
-  const matchLabelsText = String(form.get("matchLabelsText") ?? "").trim();
-  const portsJson = String(form.get("portsJson") ?? "").trim();
+  const cluster = formText(form, "cluster").trim();
+  const namespace = formText(form, "namespace").trim();
+  const name = formText(form, "name").trim();
+  const membershipMode = formText(form, "membershipMode", "single-vm").trim();
+  const vmName = formText(form, "vmName").trim();
+  const vmNamesRaw = formText(form, "vmNames").trim();
+  const matchLabelsText = formText(form, "matchLabelsText").trim();
+  const portsJson = formText(form, "portsJson").trim();
 
   try {
     let membership;
@@ -123,9 +108,9 @@ export async function action({ request }: Route.ActionArgs) {
         if (!Number.isFinite(targetPort) || targetPort < 1 || targetPort > 65535) {
           throw new Error(`target port #${i + 1} must be 1–65535`);
         }
-        const protocol = (String(p.protocol ?? "TCP").toUpperCase() === "UDP"
-          ? "UDP"
-          : "TCP") as BackendPortProtocol;
+        const protocol = (
+          String(p.protocol ?? "TCP").toUpperCase() === "UDP" ? "UDP" : "TCP"
+        ) as BackendPortProtocol;
         return {
           name: p.name?.trim() || `port-${i}`,
           port,
@@ -172,8 +157,7 @@ export default function CreateLoadBalancerPage({
 
   const prefillServicePort = Number(prefill.servicePort);
   const prefillTargetPort = Number(prefill.targetPort);
-  const prefillProtocol =
-    prefill.protocol.toUpperCase() === "UDP" ? "UDP" : "TCP";
+  const prefillProtocol = prefill.protocol.toUpperCase() === "UDP" ? "UDP" : "TCP";
 
   const form = useForm({
     initialValues: {
@@ -224,16 +208,16 @@ export default function CreateLoadBalancerPage({
 
   useEffect(() => {
     if (!form.values.cluster) return;
-    catalogFetcher.load(`/api/catalog/${form.values.cluster}`);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    void catalogFetcher.load(`/api/catalog/${form.values.cluster}`);
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [form.values.cluster]);
 
   useEffect(() => {
     if (!form.values.cluster || !form.values.namespace) return;
-    vmsFetcher.load(
+    void vmsFetcher.load(
       `/api/vms/${form.values.cluster}?namespace=${encodeURIComponent(form.values.namespace)}`,
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [form.values.cluster, form.values.namespace]);
 
   useEffect(() => {
@@ -248,10 +232,7 @@ export default function CreateLoadBalancerPage({
     [catalog],
   );
 
-  const vms = useMemo(
-    () => vmsFetcher.data?.vms ?? [],
-    [vmsFetcher.data?.vms],
-  );
+  const vms = useMemo(() => vmsFetcher.data?.vms ?? [], [vmsFetcher.data?.vms]);
 
   const httpRoutePrefill = useMemo(
     () =>
@@ -261,12 +242,7 @@ export default function CreateLoadBalancerPage({
         vmName: form.values.vmName || null,
         name: form.values.name || null,
       }),
-    [
-      form.values.cluster,
-      form.values.namespace,
-      form.values.vmName,
-      form.values.name,
-    ],
+    [form.values.cluster, form.values.namespace, form.values.vmName, form.values.name],
   );
 
   const multusBlocked = useMemo(
@@ -277,17 +253,12 @@ export default function CreateLoadBalancerPage({
         form.values.vmName,
         form.values.vmNames,
       ).length > 0,
-    [
-      form.values.membershipMode,
-      form.values.vmName,
-      form.values.vmNames,
-      vms,
-    ],
+    [form.values.membershipMode, form.values.vmName, form.values.vmNames, vms],
   );
 
   const onSubmit = form.onSubmit((values) => {
     if (multusBlocked) return;
-    submit(
+    void submit(
       {
         cluster: values.cluster,
         namespace: values.namespace,
@@ -316,12 +287,12 @@ export default function CreateLoadBalancerPage({
       )}
 
       <Alert color="gray" variant="light" title="How this works">
-        Same backend membership as HTTP Route (single VM, group, or labels), but
-        the Service type is <code>LoadBalancer</code> with{" "}
-        <code>externalTrafficPolicy: Local</code> (required for MetalLB/BGP
-        return-path correctness on this platform). The guest must listen on the{" "}
-        <strong>pod/masquerade</strong> interface, not only Multus. Need HTTP
-        host/path routing instead?{" "}
+        Same backend membership as HTTP Route (single VM, group, or labels), but the
+        Service type is <code>LoadBalancer</code> with{" "}
+        <code>externalTrafficPolicy: Local</code> (required for MetalLB/BGP return-path
+        correctness on this platform). The guest must listen on the{" "}
+        <strong>pod/masquerade</strong> interface, not only Multus. Need HTTP host/path
+        routing instead?{" "}
         <Text component={Link} to={httpRoutePrefill} size="sm" c="blue.4" span>
           Create an HTTP Route
         </Text>

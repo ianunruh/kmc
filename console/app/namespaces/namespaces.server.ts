@@ -20,17 +20,14 @@ import {
 import { getClusterClients, getConfiguredContexts } from "~/lib/k8s/clients.server";
 import { toResourceYaml } from "~/lib/k8s/yaml.server";
 import { DNS1123_LABEL } from "~/lib/format";
-import { listClusters } from "~/vms/vms.server";
+import { listClusters } from "~/lib/k8s/cluster-health.server";
 import {
   hardFromLimits,
   hasAnyLimit,
   type KubeResourceQuota,
   mapResourceQuota,
 } from "./quota";
-import {
-  isValidByteQuantity,
-  isValidCpuQuantity,
-} from "./quantity";
+import { isValidByteQuantity, isValidCpuQuantity } from "./quantity";
 
 type KubeNamespace = {
   metadata?: {
@@ -81,9 +78,7 @@ function validateName(name: string): void {
   if (!name) throw new Error("name is required");
   if (name.length > 63) throw new Error("name max length is 63");
   if (!DNS1123_LABEL.test(name)) {
-    throw new Error(
-      "name must be a DNS-1123 label (lowercase alphanumeric and hyphens)",
-    );
+    throw new Error("name must be a DNS-1123 label (lowercase alphanumeric and hyphens)");
   }
 }
 
@@ -151,10 +146,7 @@ function isManagedQuota(rq: KubeResourceQuota): boolean {
 }
 
 /** Lightweight guard: namespace exists and is vm-allowed (no quota/VM fan-out). */
-async function ensureVmAllowedNamespace(
-  cluster: ClusterId,
-  name: string,
-): Promise<void> {
+async function ensureVmAllowedNamespace(cluster: ClusterId, name: string): Promise<void> {
   const { core } = getClusterClients(cluster);
   let ns: KubeNamespace;
   try {
@@ -167,10 +159,9 @@ async function ensureVmAllowedNamespace(
   }
   const labels = ns.metadata?.labels ?? {};
   if (labels[VM_ALLOWED_LABEL] !== "true") {
-    throw new Response(
-      `Namespace is not labeled ${VM_ALLOWED_LABEL}=true`,
-      { status: 404 },
-    );
+    throw new Response(`Namespace is not labeled ${VM_ALLOWED_LABEL}=true`, {
+      status: 404,
+    });
   }
 }
 
@@ -292,7 +283,7 @@ export async function upsertNamespaceQuota(
           namespace: name,
           resourceVersion: existing.metadata?.resourceVersion,
           labels: {
-            ...(existing.metadata?.labels ?? {}),
+            ...existing.metadata?.labels,
             ...managedQuotaLabels(),
           },
         },
@@ -388,10 +379,9 @@ export async function getNamespace(
 
   const labels = ns.metadata?.labels ?? {};
   if (labels[VM_ALLOWED_LABEL] !== "true") {
-    throw new Response(
-      `Namespace is not labeled ${VM_ALLOWED_LABEL}=true`,
-      { status: 404 },
-    );
+    throw new Response(`Namespace is not labeled ${VM_ALLOWED_LABEL}=true`, {
+      status: 404,
+    });
   }
 
   const [vmCount, quotas] = await Promise.all([
@@ -513,10 +503,7 @@ export async function createNamespace(
  * Deletes the Namespace. Kubernetes cascades namespaced resources.
  * Blocked when VMs still exist so users do not wipe workloads by accident.
  */
-export async function deleteNamespace(
-  cluster: ClusterId,
-  name: string,
-): Promise<void> {
+export async function deleteNamespace(cluster: ClusterId, name: string): Promise<void> {
   if (!cluster?.trim() || !name?.trim()) {
     throw new Error("cluster and name are required");
   }

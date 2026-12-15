@@ -19,7 +19,7 @@ export function backendOwnershipLabels(
     [MANAGED_BY_LABEL]: KMC_MANAGED_BY,
     [KMC_LABEL_RESOURCE]: KMC_RESOURCE_BACKEND,
     ...membershipLabels(input.membership),
-    ...(input.extraLabels ?? {}),
+    ...input.extraLabels,
   };
 }
 
@@ -29,7 +29,7 @@ export function buildServiceManifest(input: CreateBackendRequest) {
   const labels = backendOwnershipLabels(input);
   const annotations = {
     ...membershipAnnotations(input.membership),
-    ...(input.extraAnnotations ?? {}),
+    ...input.extraAnnotations,
   };
 
   if (!input.ports.length) {

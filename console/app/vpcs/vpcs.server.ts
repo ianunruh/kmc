@@ -55,7 +55,7 @@ import {
   listVlanPools,
 } from "~/lib/ipam/vlan-pools.server";
 import { DNS1123_LABEL, formatAge } from "~/lib/format";
-import { listClusters } from "~/vms/vms.server";
+import { listClusters } from "~/lib/k8s/cluster-health.server";
 import {
   createNamespacedCustomObject,
   deleteNamespacedCustomObject,

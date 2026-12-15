@@ -1,34 +1,13 @@
-import {
-  Alert,
-  Anchor,
-  Badge,
-  Button,
-  Group,
-  Stack,
-  Text,
-  Title,
-} from "@mantine/core";
-import {
-  IconArrowLeft,
-  IconPencil,
-  IconTrash,
-} from "@tabler/icons-react";
+import { Alert, Anchor, Badge, Button, Group, Stack, Text, Title } from "@mantine/core";
+import { IconArrowLeft, IconPencil, IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
 import { Link, Outlet, redirect, useFetcher } from "react-router";
 import type { Route } from "./+types/vpcs.$cluster.$namespace.$name";
-import {
-  ConfirmDeleteModal,
-  DetailTabs,
-  ResourceIdentity,
-} from "~/ui";
+import { formText } from "~/lib/form";
+import { ConfirmDeleteModal, DetailTabs, ResourceIdentity } from "~/ui";
 import { notifyActionError, notifyActionSuccess } from "~/lib/action-feedback";
 import { actionFailure } from "~/lib/errors";
-import {
-  detailTabPath,
-  vpcEditPath,
-  vpcPath,
-  vpcsListPath,
-} from "~/lib/format";
+import { detailTabPath, vpcEditPath, vpcPath, vpcsListPath } from "~/lib/format";
 import { useRefresh } from "~/lib/refresh";
 import { useFetcherResult } from "~/lib/use-fetcher-result";
 import {
@@ -38,10 +17,7 @@ import {
   getVpc,
   releaseFloatingIp,
 } from "~/vpcs/vpcs.server";
-import {
-  attachRouterVpc,
-  listRoutersForVpcAttach,
-} from "~/vpcs/routers.server";
+import { attachRouterVpc, listRoutersForVpcAttach } from "~/vpcs/routers.server";
 import { tracedLoader } from "~/lib/request-traces.server";
 
 export function meta({ params }: Route.MetaArgs) {
@@ -54,15 +30,10 @@ export const loader = tracedLoader(async ({ params }: Route.LoaderArgs) => {
     throw new Response("Missing path params", { status: 400 });
   }
   const vpc = await getVpc(cluster, namespace, name);
-  let attachableRouters: Awaited<ReturnType<typeof listRoutersForVpcAttach>> =
-    [];
+  let attachableRouters: Awaited<ReturnType<typeof listRoutersForVpcAttach>> = [];
   if (vpc.cidr && !vpc.router) {
     try {
-      attachableRouters = await listRoutersForVpcAttach(
-        cluster,
-        namespace,
-        name,
-      );
+      attachableRouters = await listRoutersForVpcAttach(cluster, namespace, name);
     } catch {
       attachableRouters = [];
     }
@@ -76,7 +47,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     return { ok: false, error: "Missing path params" };
   }
   const form = await request.formData();
-  const intent = String(form.get("intent") ?? "");
+  const intent = formText(form, "intent");
   if (intent === "delete") {
     try {
       await deleteVpc(cluster, namespace, name);
@@ -91,7 +62,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     }
   }
   if (intent === "attach-router") {
-    const routerName = String(form.get("routerName") ?? "").trim();
+    const routerName = formText(form, "routerName").trim();
     if (!routerName) {
       return { ok: false, error: "Select a router", intent };
     }
@@ -118,7 +89,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     }
   }
   if (intent === "disassociate" || intent === "release") {
-    const idOrPublic = String(form.get("idOrPublic") ?? "").trim();
+    const idOrPublic = formText(form, "idOrPublic").trim();
     if (!idOrPublic) {
       return { ok: false, error: "Missing floating IP id", intent };
     }
@@ -150,7 +121,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     }
   }
   if (intent === "delete-port-forward") {
-    const id = String(form.get("id") ?? "").trim();
+    const id = formText(form, "id").trim();
     if (!id) {
       return { ok: false, error: "Missing port forward id", intent };
     }
@@ -332,7 +303,7 @@ export default function VpcDetailLayout({ loaderData }: Route.ComponentProps) {
         loading={busy}
         onClose={() => setDeleteOpen(false)}
         onConfirm={() => {
-          fetcher.submit({ intent: "delete" }, { method: "post" });
+          void fetcher.submit({ intent: "delete" }, { method: "post" });
           setDeleteOpen(false);
         }}
       />

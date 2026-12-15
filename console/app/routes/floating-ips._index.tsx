@@ -24,6 +24,7 @@ import {
 import { useMemo, useRef, useState } from "react";
 import { Link, useFetcher, useSearchParams } from "react-router";
 import type { Route } from "./+types/floating-ips._index";
+import { formText } from "~/lib/form";
 import {
   BulkActionBar,
   ConfirmActionModal,
@@ -104,7 +105,7 @@ export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
 
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
-  const intent = String(form.get("intent") ?? "");
+  const intent = formText(form, "intent");
 
   if (intent === "bulk-disassociate" || intent === "bulk-release") {
     const { targets, error } = parseFloatingIpBulkTargets(form.get("targets"));
@@ -141,10 +142,10 @@ export async function action({ request }: Route.ActionArgs) {
     );
   }
 
-  const cluster = String(form.get("cluster") ?? "").trim();
-  const namespace = String(form.get("namespace") ?? "").trim();
-  const vpcName = String(form.get("vpcName") ?? "").trim();
-  const idOrPublic = String(form.get("idOrPublic") ?? "").trim();
+  const cluster = formText(form, "cluster").trim();
+  const namespace = formText(form, "namespace").trim();
+  const vpcName = formText(form, "vpcName").trim();
+  const idOrPublic = formText(form, "idOrPublic").trim();
 
   if (intent !== "disassociate" && intent !== "release") {
     return { ok: false, error: `Unknown intent: ${intent}`, intent };
@@ -180,9 +181,7 @@ export async function action({ request }: Route.ActionArgs) {
   }
 }
 
-type ActionResult =
-  | { ok?: boolean; error?: string; intent?: string }
-  | BulkActionResult;
+type ActionResult = { ok?: boolean; error?: string; intent?: string } | BulkActionResult;
 
 export default function FloatingIpsPage({ loaderData }: Route.ComponentProps) {
   const { items, clusters } = loaderData;
@@ -192,8 +191,9 @@ export default function FloatingIpsPage({ loaderData }: Route.ComponentProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   const vpcFilter = getSearchParam(searchParams, "vpc");
   const stateFilter = getSearchParam(searchParams, "state");
-  const [disassociateTarget, setDisassociateTarget] =
-    useState<FloatingIpSummary | null>(null);
+  const [disassociateTarget, setDisassociateTarget] = useState<FloatingIpSummary | null>(
+    null,
+  );
   const [releaseTarget, setReleaseTarget] = useState<FloatingIpSummary | null>(null);
   const [bulkDisassociateOpen, setBulkDisassociateOpen] = useState(false);
   const [bulkReleaseOpen, setBulkReleaseOpen] = useState(false);
@@ -260,8 +260,7 @@ export default function FloatingIpsPage({ loaderData }: Route.ComponentProps) {
         clientSkippedRef.current = 0;
         return;
       }
-      const verb =
-        data.intent === "bulk-disassociate" ? "disassociated" : "released";
+      const verb = data.intent === "bulk-disassociate" ? "disassociated" : "released";
       const summary = mergeClientSkipped(data.summary, clientSkippedRef.current);
       clientSkippedRef.current = 0;
       notifyBulkResult(verb, summary, data.results);
@@ -377,7 +376,9 @@ export default function FloatingIpsPage({ loaderData }: Route.ComponentProps) {
               { value: "associated", label: "Associated" },
               { value: "held", label: "Held" },
             ]}
-            value={stateFilter === "associated" || stateFilter === "held" ? stateFilter : null}
+            value={
+              stateFilter === "associated" || stateFilter === "held" ? stateFilter : null
+            }
             onChange={(v) =>
               setSearchParams(
                 (prev) =>
@@ -392,11 +393,7 @@ export default function FloatingIpsPage({ loaderData }: Route.ComponentProps) {
         </FilterBar>
 
         <Stack gap="sm">
-          <BulkActionBar
-            selectedCount={selectedCount}
-            onClear={clear}
-            disabled={busy}
-          >
+          <BulkActionBar selectedCount={selectedCount} onClear={clear} disabled={busy}>
             <Tooltip
               label={
                 disassociableSelected.length === 0
@@ -486,7 +483,9 @@ export default function FloatingIpsPage({ loaderData }: Route.ComponentProps) {
                     </Badge>
                   </Table.Td>
                   <Table.Td>
-                    {f.private ? <Code>{f.private}</Code> : (
+                    {f.private ? (
+                      <Code>{f.private}</Code>
+                    ) : (
                       <Text size="sm" c="dimmed">
                         —
                       </Text>
@@ -591,7 +590,7 @@ export default function FloatingIpsPage({ loaderData }: Route.ComponentProps) {
         loading={busy}
         onConfirm={() => {
           if (!disassociateTarget) return;
-          fetcher.submit(
+          void fetcher.submit(
             {
               intent: "disassociate",
               cluster: disassociateTarget.cluster,
@@ -628,7 +627,7 @@ export default function FloatingIpsPage({ loaderData }: Route.ComponentProps) {
         loading={busy}
         onConfirm={() => {
           if (!releaseTarget) return;
-          fetcher.submit(
+          void fetcher.submit(
             {
               intent: "release",
               cluster: releaseTarget.cluster,
@@ -683,7 +682,7 @@ export default function FloatingIpsPage({ loaderData }: Route.ComponentProps) {
             return;
           }
           clientSkippedRef.current = clientSkipped;
-          fetcher.submit(
+          void fetcher.submit(
             {
               intent: "bulk-disassociate",
               targets: bulkTargetsJson(toBulkTargets(targets)),
@@ -720,7 +719,7 @@ export default function FloatingIpsPage({ loaderData }: Route.ComponentProps) {
         loading={busy}
         onConfirm={() => {
           clientSkippedRef.current = 0;
-          fetcher.submit(
+          void fetcher.submit(
             {
               intent: "bulk-release",
               targets: bulkTargetsJson(toBulkTargets(selectedItems)),

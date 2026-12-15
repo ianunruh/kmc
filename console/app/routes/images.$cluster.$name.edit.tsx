@@ -3,6 +3,7 @@ import { useForm } from "@mantine/form";
 import { useEffect, useMemo } from "react";
 import { Link, redirect, useNavigation, useSubmit } from "react-router";
 import type { Route } from "./+types/images.$cluster.$name.edit";
+import { formText } from "~/lib/form";
 import { FormActions, FormSection, PageHeader } from "~/ui";
 import { notifyActionError } from "~/lib/action-feedback";
 import { logServerError } from "~/lib/errors";
@@ -36,7 +37,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     return { error: "Missing path params" };
   }
   const form = await request.formData();
-  const preferenceRaw = String(form.get("preference") ?? "").trim();
+  const preferenceRaw = formText(form, "preference").trim();
   const preference = preferenceRaw || null;
 
   try {
@@ -76,7 +77,7 @@ export default function EditImagePage({ loaderData, actionData }: Route.Componen
   }, [preferences, form.values.preference]);
 
   const onSubmit = form.onSubmit((values) => {
-    submit({ preference: values.preference }, { method: "post" });
+    void submit({ preference: values.preference }, { method: "post" });
   });
 
   return (

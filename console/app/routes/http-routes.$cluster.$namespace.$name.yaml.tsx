@@ -18,9 +18,7 @@ export const loader = tracedLoader(async ({ params }: Route.LoaderArgs) => {
 });
 
 export default function HttpRouteYamlTab({ loaderData }: Route.ComponentProps) {
-  const data = useRouteLoaderData(LAYOUT_ID) as Awaited<
-    ReturnType<typeof detailLoader>
-  >;
+  const data = useRouteLoaderData(LAYOUT_ID) as Awaited<ReturnType<typeof detailLoader>>;
   const { route } = data;
   const hasLabels = Object.keys(route.labels).length > 0;
   const hasAnnotations = Object.keys(route.annotations).length > 0;

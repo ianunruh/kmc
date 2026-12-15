@@ -38,7 +38,7 @@ import {
   updateBackend,
 } from "~/backends/backends.server";
 import { labelsMatchSelector, membershipFromServiceMeta } from "~/backends/membership";
-import { listClusters } from "~/vms/vms.server";
+import { listClusters } from "~/lib/k8s/cluster-health.server";
 import {
   buildHttpRouteManifest,
   ownershipLabels,
@@ -680,7 +680,7 @@ export async function createHttpRoute(
       serviceType: "ClusterIP",
       extraLabels: {
         [KMC_LABEL_HTTP_ROUTE]: input.name,
-        ...(input.extraLabels ?? {}),
+        ...input.extraLabels,
       },
     });
     createdCompanion = true;
@@ -739,7 +739,7 @@ export async function updateHttpRoute(
   const body = structuredClone(existing) as KubeHttpRoute & Record<string, unknown>;
   delete (body as { status?: unknown }).status;
   body.metadata = body.metadata ?? {};
-  body.metadata.labels = { ...(body.metadata.labels ?? {}) };
+  body.metadata.labels = { ...body.metadata.labels };
   body.spec = body.spec ?? {};
 
   const currentHost = mapHosts(existing)[0] || "";

@@ -15,14 +15,11 @@ export default function RouterLeasesTab() {
     <DetailSection title={`DHCP leases (${router.leases.length})`}>
       {router.leases.length === 0 ? (
         <Text size="sm" c="dimmed">
-          No leases yet. Launch a VM attached to a VPC on this router to register a
-          static lease (guest uses DHCP).
+          No leases yet. Launch a VM attached to a VPC on this router to register a static
+          lease (guest uses DHCP).
         </Text>
       ) : (
-        <ResourceTable
-          isEmpty={false}
-          headers={["Hostname", "VPC", "IP", "MAC", "VM"]}
-        >
+        <ResourceTable isEmpty={false} headers={["Hostname", "VPC", "IP", "MAC", "VM"]}>
           {router.leases.map((L) => (
             <Table.Tr key={`${L.vpc}/${L.mac}/${L.ip}`}>
               <Table.Td>

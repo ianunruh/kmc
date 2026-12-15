@@ -12,15 +12,11 @@ import {
   Text,
   TextInput,
 } from "@mantine/core";
-import {
-  IconDotsVertical,
-  IconPlus,
-  IconSearch,
-  IconTrash,
-} from "@tabler/icons-react";
+import { IconDotsVertical, IconPlus, IconSearch, IconTrash } from "@tabler/icons-react";
 import { useMemo, useState } from "react";
 import { Link, useFetcher, useSearchParams } from "react-router";
 import type { Route } from "./+types/port-forwards._index";
+import { formText } from "~/lib/form";
 import {
   BulkActionBar,
   ConfirmActionModal,
@@ -42,6 +38,7 @@ import {
   bulkTargetsJson,
   isBulkActionResult,
   runBulkAction,
+  targetField,
 } from "~/lib/bulk-action";
 import { actionFailure } from "~/lib/errors";
 import {
@@ -61,7 +58,11 @@ import { matchesQuery, useListFilters } from "~/lib/use-list-filters";
 import { useRowSelection } from "~/lib/use-row-selection";
 import { deletePortForward, listPortForwards } from "~/vpcs/vpcs.server";
 import { useRefresh } from "~/lib/refresh";
-import type { BulkActionResult, BulkActionSummary, PortForwardSummary } from "~/lib/types";
+import type {
+  BulkActionResult,
+  BulkActionSummary,
+  PortForwardSummary,
+} from "~/lib/types";
 import { useFetcherResult } from "~/lib/use-fetcher-result";
 import { tracedLoader } from "~/lib/request-traces.server";
 
@@ -100,11 +101,11 @@ function parsePortForwardBulkTargets(raw: FormDataEntryValue | null): {
   }>;
   error?: string;
 } {
-  if (raw == null || String(raw).trim() === "") {
+  if (typeof raw !== "string" || raw.trim() === "") {
     return { error: "Missing targets" };
   }
   try {
-    const parsed = JSON.parse(String(raw)) as unknown;
+    const parsed = JSON.parse(raw) as unknown;
     if (!Array.isArray(parsed) || parsed.length === 0) {
       return { error: "Targets must be a non-empty array" };
     }
@@ -118,11 +119,10 @@ function parsePortForwardBulkTargets(raw: FormDataEntryValue | null): {
       if (!t || typeof t !== "object") {
         return { error: "Invalid target entry" };
       }
-      const row = t as Record<string, unknown>;
-      const cluster = String(row.cluster ?? "").trim();
-      const namespace = String(row.namespace ?? "").trim();
-      const vpcName = String(row.vpcName ?? "").trim();
-      const id = String(row.id ?? "").trim();
+      const cluster = targetField(t, "cluster");
+      const namespace = targetField(t, "namespace");
+      const vpcName = targetField(t, "vpcName");
+      const id = targetField(t, "id");
       if (!cluster || !namespace || !vpcName || !id) {
         return { error: "Each target needs cluster, namespace, vpcName, id" };
       }
@@ -140,7 +140,7 @@ export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
 
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
-  const intent = String(form.get("intent") ?? "");
+  const intent = formText(form, "intent");
 
   if (intent === "bulk-delete") {
     const { targets, error } = parsePortForwardBulkTargets(form.get("targets"));
@@ -168,10 +168,10 @@ export async function action({ request }: Route.ActionArgs) {
     );
   }
 
-  const cluster = String(form.get("cluster") ?? "").trim();
-  const namespace = String(form.get("namespace") ?? "").trim();
-  const vpcName = String(form.get("vpcName") ?? "").trim();
-  const id = String(form.get("id") ?? "").trim();
+  const cluster = formText(form, "cluster").trim();
+  const namespace = formText(form, "namespace").trim();
+  const vpcName = formText(form, "vpcName").trim();
+  const id = formText(form, "id").trim();
 
   if (intent !== "delete") {
     return { ok: false, error: `Unknown intent: ${intent}`, intent };
@@ -193,9 +193,7 @@ export async function action({ request }: Route.ActionArgs) {
   }
 }
 
-type ActionResult =
-  | { ok?: boolean; error?: string; intent?: string }
-  | BulkActionResult;
+type ActionResult = { ok?: boolean; error?: string; intent?: string } | BulkActionResult;
 
 export default function PortForwardsPage({ loaderData }: Route.ComponentProps) {
   const { items, clusters } = loaderData;
@@ -350,11 +348,7 @@ export default function PortForwardsPage({ loaderData }: Route.ComponentProps) {
         </FilterBar>
 
         <Stack gap="sm">
-          <BulkActionBar
-            selectedCount={selectedCount}
-            onClear={clear}
-            disabled={busy}
-          >
+          <BulkActionBar selectedCount={selectedCount} onClear={clear} disabled={busy}>
             <Button
               size="xs"
               variant="light"
@@ -409,10 +403,7 @@ export default function PortForwardsPage({ loaderData }: Route.ComponentProps) {
                           {f.public}:{f.publicPort}
                         </Code>
                       </ResourceLink>
-                      <CopyButton
-                        value={`${f.public}:${f.publicPort}`}
-                        size="xs"
-                      />
+                      <CopyButton value={`${f.public}:${f.publicPort}`} size="xs" />
                     </Group>
                   </Table.Td>
                   <Table.Td>
@@ -467,7 +458,10 @@ export default function PortForwardsPage({ loaderData }: Route.ComponentProps) {
                     )}
                   </Table.Td>
                   <Table.Td>
-                    <ResourceLink to={portForwardsListPath({ cluster: f.cluster })} dimmed>
+                    <ResourceLink
+                      to={portForwardsListPath({ cluster: f.cluster })}
+                      dimmed
+                    >
                       {f.cluster}
                     </ResourceLink>
                   </Table.Td>
@@ -513,7 +507,7 @@ export default function PortForwardsPage({ loaderData }: Route.ComponentProps) {
         loading={busy}
         onConfirm={() => {
           if (!deleteTarget) return;
-          fetcher.submit(
+          void fetcher.submit(
             {
               intent: "delete",
               cluster: deleteTarget.cluster,
@@ -531,7 +525,8 @@ export default function PortForwardsPage({ loaderData }: Route.ComponentProps) {
               Remove{" "}
               <Code>
                 {deleteTarget.protocol.toUpperCase()} {deleteTarget.public}:
-                {deleteTarget.publicPort} → {deleteTarget.private}:{deleteTarget.privatePort}
+                {deleteTarget.publicPort} → {deleteTarget.private}:
+                {deleteTarget.privatePort}
               </Code>
               ? The public address is not released (held FIPs stay reserved).
             </>
@@ -549,7 +544,7 @@ export default function PortForwardsPage({ loaderData }: Route.ComponentProps) {
         confirmColor="red"
         loading={busy}
         onConfirm={() => {
-          fetcher.submit(
+          void fetcher.submit(
             {
               intent: "bulk-delete",
               targets: bulkTargetsJson(toBulkTargets(selectedItems)),

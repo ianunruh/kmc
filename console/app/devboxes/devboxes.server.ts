@@ -134,7 +134,7 @@ async function deleteUserDataSecret(
 
 export async function createDevBox(input: CreateDevBoxRequest): Promise<VmSummary> {
   if (!isDevBoxTemplateId(input.template)) {
-    throw new Error(`Unknown Dev Box template: ${input.template}`);
+    throw new Error(`Unknown Dev Box template: ${String(input.template)}`);
   }
   const tmpl = DEVBOX_TEMPLATES[input.template];
   const sshUser = getConsoleSshUser();

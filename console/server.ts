@@ -42,7 +42,7 @@ const rrListener = createRequestListener({
 });
 
 app.use((req, res) => {
-  void rrListener(req, res);
+  rrListener(req, res);
 });
 
 const server = createServer(app);

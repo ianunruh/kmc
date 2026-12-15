@@ -130,7 +130,8 @@ export function buildCloudInitDocument(opts: CloudInitOpts): string {
     });
   }
 
-  const touchesHome = hasGitconfig || Boolean(opts.repoUrl?.trim()) || Boolean(opts.codeServer);
+  const touchesHome =
+    hasGitconfig || Boolean(opts.repoUrl?.trim()) || Boolean(opts.codeServer);
   if (touchesHome) {
     runcmd.push(`install -d -o ${sshUser} -g ${sshUser} ${home}`);
   }

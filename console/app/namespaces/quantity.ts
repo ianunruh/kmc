@@ -13,9 +13,10 @@ export function parseQuantity(raw: string | undefined | null): number | null {
   if (!s) return null;
 
   // Integer / decimal with optional binary or SI suffix (and millicores `m`).
-  const m = /^([+-]?(?:\d+\.?\d*|\.\d+))([eE][+-]?\d+)?(Ki|Mi|Gi|Ti|Pi|Ei|k|K|M|G|T|P|E|m)?$/.exec(
-    s,
-  );
+  const m =
+    /^([+-]?(?:\d+\.?\d*|\.\d+))([eE][+-]?\d+)?(Ki|Mi|Gi|Ti|Pi|Ei|k|K|M|G|T|P|E|m)?$/.exec(
+      s,
+    );
   if (!m) return null;
 
   let n = Number(m[1]);

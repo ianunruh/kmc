@@ -42,7 +42,7 @@ export function buildHttpRouteManifest(
       name: input.name,
       membership: input.membership,
     }),
-    ...(input.extraLabels ?? {}),
+    ...input.extraLabels,
   };
   const backendService =
     serviceName?.trim() || input.existingServiceName?.trim() || input.name;

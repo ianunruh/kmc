@@ -210,10 +210,7 @@ export default function TransitGatewayOverviewTab() {
             One-way delay on each attachment toward the peer. Round-trip is about twice
             the path delay.
           </Text>
-          <ResourceTable
-            isEmpty={false}
-            headers={["Pair", "Delay", "Jitter"]}
-          >
+          <ResourceTable isEmpty={false} headers={["Pair", "Delay", "Jitter"]}>
             {tgw.qosPaths!.map((p) => (
               <Table.Tr key={p.attachments.join("-")}>
                 <Table.Td>

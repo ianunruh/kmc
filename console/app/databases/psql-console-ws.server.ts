@@ -15,6 +15,7 @@ import type { Duplex } from "node:stream";
 import { PassThrough } from "node:stream";
 import { Exec } from "@kubernetes/client-node";
 import WebSocket, { WebSocketServer } from "ws";
+import { formatError } from "~/lib/errors";
 import { getClusterClients } from "~/lib/k8s/clients.server";
 import { runWithActor, toActor } from "~/lib/auth/actor.server";
 import { isImpersonateMode } from "~/lib/auth/mode.server";
@@ -22,8 +23,7 @@ import { getSession } from "~/lib/auth/session.server";
 import type { ClusterId } from "~/lib/types";
 import { resolvePsqlSessionTarget } from "~/databases/databases.server";
 
-const PSQL_PATH_RE =
-  /^\/api\/databases\/([^/]+)\/([^/]+)\/([^/]+)\/psql\/?$/;
+const PSQL_PATH_RE = /^\/api\/databases\/([^/]+)\/([^/]+)\/([^/]+)\/psql\/?$/;
 const EXEC_CONNECT_MS = 30_000;
 /** Tear down idle sessions (no client input). */
 const IDLE_MS = 30 * 60 * 1000;
@@ -286,25 +286,16 @@ async function startPsqlSession(
     try {
       client.send(toBuffer(chunk), { binary: true });
     } catch (err) {
-      closeSession(
-        parts,
-        `client send failed: ${err instanceof Error ? err.message : err}`,
-      );
+      closeSession(parts, `client send failed: ${formatError(err)}`);
     }
   };
 
   stdout.on("data", forwardOut);
   stderr.on("data", forwardOut);
 
-  stdout.on("error", (err) =>
-    closeSession(parts, `stdout error: ${err.message}`),
-  );
-  stderr.on("error", (err) =>
-    closeSession(parts, `stderr error: ${err.message}`),
-  );
-  stdin.on("error", (err) =>
-    closeSession(parts, `stdin error: ${err.message}`),
-  );
+  stdout.on("error", (err) => closeSession(parts, `stdout error: ${err.message}`));
+  stderr.on("error", (err) => closeSession(parts, `stderr error: ${err.message}`));
+  stdin.on("error", (err) => closeSession(parts, `stdin error: ${err.message}`));
 
   const command = [
     "env",
@@ -383,8 +374,7 @@ async function startPsqlSession(
       touchIdle(parts);
 
       if (!isBinary) {
-        const text =
-          typeof data === "string" ? data : toBuffer(data).toString("utf8");
+        const text = typeof data === "string" ? data : toBuffer(data).toString("utf8");
         const resize = parseResize(text);
         if (resize) {
           parts.stdout.columns = resize.cols;
@@ -398,10 +388,7 @@ async function startPsqlSession(
       try {
         parts.stdin.write(toBuffer(data));
       } catch (writeErr) {
-        closeSession(
-          parts,
-          `stdin write failed: ${writeErr instanceof Error ? writeErr.message : writeErr}`,
-        );
+        closeSession(parts, `stdin write failed: ${formatError(writeErr)}`);
       }
     });
 
@@ -414,10 +401,7 @@ async function startPsqlSession(
       connectTimer = undefined;
     }
     const message = err instanceof Error ? err.message : String(err);
-    console.error(
-      `[kmc:psql] exec failed ${cluster}/${namespace}/${name}:`,
-      message,
-    );
+    console.error(`[kmc:psql] exec failed ${cluster}/${namespace}/${name}:`, message);
     sendClientText(client, `\r\n*** psql failed: ${message} ***\r\n`);
     closeSession(parts, message);
   }
@@ -469,9 +453,7 @@ export function attachPsqlConsoleWs(httpServer: HttpServer): void {
           );
         } catch (err) {
           const message =
-            err instanceof Error
-              ? err.message
-              : "Failed to prepare psql session";
+            err instanceof Error ? err.message : "Failed to prepare psql session";
           const status = rejectStatusForOpenError(err);
           console.error(
             `[kmc:psql] resolve failed ${cluster}/${namespace}/${name}:`,

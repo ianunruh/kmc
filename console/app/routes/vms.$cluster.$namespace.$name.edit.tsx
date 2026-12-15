@@ -14,6 +14,7 @@ import { useForm } from "@mantine/form";
 import { useEffect, useMemo, type ReactNode } from "react";
 import { Link, redirect, useNavigation, useSubmit } from "react-router";
 import type { Route } from "./+types/vms.$cluster.$namespace.$name.edit";
+import { formText } from "~/lib/form";
 import { FormActions, FormSection, PageHeader, StatusBadge } from "~/ui";
 import { notifyActionError } from "~/lib/action-feedback";
 import { logServerError } from "~/lib/errors";
@@ -55,13 +56,13 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 
   const form = await request.formData();
-  const labelsText = String(form.get("labelsText") ?? "");
+  const labelsText = formText(form, "labelsText");
   const parsed = parseLabelsText(labelsText);
   if (parsed.error || !parsed.labels) {
     return { error: parsed.error ?? "Invalid labels" };
   }
 
-  const applySpec = String(form.get("applySpec") ?? "") === "true";
+  const applySpec = formText(form, "applySpec") === "true";
   const payload: UpdateVmRequest = {
     cluster,
     namespace,
@@ -70,13 +71,13 @@ export async function action({ request, params }: Route.ActionArgs) {
   };
 
   if (applySpec) {
-    const sizeModeRaw = String(form.get("sizeMode") ?? "manual");
+    const sizeModeRaw = formText(form, "sizeMode", "manual");
     const sizeMode = sizeModeRaw === "instancetype" ? "instancetype" : "manual";
-    const runStrategy = String(form.get("runStrategy") ?? "").trim();
-    const instanceType = String(form.get("instanceType") ?? "").trim() || undefined;
-    const preference = String(form.get("preference") ?? "").trim() || undefined;
-    const cpuCoresRaw = String(form.get("cpuCores") ?? "").trim();
-    const memory = String(form.get("memory") ?? "").trim() || undefined;
+    const runStrategy = formText(form, "runStrategy").trim();
+    const instanceType = formText(form, "instanceType").trim() || undefined;
+    const preference = formText(form, "preference").trim() || undefined;
+    const cpuCoresRaw = formText(form, "cpuCores").trim();
+    const memory = formText(form, "memory").trim() || undefined;
 
     payload.spec = {
       runStrategy,
@@ -175,7 +176,7 @@ export default function EditVmPage({ loaderData, actionData }: Route.ComponentPr
       data.cpuCores = String(values.cpuCores);
       data.memory = values.memory;
     }
-    submit(data, { method: "post" });
+    void submit(data, { method: "post" });
   });
 
   return (

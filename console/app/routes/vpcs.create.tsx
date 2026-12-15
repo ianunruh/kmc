@@ -13,12 +13,13 @@ import { useForm } from "@mantine/form";
 import { useEffect, useMemo } from "react";
 import { Link, redirect, useFetcher, useNavigation, useSubmit } from "react-router";
 import type { Route } from "./+types/vpcs.create";
+import { formText } from "~/lib/form";
 import { notifyActionError } from "~/lib/action-feedback";
 import { FormActions, FormSection, PageHeader } from "~/ui";
 import { logServerError } from "~/lib/errors";
 import { validateDns1123Label, vpcPath } from "~/lib/format";
 import { createVpc, listVlanPools } from "~/vpcs/vpcs.server";
-import { listClusters } from "~/vms/vms.server";
+import { listClusters } from "~/lib/k8s/cluster-health.server";
 import { getConfiguredContexts } from "~/lib/k8s/clients.server";
 import { clusterHasVlanPools } from "~/lib/ipam/vlan-pools.server";
 import type { ClusterCatalog, CreateVpcRequest } from "~/lib/types";
@@ -49,25 +50,21 @@ export const loader = tracedLoader(async () => {
 
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
-  const cluster = String(form.get("cluster") ?? "").trim();
-  const namespace = String(form.get("namespace") ?? "").trim();
-  const name = String(form.get("name") ?? "").trim();
-  const description = String(form.get("description") ?? "").trim() || undefined;
-  const enableIpam = String(form.get("enableIpam") ?? "") === "true";
-  const cidr = enableIpam
-    ? String(form.get("cidr") ?? "").trim() || undefined
-    : undefined;
-  const gateway = enableIpam
-    ? String(form.get("gateway") ?? "").trim() || undefined
-    : undefined;
-  const dnsRaw = enableIpam ? String(form.get("dns") ?? "").trim() : "";
+  const cluster = formText(form, "cluster").trim();
+  const namespace = formText(form, "namespace").trim();
+  const name = formText(form, "name").trim();
+  const description = formText(form, "description").trim() || undefined;
+  const enableIpam = formText(form, "enableIpam") === "true";
+  const cidr = enableIpam ? formText(form, "cidr").trim() || undefined : undefined;
+  const gateway = enableIpam ? formText(form, "gateway").trim() || undefined : undefined;
+  const dnsRaw = enableIpam ? formText(form, "dns").trim() : "";
   const dns = dnsRaw
     ? dnsRaw
         .split(/[,\n]/)
         .map((s) => s.trim())
         .filter(Boolean)
     : undefined;
-  const vlanPoolId = String(form.get("vlanPoolId") ?? "").trim() || undefined;
+  const vlanPoolId = formText(form, "vlanPoolId").trim() || undefined;
 
   const payload: CreateVpcRequest = {
     cluster,
@@ -94,10 +91,7 @@ export async function action({ request }: Route.ActionArgs) {
   }
 }
 
-export default function CreateVpcPage({
-  loaderData,
-  actionData,
-}: Route.ComponentProps) {
+export default function CreateVpcPage({ loaderData, actionData }: Route.ComponentProps) {
   const { clusters, vlanByCluster } = loaderData;
   const navigation = useNavigation();
   const submit = useSubmit();
@@ -106,9 +100,7 @@ export default function CreateVpcPage({
 
   const reachableWithVlan = useMemo(
     () =>
-      clusters.filter(
-        (c) => c.reachable && Object.keys(vlanByCluster).includes(c.id),
-      ),
+      clusters.filter((c) => c.reachable && Object.keys(vlanByCluster).includes(c.id)),
     [clusters, vlanByCluster],
   );
 
@@ -141,8 +133,8 @@ export default function CreateVpcPage({
 
   useEffect(() => {
     if (!form.values.cluster) return;
-    catalogFetcher.load(`/api/catalog/${form.values.cluster}`);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- load catalog when cluster changes
+    void catalogFetcher.load(`/api/catalog/${form.values.cluster}`);
+    // oxlint-disable-next-line react/exhaustive-deps -- load catalog when cluster changes
   }, [form.values.cluster]);
 
   useEffect(() => {
@@ -155,7 +147,7 @@ export default function CreateVpcPage({
     ) {
       form.setFieldValue("vlanPoolId", pools[0]?.id ?? "");
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [form.values.cluster, vlanByCluster]);
 
   const namespaces = useMemo(() => {
@@ -192,7 +184,7 @@ export default function CreateVpcPage({
       if (values.dns) fd.set("dns", values.dns);
     }
     if (values.vlanPoolId) fd.set("vlanPoolId", values.vlanPoolId);
-    submit(fd, { method: "post" });
+    void submit(fd, { method: "post" });
   });
 
   if (reachableWithVlan.length === 0) {
@@ -204,8 +196,8 @@ export default function CreateVpcPage({
         />
         <Alert color="yellow" variant="light" title="No VLAN pools">
           No reachable cluster has a <code>VLANPool</code> CR. Apply{" "}
-          <code>deploy/controller/examples/vlanpool.yaml</code> (or your own
-          range) so the controller can assign VLANs.
+          <code>deploy/controller/examples/vlanpool.yaml</code> (or your own range) so the
+          controller can assign VLANs.
         </Alert>
         <FormActions>
           <Button component={Link} to="/vpcs" variant="default">
@@ -267,9 +259,7 @@ export default function CreateVpcPage({
               label="Description"
               minRows={2}
               value={form.values.description}
-              onChange={(e) =>
-                form.setFieldValue("description", e.currentTarget.value)
-              }
+              onChange={(e) => form.setFieldValue("description", e.currentTarget.value)}
             />
             {poolOptions.length > 1 && (
               <Select
@@ -281,8 +271,8 @@ export default function CreateVpcPage({
             )}
             {selectedPool && (
               <Text size="xs" c="dimmed">
-                Allocates the next free VLAN in {selectedPool.start}–
-                {selectedPool.end} on bridge{" "}
+                Allocates the next free VLAN in {selectedPool.start}–{selectedPool.end} on
+                bridge{" "}
                 <Text span ff="monospace">
                   {selectedPool.bridge}
                 </Text>
@@ -296,9 +286,7 @@ export default function CreateVpcPage({
               label="Enable private IPAM"
               description="Allocate static IPv4 addresses from a CIDR via cloud-init netplan when launching VMs on this VPC"
               checked={form.values.enableIpam}
-              onChange={(e) =>
-                form.setFieldValue("enableIpam", e.currentTarget.checked)
-              }
+              onChange={(e) => form.setFieldValue("enableIpam", e.currentTarget.checked)}
             />
             {form.values.enableIpam && (
               <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
@@ -308,27 +296,21 @@ export default function CreateVpcPage({
                   required
                   value={form.values.cidr}
                   error={form.errors.cidr}
-                  onChange={(e) =>
-                    form.setFieldValue("cidr", e.currentTarget.value)
-                  }
+                  onChange={(e) => form.setFieldValue("cidr", e.currentTarget.value)}
                 />
                 <TextInput
                   label="Gateway"
                   description="Optional — omit for pure L2 (no default route)"
                   placeholder="10.40.12.1"
                   value={form.values.gateway}
-                  onChange={(e) =>
-                    form.setFieldValue("gateway", e.currentTarget.value)
-                  }
+                  onChange={(e) => form.setFieldValue("gateway", e.currentTarget.value)}
                 />
                 <TextInput
                   label="DNS"
                   description="Comma-separated; defaults from vlan pool when empty"
                   placeholder="1.1.1.1, 8.8.8.8"
                   value={form.values.dns}
-                  onChange={(e) =>
-                    form.setFieldValue("dns", e.currentTarget.value)
-                  }
+                  onChange={(e) => form.setFieldValue("dns", e.currentTarget.value)}
                   style={{ gridColumn: "1 / -1" }}
                 />
               </SimpleGrid>

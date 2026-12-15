@@ -22,6 +22,7 @@ import {
   useSubmit,
 } from "react-router";
 import type { Route } from "./+types/routers.create";
+import { formText, formTexts } from "~/lib/form";
 import { FormActions, FormSection, PageHeader } from "~/ui";
 import { notifyActionError } from "~/lib/action-feedback";
 import { getRequestSession } from "~/lib/auth/middleware.server";
@@ -34,7 +35,7 @@ import {
 import { getClusterCatalog } from "~/lib/k8s/catalog.server";
 import { getConfiguredContexts } from "~/lib/k8s/clients.server";
 import { listSshKeysOrEmpty } from "~/ssh-keys/ssh-keys.server";
-import { listClusters } from "~/vms/vms.server";
+import { listClusters } from "~/lib/k8s/cluster-health.server";
 import { createRouter, listRouterAttachableVpcs } from "~/vpcs/routers.server";
 import { listPublicEgressNetworks } from "~/vpcs/vpcs.server";
 import { tracedLoader } from "~/lib/request-traces.server";
@@ -109,30 +110,24 @@ export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
 
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
-  const cluster = String(form.get("cluster") ?? "").trim();
-  const namespace = String(form.get("namespace") ?? "").trim();
-  const name = String(form.get("name") ?? "").trim();
-  const vpcNames = form
-    .getAll("vpcName")
-    .map((v) => String(v).trim())
+  const cluster = formText(form, "cluster").trim();
+  const namespace = formText(form, "namespace").trim();
+  const name = formText(form, "name").trim();
+  const vpcNames = formTexts(form, "vpcName")
+    .map((v) => v.trim())
     .filter(Boolean);
-  // Back-compat: single field if client only sent one
-  if (vpcNames.length === 0) {
-    const one = String(form.get("vpcName") ?? "").trim();
-    if (one) vpcNames.push(one);
-  }
   const externalMultusNetwork =
-    String(form.get("externalMultusNetwork") ?? "").trim() || undefined;
-  const sizeMode = String(form.get("sizeMode") ?? "manual");
-  const instanceType = String(form.get("instanceType") ?? "").trim() || undefined;
-  const cpuCoresRaw = String(form.get("cpuCores") ?? "").trim();
-  const memory = String(form.get("memory") ?? "").trim() || undefined;
-  const diskSize = String(form.get("diskSize") ?? "").trim() || "10Gi";
-  const storageClass = String(form.get("storageClass") ?? "").trim() || undefined;
-  const imageValue = String(form.get("image") ?? "").trim();
-  const sshKeyMode = String(form.get("sshKeyMode") ?? "paste").trim();
-  const savedSshKeyId = String(form.get("savedSshKeyId") ?? "").trim();
-  let sshPublicKey = String(form.get("sshPublicKey") ?? "").trim();
+    formText(form, "externalMultusNetwork").trim() || undefined;
+  const sizeMode = formText(form, "sizeMode", "manual");
+  const instanceType = formText(form, "instanceType").trim() || undefined;
+  const cpuCoresRaw = formText(form, "cpuCores").trim();
+  const memory = formText(form, "memory").trim() || undefined;
+  const diskSize = formText(form, "diskSize").trim() || "10Gi";
+  const storageClass = formText(form, "storageClass").trim() || undefined;
+  const imageValue = formText(form, "image").trim();
+  const sshKeyMode = formText(form, "sshKeyMode", "paste").trim();
+  const savedSshKeyId = formText(form, "savedSshKeyId").trim();
+  let sshPublicKey = formText(form, "sshPublicKey").trim();
 
   if (!cluster || !namespace || !name) {
     return { error: "Cluster, namespace, and name are required" };
@@ -267,14 +262,16 @@ export default function CreateRouterPage({
       enableExternal: Boolean(publicNetworks[0]),
       image: defaultImage,
       sizeMode: (hasInstanceTypes && defaultInstanceType ? "instancetype" : "manual") as
-        "instancetype" | "manual",
+        | "instancetype"
+        | "manual",
       instanceType: defaultInstanceType ?? "",
       cpuCores: 1,
       memory: "1Gi",
       diskSize: "10Gi",
       storageClass: catalog?.defaultStorageClass ?? "",
       sshKeyMode: (signedIn && sshKeys.length > 0 ? "saved" : "paste") as
-        "saved" | "paste",
+        | "saved"
+        | "paste",
       savedSshKeyId: sshKeys[0]?.id ?? "",
       sshPublicKey: "",
     },
@@ -304,10 +301,10 @@ export default function CreateRouterPage({
     const cluster = form.values.cluster?.trim();
     const namespace = form.values.namespace?.trim();
     if (!cluster || !namespace) return;
-    attachableFetcher.load(
+    void attachableFetcher.load(
       `/api/router-attachable/${encodeURIComponent(cluster)}?namespace=${encodeURIComponent(namespace)}`,
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only re-fetch on placement change
+    // oxlint-disable-next-line react/exhaustive-deps -- only re-fetch on placement change
   }, [form.values.cluster, form.values.namespace]);
 
   const liveAttachable: AttachableVpc[] =
@@ -347,7 +344,7 @@ export default function CreateRouterPage({
       const pick = preVpc && freeNames.has(preVpc) ? preVpc : freeVpcs[0]!.name;
       form.setFieldValue("vpcNames", [pick]);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- freeVpcs identity via names
+    // oxlint-disable-next-line react/exhaustive-deps -- freeVpcs identity via names
   }, [freeVpcs.map((v) => v.name).join(","), preVpc]);
 
   const preVpcBlocked = preVpc
@@ -405,7 +402,7 @@ export default function CreateRouterPage({
     } else {
       fd.set("sshPublicKey", values.sshPublicKey.trim());
     }
-    submit(fd, { method: "post" });
+    void submit(fd, { method: "post" });
   });
 
   return (

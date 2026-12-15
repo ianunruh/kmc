@@ -9,20 +9,14 @@ import {
   StatusBadge,
   Table,
 } from "~/ui";
-import {
-  databasesListPath,
-  formatAge,
-  formatDateTime,
-} from "~/lib/format";
+import { databasesListPath, formatAge, formatDateTime } from "~/lib/format";
 import { DatabaseMetricsPanel } from "~/databases/db-metrics-panel";
 import type { loader as detailLoader } from "./databases.$cluster.$namespace.$name";
 
 const LAYOUT_ID = "routes/databases.$cluster.$namespace.$name";
 
 export default function DatabaseOverviewTab() {
-  const data = useRouteLoaderData(LAYOUT_ID) as Awaited<
-    ReturnType<typeof detailLoader>
-  >;
+  const data = useRouteLoaderData(LAYOUT_ID) as Awaited<ReturnType<typeof detailLoader>>;
   const { db, prometheusConfigured } = data;
 
   const resources =
@@ -71,10 +65,7 @@ export default function DatabaseOverviewTab() {
           <DetailField
             label="Cluster"
             value={
-              <ResourceLink
-                to={databasesListPath({ cluster: db.cluster })}
-                dimmed
-              >
+              <ResourceLink to={databasesListPath({ cluster: db.cluster })} dimmed>
                 {db.cluster}
               </ResourceLink>
             }
@@ -125,15 +116,9 @@ export default function DatabaseOverviewTab() {
           />
           <DetailField label="Database" value={db.databaseName} />
           <DetailField label="Owner" value={db.owner} />
-          <DetailField
-            label="Ownership"
-            value={db.managedByKmc ? "kmc" : "external"}
-          />
+          <DetailField label="Ownership" value={db.managedByKmc ? "kmc" : "external"} />
           <DetailField label="Size preset" value={db.sizePreset} />
-          <DetailField
-            label="UID"
-            value={db.uid ? <Code>{db.uid}</Code> : undefined}
-          />
+          <DetailField label="UID" value={db.uid ? <Code>{db.uid}</Code> : undefined} />
         </SimpleGrid>
       </DetailSection>
 
@@ -163,11 +148,7 @@ export default function DatabaseOverviewTab() {
                   )}
                 </Table.Td>
                 <Table.Td>
-                  <Badge
-                    size="sm"
-                    variant="light"
-                    color={healthy ? "teal" : "orange"}
-                  >
+                  <Badge size="sm" variant="light" color={healthy ? "teal" : "orange"}>
                     {healthy ? "healthy" : "unknown"}
                   </Badge>
                 </Table.Td>

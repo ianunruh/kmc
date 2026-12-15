@@ -12,6 +12,7 @@ import { useForm } from "@mantine/form";
 import { useEffect, useMemo } from "react";
 import { Link, redirect, useFetcher, useNavigation, useSubmit } from "react-router";
 import type { Route } from "./+types/http-routes.create";
+import { formText } from "~/lib/form";
 import { notifyActionError } from "~/lib/action-feedback";
 import { FormActions, FormSection, PageHeader } from "~/ui";
 import { logServerError } from "~/lib/errors";
@@ -22,10 +23,7 @@ import {
 } from "~/lib/format";
 import { createHttpRoute } from "~/httproutes/httproutes.server";
 import { listBackends } from "~/backends/backends.server";
-import {
-  BackendMembershipFields,
-  multusWarningVms,
-} from "~/backends/membership-fields";
+import { BackendMembershipFields, multusWarningVms } from "~/backends/membership-fields";
 import {
   groupMembership,
   labelsMembership,
@@ -33,7 +31,7 @@ import {
   singleVmMembership,
 } from "~/backends/membership";
 import { getSearchParam } from "~/lib/search-params";
-import { listClusters } from "~/vms/vms.server";
+import { listClusters } from "~/lib/k8s/cluster-health.server";
 import type {
   BackendMembershipMode,
   BackendSummary,
@@ -54,11 +52,7 @@ type VmOption = {
 type VmsFetcherData = { vms: VmOption[] };
 type GatewaysFetcherData = { gateways: GatewayOption[] };
 
-const PATH_TYPES: HttpRoutePathType[] = [
-  "PathPrefix",
-  "Exact",
-  "RegularExpression",
-];
+const PATH_TYPES: HttpRoutePathType[] = ["PathPrefix", "Exact", "RegularExpression"];
 
 export function meta(_args: Route.MetaArgs) {
   return [{ title: "Create HTTP Route · kmc" }];
@@ -91,25 +85,22 @@ export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
 
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
-  const cluster = String(form.get("cluster") ?? "").trim();
-  const namespace = String(form.get("namespace") ?? "").trim();
-  const name = String(form.get("name") ?? "").trim();
-  const membershipMode = String(
-    form.get("membershipMode") ?? "single-vm",
-  ).trim() as BackendMembershipMode;
-  const vmName = String(form.get("vmName") ?? "").trim();
-  const vmNamesRaw = String(form.get("vmNames") ?? "").trim();
-  const matchLabelsText = String(form.get("matchLabelsText") ?? "").trim();
-  const host = String(form.get("host") ?? "").trim();
-  const path = String(form.get("path") ?? "").trim() || "/";
-  const pathType = (String(form.get("pathType") ?? "PathPrefix").trim() ||
+  const cluster = formText(form, "cluster").trim();
+  const namespace = formText(form, "namespace").trim();
+  const name = formText(form, "name").trim();
+  const membershipMode = formText(form, "membershipMode", "single-vm").trim();
+  const vmName = formText(form, "vmName").trim();
+  const vmNamesRaw = formText(form, "vmNames").trim();
+  const matchLabelsText = formText(form, "matchLabelsText").trim();
+  const host = formText(form, "host").trim();
+  const path = formText(form, "path").trim() || "/";
+  const pathType = (formText(form, "pathType", "PathPrefix").trim() ||
     "PathPrefix") as HttpRoutePathType;
-  const servicePortRaw = String(form.get("servicePort") ?? "80").trim();
-  const targetPortRaw = String(form.get("targetPort") ?? "80").trim();
-  const gatewayRef = String(form.get("gatewayRef") ?? "").trim();
-  const sectionName = String(form.get("sectionName") ?? "").trim() || undefined;
-  const existingServiceName =
-    String(form.get("existingServiceName") ?? "").trim() || undefined;
+  const servicePortRaw = formText(form, "servicePort", "80").trim();
+  const targetPortRaw = formText(form, "targetPort", "80").trim();
+  const gatewayRef = formText(form, "gatewayRef").trim();
+  const sectionName = formText(form, "sectionName").trim() || undefined;
+  const existingServiceName = formText(form, "existingServiceName").trim() || undefined;
   const useExisting = form.get("useExistingService") === "true";
 
   const servicePort = Number(servicePortRaw);
@@ -205,9 +196,7 @@ export default function CreateHttpRoutePage({
       namespace: (v) => (!v ? "Required" : null),
       name: validateDns1123Label,
       vmName: (v, values) =>
-        !values.useExistingService &&
-        values.membershipMode === "single-vm" &&
-        !v
+        !values.useExistingService && values.membershipMode === "single-vm" && !v
           ? "Required"
           : null,
       vmNames: (v, values) =>
@@ -217,8 +206,7 @@ export default function CreateHttpRoutePage({
           ? "Select at least one VM"
           : null,
       matchLabelsText: (v, values) => {
-        if (values.useExistingService || values.membershipMode !== "labels")
-          return null;
+        if (values.useExistingService || values.membershipMode !== "labels") return null;
         if (!v?.trim()) return "Required";
         try {
           parseMatchLabelsText(v);
@@ -236,26 +224,24 @@ export default function CreateHttpRoutePage({
       },
       path: (v) => (!v?.trim() ? "Required" : null),
       gatewayRef: (v) => (!v?.trim() ? "Required" : null),
-      servicePort: (v) =>
-        !Number.isFinite(v) || v < 1 || v > 65535 ? "1–65535" : null,
-      targetPort: (v) =>
-        !Number.isFinite(v) || v < 1 || v > 65535 ? "1–65535" : null,
+      servicePort: (v) => (!Number.isFinite(v) || v < 1 || v > 65535 ? "1–65535" : null),
+      targetPort: (v) => (!Number.isFinite(v) || v < 1 || v > 65535 ? "1–65535" : null),
     },
   });
 
   useEffect(() => {
     if (!form.values.cluster) return;
-    catalogFetcher.load(`/api/catalog/${form.values.cluster}`);
-    gatewaysFetcher.load(`/api/gateways/${form.values.cluster}`);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    void catalogFetcher.load(`/api/catalog/${form.values.cluster}`);
+    void gatewaysFetcher.load(`/api/gateways/${form.values.cluster}`);
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [form.values.cluster]);
 
   useEffect(() => {
     if (!form.values.cluster || !form.values.namespace) return;
-    vmsFetcher.load(
+    void vmsFetcher.load(
       `/api/vms/${form.values.cluster}?namespace=${encodeURIComponent(form.values.namespace)}`,
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [form.values.cluster, form.values.namespace]);
 
   useEffect(() => {
@@ -270,10 +256,7 @@ export default function CreateHttpRoutePage({
     [catalog],
   );
 
-  const vms = useMemo(
-    () => vmsFetcher.data?.vms ?? [],
-    [vmsFetcher.data?.vms],
-  );
+  const vms = useMemo(() => vmsFetcher.data?.vms ?? [], [vmsFetcher.data?.vms]);
 
   const gateways = useMemo(
     () => gatewaysFetcher.data?.gateways ?? [],
@@ -296,7 +279,7 @@ export default function CreateHttpRoutePage({
 
   const onSubmit = form.onSubmit((values) => {
     if (multusBlocked) return;
-    submit(
+    void submit(
       {
         cluster: values.cluster,
         namespace: values.namespace,
@@ -327,12 +310,7 @@ export default function CreateHttpRoutePage({
         vmName: form.values.vmName || null,
         name: form.values.name || null,
       }),
-    [
-      form.values.cluster,
-      form.values.namespace,
-      form.values.vmName,
-      form.values.name,
-    ],
+    [form.values.cluster, form.values.namespace, form.values.vmName, form.values.name],
   );
 
   const multusBlocked =
@@ -371,11 +349,10 @@ export default function CreateHttpRoutePage({
       )}
 
       <Alert color="gray" variant="light" title="How binding works">
-        kmc creates a ClusterIP Service that selects virt-launcher pods and an
-        HTTPRoute that points at that Service. Attach the route to an existing
-        Gateway (Envoy Gateway). Membership chooses the selector: single VM,
-        stamped group, or existing pod-template labels. Need raw TCP/UDP
-        instead?{" "}
+        kmc creates a ClusterIP Service that selects virt-launcher pods and an HTTPRoute
+        that points at that Service. Attach the route to an existing Gateway (Envoy
+        Gateway). Membership chooses the selector: single VM, stamped group, or existing
+        pod-template labels. Need raw TCP/UDP instead?{" "}
         <Text component={Link} to={lbPrefill} size="sm" c="blue.4" span>
           Create a Load Balancer
         </Text>
@@ -543,10 +520,7 @@ export default function CreateHttpRoutePage({
               data={PATH_TYPES}
               value={form.values.pathType}
               onChange={(v) =>
-                form.setFieldValue(
-                  "pathType",
-                  (v as HttpRoutePathType) ?? "PathPrefix",
-                )
+                form.setFieldValue("pathType", (v as HttpRoutePathType) ?? "PathPrefix")
               }
             />
             <NumberInput

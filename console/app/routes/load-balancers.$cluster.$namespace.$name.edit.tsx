@@ -1,31 +1,16 @@
 import { Alert, Button, Stack } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { useEffect, useMemo } from "react";
-import {
-  Link,
-  redirect,
-  useFetcher,
-  useNavigation,
-  useSubmit,
-} from "react-router";
+import { Link, redirect, useFetcher, useNavigation, useSubmit } from "react-router";
 import type { Route } from "./+types/load-balancers.$cluster.$namespace.$name.edit";
+import { formText } from "~/lib/form";
 import { notifyActionError } from "~/lib/action-feedback";
 import { FormActions, FormSection, PageHeader } from "~/ui";
 import { logServerError } from "~/lib/errors";
 import { loadBalancerPath } from "~/lib/format";
-import {
-  getLoadBalancer,
-  updateLoadBalancer,
-} from "~/backends/backends.server";
-import {
-  BackendMembershipFields,
-  multusWarningVms,
-} from "~/backends/membership-fields";
-import {
-  BackendPortsFields,
-  emptyPortRow,
-  type PortRow,
-} from "~/backends/ports-fields";
+import { getLoadBalancer, updateLoadBalancer } from "~/backends/backends.server";
+import { BackendMembershipFields, multusWarningVms } from "~/backends/membership-fields";
+import { BackendPortsFields, emptyPortRow, type PortRow } from "~/backends/ports-fields";
 import {
   formatLabelSelector,
   groupMembership,
@@ -33,10 +18,7 @@ import {
   parseMatchLabelsText,
   singleVmMembership,
 } from "~/backends/membership";
-import type {
-  BackendMembershipMode,
-  BackendPortProtocol,
-} from "~/lib/types";
+import type { BackendMembershipMode, BackendPortProtocol } from "~/lib/types";
 import { tracedLoader } from "~/lib/request-traces.server";
 
 type VmOption = {
@@ -68,13 +50,11 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 
   const form = await request.formData();
-  const membershipMode = String(
-    form.get("membershipMode") ?? "single-vm",
-  ).trim() as BackendMembershipMode;
-  const vmName = String(form.get("vmName") ?? "").trim();
-  const vmNamesRaw = String(form.get("vmNames") ?? "").trim();
-  const matchLabelsText = String(form.get("matchLabelsText") ?? "").trim();
-  const portsJson = String(form.get("portsJson") ?? "").trim();
+  const membershipMode = formText(form, "membershipMode", "single-vm").trim();
+  const vmName = formText(form, "vmName").trim();
+  const vmNamesRaw = formText(form, "vmNames").trim();
+  const matchLabelsText = formText(form, "matchLabelsText").trim();
+  const portsJson = formText(form, "portsJson").trim();
 
   try {
     let membership;
@@ -160,9 +140,7 @@ export default function EditLoadBalancerPage({
       vmName: membership.mode === "single-vm" ? membership.vmName : "",
       vmNames: membership.mode === "group" ? membership.vmNames : ([] as string[]),
       matchLabelsText:
-        membership.mode === "labels"
-          ? formatLabelSelector(membership.matchLabels)
-          : "",
+        membership.mode === "labels" ? formatLabelSelector(membership.matchLabels) : "",
       ports: (lb.ports.length
         ? lb.ports.map((p) =>
             emptyPortRow({
@@ -177,10 +155,10 @@ export default function EditLoadBalancerPage({
   });
 
   useEffect(() => {
-    vmsFetcher.load(
+    void vmsFetcher.load(
       `/api/vms/${lb.cluster}?namespace=${encodeURIComponent(lb.namespace)}`,
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [lb.cluster, lb.namespace]);
 
   useEffect(() => {
@@ -189,10 +167,7 @@ export default function EditLoadBalancerPage({
     }
   }, [actionData]);
 
-  const vms = useMemo(
-    () => vmsFetcher.data?.vms ?? [],
-    [vmsFetcher.data?.vms],
-  );
+  const vms = useMemo(() => vmsFetcher.data?.vms ?? [], [vmsFetcher.data?.vms]);
 
   const multusBlocked = useMemo(
     () =>
@@ -202,17 +177,12 @@ export default function EditLoadBalancerPage({
         form.values.vmName,
         form.values.vmNames,
       ).length > 0,
-    [
-      form.values.membershipMode,
-      form.values.vmName,
-      form.values.vmNames,
-      vms,
-    ],
+    [form.values.membershipMode, form.values.vmName, form.values.vmNames, vms],
   );
 
   const onSubmit = form.onSubmit((values) => {
     if (multusBlocked) return;
-    submit(
+    void submit(
       {
         membershipMode: values.membershipMode,
         vmName: values.vmName,
@@ -239,8 +209,8 @@ export default function EditLoadBalancerPage({
 
       {form.values.membershipMode === "group" && (
         <Alert color="gray" variant="light" title="Group membership">
-          Running guests may need a restart before virt-launcher pods pick up
-          new group labels and endpoints appear.
+          Running guests may need a restart before virt-launcher pods pick up new group
+          labels and endpoints appear.
         </Alert>
       )}
 
@@ -274,11 +244,7 @@ export default function EditLoadBalancerPage({
           </FormSection>
 
           <FormActions>
-            <Button
-              component={Link}
-              to={loadBalancerPath(lb)}
-              variant="default"
-            >
+            <Button component={Link} to={loadBalancerPath(lb)} variant="default">
               Cancel
             </Button>
             <Button type="submit" loading={submitting} disabled={multusBlocked}>
