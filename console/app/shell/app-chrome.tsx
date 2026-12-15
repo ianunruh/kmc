@@ -13,6 +13,7 @@ import {
 import { useDisclosure } from "@mantine/hooks";
 import {
   IconDatabase,
+  IconLayoutDashboard,
   IconCpu,
   IconFolder,
   IconKey,
@@ -263,11 +264,13 @@ export function AppChrome({
               </Group>
             </UnstyledButton>
           </Group>
-          <Group gap="md" wrap="nowrap">
-            <ClusterHealth clusters={clusters} />
+          <Group gap="xs" wrap="nowrap">
+            <Box visibleFrom="sm">
+              <ClusterHealth clusters={clusters} />
+            </Box>
             <RefreshControl />
             {authMode === "kubeconfig" && (
-              <Badge size="xs" variant="outline" color="gray">
+              <Badge size="xs" variant="outline" color="gray" visibleFrom="sm">
                 kubeconfig
               </Badge>
             )}
@@ -319,7 +322,16 @@ export function AppChrome({
 
       <Form id="kmc-logout" method="post" action="/auth/logout" />
 
-      <AppShell.Navbar p="sm">
+      <AppShell.Navbar p="sm" style={{ overflowY: "auto" }}>
+        <NavLink
+          component={Link}
+          to="/fleet"
+          label="Fleet"
+          leftSection={<IconLayoutDashboard size={16} />}
+          active={location.pathname === "/fleet"}
+          variant="filled"
+          mb="sm"
+        />
         {NAV_SECTIONS.map((section) => (
           <Box key={section.label} mb="sm">
             <Text size="xs" fw={600} c="dimmed" tt="uppercase" lts={0.5} px="sm" mb={4}>

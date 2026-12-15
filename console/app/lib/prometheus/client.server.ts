@@ -7,6 +7,8 @@ import { requestInfoFromUrl, timedRequest } from "~/lib/request-traces.server";
 
 export type PromClient = {
   url: string;
+  /** Optional shared deadline across a batch of queries. */
+  signal?: AbortSignal;
   /** Platform SA token; sent as Bearer for edge-sso JWT policies. */
   token?: string;
 };
@@ -63,7 +65,9 @@ async function promFetch<T>(
       requestInfoFromUrl("GET", url.toString()),
       () =>
         fetch(url, {
-          signal: controller.signal,
+          signal: client.signal
+            ? AbortSignal.any([controller.signal, client.signal])
+            : controller.signal,
           headers: requestHeaders(client.token),
           redirect: "manual",
         }),

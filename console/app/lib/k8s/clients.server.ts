@@ -338,6 +338,7 @@ export async function k8sFetch(
   const opts: https.RequestOptions = {
     method: (init.method ?? "GET").toUpperCase(),
     headers: {},
+    signal: init.signal ?? undefined,
   };
   await kc.applyToHTTPSOptions(opts);
 
