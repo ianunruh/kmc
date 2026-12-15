@@ -6,7 +6,7 @@
 
 ## Starting from Codex
 
-**One-time setup.** On a Dev Box, choose **Connect to Codex**. Adopt an existing installation or offer a Codex-ready image. Check the remote login shell, repository and private SSH path. Provide a concrete SSH alias with a stable address. A [Codex connection link](https://learn.chatgpt.com/docs/reference/commands#deep-links) can add an existing alias, for example `codex://settings/connections/ssh/add?name=kmc-dev`. The user enables it, [authenticates on the Dev Box](https://learn.chatgpt.com/docs/environments/dev-box) and saves the repository folder once. Skip these steps for an already connected box.
+**One-time setup.** On a Dev Box, choose [Connect to Codex](devbox-codex.md). The web console guides GitHub App repository selection, personal Tailscale or KCloud access and Codex sign-in. Install missing tools at first boot on the existing Ubuntu base or on request for an existing box. Help the developer pair their laptop and [add the SSH alias in Codex](https://learn.chatgpt.com/docs/reference/commands#settings). They enable the host and save the remote folder once. Skip these steps for an already connected box.
 
 Save a KMC project profile with the repository, preferred base ref, trusted image, setup, network, optional service presets, maximum cost and lifetime. Install the KMC skill and Model Context Protocol (MCP) connection on the trusted host once. An owner can preauthorize runs inside these limits. No per-chat choice of cluster, VM name, SSH keys or credentials.
 
@@ -200,7 +200,7 @@ Use strict [tool schemas and structured results](https://modelcontextprotocol.io
 
 | Slice | Implementation | Exit test |
 | --- | --- | --- |
-| 0a · Keep today's workflow | Add the Codex connection helper and saved project profile to Dev Boxes. Try two native worktrees on one existing box. | Start two independent chats, edit the same file in each, reconnect and review both diffs without opening KMC. |
+| 0a · Keep today's workflow | Add the web setup flow and saved project profile to Dev Boxes. Try two native worktrees on one existing box. | Start two independent chats, edit the same file in each, reconnect and review both diffs without opening KMC. |
 | 0b · Prove the boundaries | In a disposable homelab namespace, exercise CDI cloning, guest SSH through KubeVirt, policy enforcement, quota, an offline snapshot and disk cleanup. Measure cold start, transfer size and deletion latency. | Demonstrate denied peer, metadata, node and API access while management works. Recover an edited file and verify zero leftover disks. Keep failing capabilities disabled. |
 | 1 · Owner-operated workspace | Add `api/v1alpha1/agentworkspace_types.go`, dedicated Go manager/reconciler, pinned public checkout, browser terminal, patch download and expiry. Add `console/app/workspaces/` and register routes in [routes.ts](../console/app/routes.ts) and [Compute navigation](../console/app/shell/app-chrome.tsx). | A console restart during clone produces one checkout. A dirty file survives stop/start. Expiry during failed boot and controller restart reclaims every child. |
 | 2 · Codex pilot | Add the KMC skill and MCP tools for one-command isolated tests from a worktree. Implement delegation, idempotent create from a saved profile, writer fencing, async commands, patch tools, audit and takeover. | Test a local edit in an isolated VM with no console visit. Repeat a timed-out call without double execution. Deny a second writer, stale lease, wrong owner and expired grant. |
