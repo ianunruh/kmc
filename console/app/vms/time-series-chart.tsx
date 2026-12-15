@@ -128,9 +128,9 @@ export function TimeSeriesChart({
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          border: "1px dashed #1e242c",
-          borderRadius: 4,
-          background: "#0e1115",
+          border: "1px dashed var(--kmc-border)",
+          borderRadius: "var(--mantine-radius-md)",
+          background: "var(--kmc-bg)",
         }}
       >
         <Text size="xs" c="dimmed">
@@ -202,7 +202,11 @@ export function TimeSeriesChart({
         viewBox={`0 0 ${width} ${height}`}
         width="100%"
         height={height}
-        style={{ display: "block", background: "#0e1115", borderRadius: 4 }}
+        style={{
+          display: "block",
+          background: "var(--kmc-bg)",
+          borderRadius: "var(--mantine-radius-md)",
+        }}
         onMouseLeave={() => setHover(null)}
         onMouseMove={(e) => onMove(e.clientX, e.currentTarget.getBoundingClientRect())}
         role="img"
@@ -226,14 +230,14 @@ export function TimeSeriesChart({
                 x2={pad.left + innerW}
                 y1={y}
                 y2={y}
-                stroke="#1e242c"
+                stroke="var(--kmc-border)"
                 strokeWidth={1}
               />
               <text
                 x={pad.left - 6}
                 y={y + 3}
                 textAnchor="end"
-                fill="#868e96"
+                fill="var(--mantine-color-dimmed)"
                 fontSize={10}
                 fontFamily="inherit"
               >
@@ -248,7 +252,7 @@ export function TimeSeriesChart({
             x={xOf(t)}
             y={height - 6}
             textAnchor="middle"
-            fill="#868e96"
+            fill="var(--mantine-color-dimmed)"
             fontSize={10}
             fontFamily="inherit"
           >
@@ -296,7 +300,7 @@ export function TimeSeriesChart({
                   cy={yOf(val.v)}
                   r={3}
                   fill={val.color}
-                  stroke="#0e1115"
+                  stroke="var(--kmc-bg)"
                   strokeWidth={1}
                 />
               );
@@ -320,9 +324,9 @@ export function TimeSeriesChart({
             position: "absolute",
             top: 28,
             right: 12,
-            background: "#12151a",
-            border: "1px solid #1e242c",
-            borderRadius: 4,
+            background: "var(--kmc-panel)",
+            border: "1px solid var(--kmc-border)",
+            borderRadius: "var(--mantine-radius-md)",
             padding: "6px 8px",
             pointerEvents: "none",
             minWidth: 120,

@@ -68,6 +68,7 @@ export default defineConfig({
       "@mantine/hooks",
       "@mantine/form",
       "@mantine/notifications",
+      "@fontsource-variable/geist",
       "@fontsource/geist-mono",
     ],
   },

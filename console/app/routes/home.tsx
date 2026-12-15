@@ -184,12 +184,17 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   ]);
 
   const unreachable = clusters.filter((c) => !c.reachable);
+  const reachable = clusters.length - unreachable.length;
+  const count =
+    filtered.length === items.length
+      ? `${items.length} total`
+      : `${filtered.length} of ${items.length}`;
 
   return (
     <Stack gap="md">
       <PageHeader
         title="Virtual Machines"
-        description={`${filtered.length} shown · ${items.length} total across ${clusters.filter((c) => c.reachable).length} cluster${clusters.filter((c) => c.reachable).length === 1 ? "" : "s"}`}
+        description={`${count} across ${reachable} cluster${reachable === 1 ? "" : "s"}`}
         actions={
           <Button component={Link} to="/vms/create" leftSection={<IconPlus size={16} />}>
             Launch VM
@@ -206,7 +211,8 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       <ConsolePaper>
         <FilterBar>
           <TextInput
-            placeholder="Search name, namespace, cluster…"
+            placeholder="Search virtual machines…"
+            aria-label="Search virtual machines"
             leftSection={<IconSearch size={14} />}
             value={qDraft}
             onChange={(e) => setQ(e.currentTarget.value)}
@@ -214,6 +220,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           />
           <Select
             placeholder="Cluster"
+            aria-label="Cluster"
             clearable
             data={clusters.map((c) => c.id)}
             value={filters.cluster}
@@ -222,6 +229,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           />
           <Select
             placeholder="Namespace"
+            aria-label="Namespace"
             clearable
             searchable
             data={namespaces}
@@ -231,6 +239,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           />
           <Select
             placeholder="Status"
+            aria-label="Status"
             clearable
             data={statuses}
             value={filters.status}
@@ -240,6 +249,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           {instanceTypes.length > 0 && (
             <Select
               placeholder="Instance type"
+              aria-label="Instance type"
               clearable
               searchable
               data={instanceTypes}
@@ -251,6 +261,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           {owners.length > 0 && (
             <Select
               placeholder="Owner"
+              aria-label="Owner"
               clearable
               searchable
               data={owners}

@@ -1,10 +1,7 @@
 import { Alert, Group, SegmentedControl, SimpleGrid, Stack, Text } from "@mantine/core";
 import { useEffect, useState } from "react";
 import { useFetcher } from "react-router";
-import type {
-  DatabaseMetricsSnapshot,
-  MetricsRange,
-} from "~/lib/prometheus/types";
+import type { DatabaseMetricsSnapshot, MetricsRange } from "~/lib/prometheus/types";
 import { useRefresh } from "~/lib/refresh";
 import { ConsolePaper } from "~/ui";
 import { TimeSeriesChart } from "~/vms/time-series-chart";
@@ -63,21 +60,13 @@ function formatChartTime(t: number, range: MetricsRange): string {
   });
 }
 
-function Stat({
-  label,
-  value,
-  hint,
-}: {
-  label: string;
-  value: string;
-  hint?: string;
-}) {
+function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div
       style={{
-        background: "#0e1115",
-        border: "1px solid #1e242c",
-        borderRadius: 4,
+        background: "var(--kmc-bg)",
+        border: "1px solid var(--kmc-border)",
+        borderRadius: "var(--mantine-radius-md)",
         padding: "10px 12px",
       }}
     >
@@ -96,13 +85,7 @@ function Stat({
   );
 }
 
-function ChartBlock({
-  title,
-  children,
-}: {
-  title: string;
-  children: React.ReactNode;
-}) {
+function ChartBlock({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div>
       <Text size="xs" c="dimmed" tt="uppercase" fw={600} mb={6}>
@@ -143,8 +126,7 @@ export function DatabaseMetricsPanel({
   }, [url, lastRefreshedAt]);
 
   const data = fetcher.data;
-  const loading =
-    fetcher.state === "loading" || (fetcher.state === "idle" && !data);
+  const loading = fetcher.state === "loading" || (fetcher.state === "idle" && !data);
 
   // Not configured for this cluster — hide the whole panel.
   if (data && !data.configured) {
@@ -152,17 +134,14 @@ export function DatabaseMetricsPanel({
   }
 
   const cur = data?.current;
-  const connLabel =
-    cur?.connections != null ? formatRate(cur.connections) : "—";
+  const connLabel = cur?.connections != null ? formatRate(cur.connections) : "—";
   const connHint =
     cur?.connectionsActive != null || cur?.connectionsIdle != null
       ? [
           cur.connectionsActive != null
             ? `${formatRate(cur.connectionsActive)} active`
             : null,
-          cur.connectionsIdle != null
-            ? `${formatRate(cur.connectionsIdle)} idle`
-            : null,
+          cur.connectionsIdle != null ? `${formatRate(cur.connectionsIdle)} idle` : null,
           cur.connectionsWaiting != null && cur.connectionsWaiting > 0
             ? `${formatRate(cur.connectionsWaiting)} waiting`
             : null,
@@ -183,8 +162,7 @@ export function DatabaseMetricsPanel({
   const sizeLabel =
     cur?.databaseSizeBytes != null ? formatBytes(cur.databaseSizeBytes) : "—";
 
-  const memLabel =
-    cur?.memoryBytes != null ? formatBytes(cur.memoryBytes) : "—";
+  const memLabel = cur?.memoryBytes != null ? formatBytes(cur.memoryBytes) : "—";
   const memHint =
     cur?.cpuCores != null
       ? `CPU ${formatCores(cur.cpuCores)} cores`
@@ -230,8 +208,8 @@ export function DatabaseMetricsPanel({
 
       {data?.configured && data.empty && !data.error && !loading && (
         <Alert color="gray" variant="light" mb="sm">
-          No CloudNativePG metrics found for this cluster. Pods may still be
-          starting, or the Prometheus PodMonitor may not be scraping yet.
+          No CloudNativePG metrics found for this cluster. Pods may still be starting, or
+          the Prometheus PodMonitor may not be scraping yet.
         </Alert>
       )}
 

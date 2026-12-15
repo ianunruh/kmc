@@ -6,7 +6,7 @@ export function FormSection({ title, children }: { title: string; children: Reac
   return (
     <ConsolePaper>
       <Stack gap="sm">
-        <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
+        <Text component="h3" className="kmc-section-title">
           {title}
         </Text>
         {children}

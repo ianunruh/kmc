@@ -11,11 +11,9 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <Group justify="space-between" align="flex-end" wrap="wrap" gap="md">
-      <Stack gap={4}>
-        <Title order={2} size="h3">
-          {title}
-        </Title>
+    <Group className="kmc-page-header" justify="space-between" align="center" gap="sm">
+      <Stack gap={5} className="kmc-page-heading">
+        <Title order={2}>{title}</Title>
         {description != null && (
           <Text size="sm" c="dimmed">
             {description}

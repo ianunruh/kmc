@@ -1,5 +1,15 @@
-import { Table, Text } from "@mantine/core";
+import { Table } from "@mantine/core";
+import { IconInbox } from "@tabler/icons-react";
 import type { ReactNode } from "react";
+
+export function EmptyResources({ children }: { children: ReactNode }) {
+  return (
+    <div className="kmc-empty">
+      <IconInbox size={28} stroke={1.5} />
+      {children}
+    </div>
+  );
+}
 
 /** Default min width so multi-column tables scroll horizontally on small screens. */
 const DEFAULT_MIN_WIDTH = 720;
@@ -19,23 +29,15 @@ export function ResourceTable({
   minWidth?: number | string;
 }) {
   if (isEmpty) {
-    return (
-      <Text c="dimmed" size="sm" py="xl" ta="center">
-        {emptyMessage}
-      </Text>
-    );
+    return <EmptyResources>{emptyMessage}</EmptyResources>;
   }
 
   return (
-    <Table.ScrollContainer
-      className="kmc-table-scroll"
-      minWidth={minWidth}
-      type="native"
-    >
+    <Table.ScrollContainer className="kmc-table-scroll" minWidth={minWidth} type="native">
       <Table
         className="kmc-table"
         highlightOnHover
-        verticalSpacing="sm"
+        verticalSpacing={10}
         horizontalSpacing="md"
         withRowBorders
       >

@@ -20,10 +20,11 @@ export function ResourceLink({
 }) {
   return (
     <Anchor
+      className="kmc-resource-link"
+      data-dimmed={dimmed || undefined}
       component={Link}
       to={to}
       size={size}
-      c={dimmed ? "dimmed" : "accent.4"}
       fw={dimmed ? 400 : 600}
       underline={underline}
     >

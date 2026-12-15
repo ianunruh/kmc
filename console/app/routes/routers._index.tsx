@@ -18,6 +18,7 @@ import {
   BulkActionBar,
   ConfirmBulkDeleteModal,
   ConfirmDeleteModal,
+  ConsolePaper,
   FilterBar,
   PageHeader,
   ResourceLink,
@@ -190,176 +191,180 @@ export default function RoutersPage({ loaderData }: Route.ComponentProps) {
         </Alert>
       )}
 
-      <FilterBar>
-        <TextInput
-          placeholder="Filter…"
-          leftSection={<IconSearch size={14} />}
-          value={qDraft}
-          onChange={(e) => setQ(e.currentTarget.value)}
-          style={{ flex: 1, minWidth: 160 }}
-        />
-        <Select
-          placeholder="Cluster"
-          clearable
-          data={clusters.map((c) => ({
-            value: c.id,
-            label: c.reachable ? c.id : `${c.id} (down)`,
-          }))}
-          value={filters.cluster || null}
-          onChange={(v) => setFilter("cluster", v)}
-          w={160}
-        />
-        <Select
-          placeholder="Namespace"
-          clearable
-          data={namespaces}
-          value={filters.namespace || null}
-          onChange={(v) => setFilter("namespace", v)}
-          w={160}
-        />
-      </FilterBar>
+      <ConsolePaper>
+        <FilterBar>
+          <TextInput
+            placeholder="Filter…"
+            leftSection={<IconSearch size={14} />}
+            value={qDraft}
+            onChange={(e) => setQ(e.currentTarget.value)}
+            style={{ flex: 1, minWidth: 160 }}
+          />
+          <Select
+            placeholder="Cluster"
+            clearable
+            data={clusters.map((c) => ({
+              value: c.id,
+              label: c.reachable ? c.id : `${c.id} (down)`,
+            }))}
+            value={filters.cluster || null}
+            onChange={(v) => setFilter("cluster", v)}
+            w={160}
+          />
+          <Select
+            placeholder="Namespace"
+            clearable
+            data={namespaces}
+            value={filters.namespace || null}
+            onChange={(v) => setFilter("namespace", v)}
+            w={160}
+          />
+        </FilterBar>
 
-      <Stack gap="sm">
-        <BulkActionBar selectedCount={selectedCount} onClear={clear} disabled={busy}>
-          <Button
-            size="xs"
-            variant="light"
-            color="red"
-            leftSection={<IconTrash size={14} />}
-            disabled={busy}
-            onClick={() => setBulkDeleteOpen(true)}
+        <Stack gap="sm">
+          <BulkActionBar selectedCount={selectedCount} onClear={clear} disabled={busy}>
+            <Button
+              size="xs"
+              variant="light"
+              color="red"
+              leftSection={<IconTrash size={14} />}
+              disabled={busy}
+              onClick={() => setBulkDeleteOpen(true)}
+            >
+              Delete
+            </Button>
+          </BulkActionBar>
+
+          <ResourceTable
+            isEmpty={filtered.length === 0}
+            emptyMessage="No routers. Create one and attach a VPC with private IPAM for DHCP/DNS."
+            headers={[
+              <Checkbox
+                key="select-all"
+                aria-label="Select all visible"
+                checked={allSelected}
+                indeterminate={someSelected}
+                disabled={busy || filtered.length === 0}
+                onChange={() => toggleAllVisible()}
+              />,
+              "Name",
+              "Namespace",
+              "Cluster",
+              "VPCs",
+              "Transit",
+              "Agent",
+              "Age",
+              "",
+            ]}
           >
-            Delete
-          </Button>
-        </BulkActionBar>
-
-        <ResourceTable
-          isEmpty={filtered.length === 0}
-          emptyMessage="No routers. Create one and attach a VPC with private IPAM for DHCP/DNS."
-          headers={[
-            <Checkbox
-              key="select-all"
-              aria-label="Select all visible"
-              checked={allSelected}
-              indeterminate={someSelected}
-              disabled={busy || filtered.length === 0}
-              onChange={() => toggleAllVisible()}
-            />,
-            "Name",
-            "Namespace",
-            "Cluster",
-            "VPCs",
-            "Transit",
-            "Agent",
-            "Age",
-            "",
-          ]}
-        >
-          {filtered.map((r) => {
-            const key = resourceKey(r);
-            return (
-              <Table.Tr key={key} bg={isSelected(key) ? "dark.7" : undefined}>
-                <Table.Td w={40}>
-                  <Checkbox
-                    aria-label={`Select ${r.name}`}
-                    checked={isSelected(key)}
-                    disabled={busy}
-                    onChange={() => toggle(key)}
-                  />
-                </Table.Td>
-                <Table.Td>
-                  <ResourceLink to={routerPath(r)}>{r.name}</ResourceLink>
-                </Table.Td>
-                <Table.Td>
-                  <Text size="sm" c="dimmed">
-                    {r.namespace}
-                  </Text>
-                </Table.Td>
-                <Table.Td>
-                  <ResourceLink to={routersListPath({ cluster: r.cluster })} dimmed>
-                    {r.cluster}
-                  </ResourceLink>
-                </Table.Td>
-                <Table.Td>
-                  {r.vpcs.length === 0 ? (
+            {filtered.map((r) => {
+              const key = resourceKey(r);
+              return (
+                <Table.Tr key={key} bg={isSelected(key) ? "dark.7" : undefined}>
+                  <Table.Td w={40}>
+                    <Checkbox
+                      aria-label={`Select ${r.name}`}
+                      checked={isSelected(key)}
+                      disabled={busy}
+                      onChange={() => toggle(key)}
+                    />
+                  </Table.Td>
+                  <Table.Td>
+                    <ResourceLink to={routerPath(r)}>{r.name}</ResourceLink>
+                  </Table.Td>
+                  <Table.Td>
                     <Text size="sm" c="dimmed">
-                      —
+                      {r.namespace}
                     </Text>
-                  ) : (
-                    <Group gap={4} wrap="wrap">
-                      {r.vpcs.map((vpc) => {
-                        const vpcNs = vpc.namespace?.trim() || r.namespace;
-                        return (
+                  </Table.Td>
+                  <Table.Td>
+                    <ResourceLink to={routersListPath({ cluster: r.cluster })} dimmed>
+                      {r.cluster}
+                    </ResourceLink>
+                  </Table.Td>
+                  <Table.Td>
+                    {r.vpcs.length === 0 ? (
+                      <Text size="sm" c="dimmed">
+                        —
+                      </Text>
+                    ) : (
+                      <Group gap={4} wrap="wrap">
+                        {r.vpcs.map((vpc) => {
+                          const vpcNs = vpc.namespace?.trim() || r.namespace;
+                          return (
+                            <ResourceLink
+                              key={`${vpcNs}/${vpc.name}`}
+                              to={vpcPath({
+                                cluster: r.cluster,
+                                namespace: vpcNs,
+                                name: vpc.name,
+                              })}
+                            >
+                              {vpcNs !== r.namespace
+                                ? `${vpc.name} (${vpcNs})`
+                                : vpc.name}
+                            </ResourceLink>
+                          );
+                        })}
+                      </Group>
+                    )}
+                  </Table.Td>
+                  <Table.Td>
+                    {r.transitGateways.length === 0 ? (
+                      <Text size="sm" c="dimmed">
+                        —
+                      </Text>
+                    ) : (
+                      <Group gap={4} wrap="wrap">
+                        {r.transitGateways.map((gw) => (
                           <ResourceLink
-                            key={`${vpcNs}/${vpc.name}`}
-                            to={vpcPath({
-                              cluster: r.cluster,
-                              namespace: vpcNs,
-                              name: vpc.name,
-                            })}
+                            key={gw}
+                            to={transitGatewayPath({ cluster: r.cluster, name: gw })}
                           >
-                            {vpcNs !== r.namespace ? `${vpc.name} (${vpcNs})` : vpc.name}
+                            {gw}
                           </ResourceLink>
-                        );
-                      })}
-                    </Group>
-                  )}
-                </Table.Td>
-                <Table.Td>
-                  {r.transitGateways.length === 0 ? (
+                        ))}
+                      </Group>
+                    )}
+                  </Table.Td>
+                  <Table.Td>
+                    {r.agentStatus ? (
+                      <StatusBadge status={r.agentStatus} />
+                    ) : (
+                      <Text size="sm" c="dimmed">
+                        —
+                      </Text>
+                    )}
+                  </Table.Td>
+                  <Table.Td>
                     <Text size="sm" c="dimmed">
-                      —
+                      {r.age}
                     </Text>
-                  ) : (
-                    <Group gap={4} wrap="wrap">
-                      {r.transitGateways.map((gw) => (
-                        <ResourceLink
-                          key={gw}
-                          to={transitGatewayPath({ cluster: r.cluster, name: gw })}
+                  </Table.Td>
+                  <Table.Td>
+                    <Menu withinPortal position="bottom-end">
+                      <Menu.Target>
+                        <ActionIcon variant="subtle" disabled={busy}>
+                          <IconDotsVertical size={16} />
+                        </ActionIcon>
+                      </Menu.Target>
+                      <Menu.Dropdown>
+                        <Menu.Item
+                          color="red"
+                          leftSection={<IconTrash size={14} />}
+                          onClick={() => setDeleteTarget(r)}
                         >
-                          {gw}
-                        </ResourceLink>
-                      ))}
-                    </Group>
-                  )}
-                </Table.Td>
-                <Table.Td>
-                  {r.agentStatus ? (
-                    <StatusBadge status={r.agentStatus} />
-                  ) : (
-                    <Text size="sm" c="dimmed">
-                      —
-                    </Text>
-                  )}
-                </Table.Td>
-                <Table.Td>
-                  <Text size="sm" c="dimmed">
-                    {r.age}
-                  </Text>
-                </Table.Td>
-                <Table.Td>
-                  <Menu withinPortal position="bottom-end">
-                    <Menu.Target>
-                      <ActionIcon variant="subtle" disabled={busy}>
-                        <IconDotsVertical size={16} />
-                      </ActionIcon>
-                    </Menu.Target>
-                    <Menu.Dropdown>
-                      <Menu.Item
-                        color="red"
-                        leftSection={<IconTrash size={14} />}
-                        onClick={() => setDeleteTarget(r)}
-                      >
-                        Delete
-                      </Menu.Item>
-                    </Menu.Dropdown>
-                  </Menu>
-                </Table.Td>
-              </Table.Tr>
-            );
-          })}
-        </ResourceTable>
-      </Stack>
+                          Delete
+                        </Menu.Item>
+                      </Menu.Dropdown>
+                    </Menu>
+                  </Table.Td>
+                </Table.Tr>
+              );
+            })}
+          </ResourceTable>
+        </Stack>
+      </ConsolePaper>
 
       <ConfirmDeleteModal
         opened={Boolean(deleteTarget)}

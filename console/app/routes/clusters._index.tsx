@@ -153,14 +153,10 @@ export default function ClustersPage({ loaderData }: Route.ComponentProps) {
                 </Text>
               </Table.Td>
               <Table.Td>
-                <Text size="sm" ff="monospace">
-                  {formatReplicaCounts(c.controlPlane)}
-                </Text>
+                <Text size="sm">{formatReplicaCounts(c.controlPlane)}</Text>
               </Table.Td>
               <Table.Td>
-                <Text size="sm" ff="monospace">
-                  {formatReplicaCounts(c.workers)}
-                </Text>
+                <Text size="sm">{formatReplicaCounts(c.workers)}</Text>
               </Table.Td>
               <Table.Td>
                 <ResourceLink to={kubeClustersListPath({ cluster: c.cluster })} dimmed>

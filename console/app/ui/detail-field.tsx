@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 export function DetailField({ label, value }: { label: string; value?: ReactNode }) {
   return (
     <div>
-      <Text size="xs" c="dimmed" mb={2}>
+      <Text size="xs" fw={500} c="dimmed" mb={4}>
         {label}
       </Text>
       {/* div — Text defaults to <p>, which cannot wrap Badge/divs */}

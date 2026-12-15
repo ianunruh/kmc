@@ -120,16 +120,12 @@ export default function ClusterOverviewTab() {
               />
               <DetailField
                 label="Replicas"
-                value={
-                  <Text size="sm" ff="monospace">
-                    {formatReplicaCounts(cp.replicas)}
-                  </Text>
-                }
+                value={<Text size="sm">{formatReplicaCounts(cp.replicas)}</Text>}
               />
               <DetailField
                 label="Ready"
                 value={
-                  <Text size="sm" ff="monospace">
+                  <Text size="sm">
                     {cp.replicas.ready} / {cp.replicas.desired}
                   </Text>
                 }
@@ -261,9 +257,7 @@ export default function ClusterOverviewTab() {
             {kubeCluster.machineDeployments.map((md) => (
               <Table.Tr key={md.name}>
                 <Table.Td>
-                  <Text size="sm" ff="monospace">
-                    {md.name}
-                  </Text>
+                  <Text size="sm">{md.name}</Text>
                 </Table.Td>
                 <Table.Td>
                   <StatusBadge status={md.phase} />
@@ -274,9 +268,7 @@ export default function ClusterOverviewTab() {
                   </Text>
                 </Table.Td>
                 <Table.Td>
-                  <Text size="sm" ff="monospace">
-                    {formatReplicaCounts(md.replicas)}
-                  </Text>
+                  <Text size="sm">{formatReplicaCounts(md.replicas)}</Text>
                 </Table.Td>
                 <Table.Td>
                   <Text size="sm" c="dimmed">

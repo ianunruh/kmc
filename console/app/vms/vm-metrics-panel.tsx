@@ -48,9 +48,9 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
   return (
     <div
       style={{
-        background: "#0e1115",
-        border: "1px solid #1e242c",
-        borderRadius: 4,
+        background: "var(--kmc-bg)",
+        border: "1px solid var(--kmc-border)",
+        borderRadius: "var(--mantine-radius-md)",
         padding: "10px 12px",
       }}
     >

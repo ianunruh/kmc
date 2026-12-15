@@ -15,7 +15,7 @@ export function DetailSection({
   return (
     <ConsolePaper>
       <Group justify="space-between" align="center" mb="sm" gap="sm" wrap="wrap">
-        <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
+        <Text component="h3" className="kmc-section-title">
           {title}
         </Text>
         {actions}

@@ -25,18 +25,20 @@ export function BulkActionBar({
       gap="sm"
       py="xs"
       px="sm"
-      style={{
-        borderRadius: 6,
-        background: "var(--mantine-color-dark-6)",
-        border: "1px solid var(--mantine-color-dark-4)",
-      }}
+      className="kmc-bulk-actions"
     >
       <Text size="sm" fw={500}>
         {selectedCount} selected
       </Text>
       <Group gap="xs" wrap="wrap">
         {children}
-        <Button variant="subtle" color="gray" size="xs" onClick={onClear} disabled={disabled}>
+        <Button
+          variant="subtle"
+          color="gray"
+          size="xs"
+          onClick={onClear}
+          disabled={disabled}
+        >
           Clear
         </Button>
       </Group>

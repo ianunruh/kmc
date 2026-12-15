@@ -11,7 +11,7 @@ import { ColorSchemeScript, MantineProvider, mantineHtmlProps } from "@mantine/c
 import { Notifications } from "@mantine/notifications";
 
 import type { Route } from "./+types/root";
-import { theme } from "./theme";
+import { consoleVariables, theme } from "./theme";
 import { AppChrome } from "./shell/app-chrome";
 import { listClusters } from "./vms/vms.server";
 import { RefreshProvider } from "./lib/refresh";
@@ -22,6 +22,7 @@ import { isPublicPath } from "./lib/auth/paths.server";
 import type { AuthMode, SessionUser } from "./lib/auth/types";
 import { tracedLoader } from "./lib/request-traces.server";
 
+import "@fontsource-variable/geist";
 import "@fontsource/geist-mono/400.css";
 import "@fontsource/geist-mono/500.css";
 import "@fontsource/geist-mono/600.css";
@@ -29,6 +30,7 @@ import "@fontsource/geist-mono/700.css";
 import "@mantine/core/styles.css";
 import "@mantine/notifications/styles.css";
 import "./app.css";
+import "./shell/shell.css";
 
 export const links: Route.LinksFunction = () => [
   { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
@@ -88,7 +90,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Links />
       </head>
       <body>
-        <MantineProvider theme={theme} forceColorScheme="dark" defaultColorScheme="dark">
+        <MantineProvider
+          theme={theme}
+          cssVariablesResolver={consoleVariables}
+          forceColorScheme="dark"
+          defaultColorScheme="dark"
+        >
           <Notifications position="top-right" />
           {children}
         </MantineProvider>
@@ -132,7 +139,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   }
 
   return (
-    <main style={{ padding: 24, fontFamily: "Geist Mono, monospace" }}>
+    <main style={{ padding: 24 }}>
       <h1>{message}</h1>
       <p>{details}</p>
       {stack && (

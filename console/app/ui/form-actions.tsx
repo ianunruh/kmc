@@ -8,7 +8,7 @@ export function FormActions({ children }: { children: ReactNode }) {
     <ConsolePaper
       style={{
         position: "sticky",
-        bottom: 12,
+        bottom: "calc(var(--app-shell-footer-height, 0px) + 12px)",
         zIndex: 5,
       }}
     >

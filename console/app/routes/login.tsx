@@ -6,6 +6,7 @@ import type { Route } from "./+types/login";
 import { isImpersonateMode } from "~/lib/auth/mode.server";
 import { safeReturnTo } from "~/lib/auth/paths.server";
 import { getSession } from "~/lib/auth/session.server";
+import { Brand } from "~/shell/brand";
 import { ConsolePaper } from "~/ui";
 import { tracedLoader } from "~/lib/request-traces.server";
 
@@ -43,18 +44,11 @@ export default function LoginPage({ loaderData }: Route.ComponentProps) {
   const signingIn = clicked || navigation.state !== "idle";
 
   return (
-    <Stack maw={420} mx="auto" mt={80} gap="lg">
-      <div>
-        <Title order={2} tt="lowercase" c="accent.4">
-          kmc
-        </Title>
-        <Text size="sm" c="dimmed" mt={4}>
-          kcloud management console
-        </Text>
-      </div>
-
-      <ConsolePaper>
+    <Stack maw={430} mx="auto" gap="lg">
+      <Brand />
+      <ConsolePaper p="xl">
         <Stack gap="md">
+          <Title order={2}>Kcloud Management Console</Title>
           <Text size="sm">
             Sign in with GitHub. Your identity maps to Kubernetes principals as{" "}
             <Text span ff="monospace" size="sm">

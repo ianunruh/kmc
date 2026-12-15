@@ -46,9 +46,9 @@ export function YamlPanel({
         style={{
           maxHeight,
           overflow: "auto",
-          borderRadius: 4,
-          border: "1px solid #1e242c",
-          background: "#0b0d0f",
+          borderRadius: "var(--mantine-radius-md)",
+          border: "1px solid var(--kmc-border)",
+          background: "var(--kmc-bg)",
         }}
       >
         <Code

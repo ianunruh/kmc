@@ -1,4 +1,5 @@
 import { Badge, Group, Modal, Table, Text, UnstyledButton } from "@mantine/core";
+import { IconActivity, IconChevronUp } from "@tabler/icons-react";
 import { useDisclosure } from "@mantine/hooks";
 import { useMemo } from "react";
 import { useMatches } from "react-router";
@@ -31,14 +32,11 @@ export function RequestTracesFooter() {
 
   return (
     <>
-      <Group h="100%" w="100%" px="md" justify="flex-end" align="center" wrap="nowrap">
-        <UnstyledButton onClick={open}>
-          <Text size="xs" lh={1} c="dimmed">
-            {traces.length} request{traces.length === 1 ? "" : "s"} · max{" "}
-            <Text span c="gray.4" ff="monospace">
-              {maxElapsed}ms
-            </Text>
-          </Text>
+      <Group h="100%" px="md" justify="flex-end">
+        <UnstyledButton className="kmc-traces" onClick={open}>
+          <IconActivity size={15} />
+          {traces.length} request{traces.length === 1 ? "" : "s"} · max {maxElapsed} ms
+          <IconChevronUp size={13} />
         </UnstyledButton>
       </Group>
 
@@ -58,7 +56,13 @@ export function RequestTracesFooter() {
 function RequestTraceTable({ traces }: { traces: MatchedRequestTrace[] }) {
   return (
     <Table.ScrollContainer className="kmc-table-scroll" minWidth={960} type="native">
-      <Table className="kmc-table" highlightOnHover verticalSpacing={6} fz="xs" layout="fixed">
+      <Table
+        className="kmc-table"
+        highlightOnHover
+        verticalSpacing={6}
+        fz="xs"
+        layout="fixed"
+      >
         <Table.Thead>
           <Table.Tr>
             <Table.Th w={80}>Method</Table.Th>

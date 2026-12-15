@@ -1,18 +1,23 @@
 import {
+  ActionIcon,
   AppShell,
-  Badge,
   Box,
   Burger,
   Button,
   Group,
   Menu,
-  NavLink,
+  Tooltip,
   Text,
   UnstyledButton,
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import {
+  IconChevronDown,
   IconDatabase,
+  IconLayoutSidebarLeftCollapse,
+  IconLayoutSidebarLeftExpand,
+  IconLogin,
+  IconShieldCheck,
   IconLayoutDashboard,
   IconCpu,
   IconFolder,
@@ -39,6 +44,7 @@ import { Form, Link, useLocation } from "react-router";
 import type { ReactNode } from "react";
 import type { ClusterInfo } from "~/lib/types";
 import type { AuthMode, SessionUser } from "~/lib/auth/types";
+import { Brand } from "./brand";
 import { ClusterHealth } from "./cluster-health";
 import { RefreshControl } from "./refresh-control";
 import { RequestTracesFooter } from "./request-traces-footer";
@@ -203,163 +209,184 @@ export function AppChrome({
   authMode?: AuthMode;
   user?: SessionUser | null;
 }) {
-  const [opened, { toggle }] = useDisclosure();
-  const location = useLocation();
-  const isLogin =
-    location.pathname === "/login" || location.pathname.startsWith("/auth/");
+  const [opened, { toggle, close }] = useDisclosure();
+  const [collapsed, { toggle: toggleSidebar }] = useDisclosure();
+  const { pathname } = useLocation();
 
-  if (isLogin) {
+  if (pathname === "/login" || pathname.startsWith("/auth/")) {
     return (
       <>
         <TopLoadingBar />
-        <Box mih="100vh" bg="#0b0d0f" p="md">
+        <Box className="kmc-auth" mih="100dvh" p="md">
           {children}
         </Box>
       </>
     );
   }
 
+  const sidebarLabel = collapsed ? "Show sidebar" : "Hide sidebar";
+  const SidebarIcon = collapsed
+    ? IconLayoutSidebarLeftExpand
+    : IconLayoutSidebarLeftCollapse;
+
   return (
     <AppShell
-      layout="alt"
-      header={{ height: 52 }}
+      header={{ height: 60 }}
       footer={{ height: 32 }}
       navbar={{
-        width: 220,
+        width: 224,
         breakpoint: "sm",
-        collapsed: { mobile: !opened },
+        collapsed: { mobile: !opened, desktop: collapsed },
       }}
-      padding="md"
-      styles={{
-        main: { background: "#0b0d0f" },
-        header: {
-          background: "#12151a",
-          borderBottom: "1px solid #1e242c",
-        },
-        navbar: {
-          background: "#12151a",
-          borderRight: "1px solid #1e242c",
-        },
-        footer: {
-          background: "#12151a",
-          borderTop: "1px solid #1e242c",
-          display: "flex",
-          alignItems: "center",
-        },
-      }}
+      padding={{ base: 14, sm: 20, lg: 28 }}
+      classNames={{ header: "kmc-header", navbar: "kmc-sidebar", footer: "kmc-footer" }}
     >
       <TopLoadingBar />
       <AppShell.Header>
-        <Group h="100%" px="md" justify="space-between" wrap="nowrap">
-          <Group wrap="nowrap">
-            <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" />
-            <UnstyledButton component={Link} to="/">
-              <Group gap={8}>
-                <Text fw={700} size="sm" tt="lowercase" c="accent.4">
-                  kmc
-                </Text>
-                <Text size="xs" c="dimmed" visibleFrom="sm">
-                  kcloud management console
-                </Text>
-              </Group>
-            </UnstyledButton>
+        <Group h="100%" gap={0} wrap="nowrap">
+          <Group className="kmc-brand-area" wrap="nowrap" justify="space-between">
+            <Burger
+              opened={opened}
+              onClick={toggle}
+              hiddenFrom="sm"
+              size="sm"
+              aria-expanded={opened}
+              aria-label="Toggle navigation"
+            />
+            <Brand onClick={close} />
+            <Tooltip label={sidebarLabel}>
+              <ActionIcon
+                visibleFrom="sm"
+                onClick={toggleSidebar}
+                aria-label={sidebarLabel}
+                variant="subtle"
+                color="gray"
+              >
+                <SidebarIcon size={18} stroke={1.65} />
+              </ActionIcon>
+            </Tooltip>
           </Group>
-          <Group gap="xs" wrap="nowrap">
-            <Box visibleFrom="sm">
+          <Group className="kmc-header-tools" wrap="nowrap" justify="flex-end">
+            <Box visibleFrom="sm" style={{ minWidth: 0 }}>
               <ClusterHealth clusters={clusters} />
             </Box>
             <RefreshControl />
-            {authMode === "kubeconfig" && (
-              <Badge size="xs" variant="outline" color="gray" visibleFrom="sm">
-                kubeconfig
-              </Badge>
-            )}
-            {user ? (
-              <Menu shadow="md" width={220} position="bottom-end">
-                <Menu.Target>
-                  <UnstyledButton>
-                    <Group gap={6} wrap="nowrap">
-                      <IconUser size={14} />
-                      <Text size="xs" visibleFrom="sm" lineClamp={1} maw={140}>
-                        {user.email}
-                      </Text>
-                    </Group>
-                  </UnstyledButton>
-                </Menu.Target>
-                <Menu.Dropdown>
-                  <Menu.Label>{user.githubLogin}</Menu.Label>
-                  <Menu.Item
-                    component={Link}
-                    to="/me"
-                    leftSection={<IconUser size={14} />}
-                  >
-                    Identity
-                  </Menu.Item>
-                  <Menu.Divider />
-                  <Menu.Item
-                    color="red"
-                    leftSection={<IconLogout size={14} />}
-                    component="button"
-                    type="submit"
-                    form="kmc-logout"
-                  >
-                    Sign out
-                  </Menu.Item>
-                </Menu.Dropdown>
-              </Menu>
-            ) : authMode === "impersonate" ? (
-              <Button component={Link} to="/login" size="xs" variant="light">
-                Sign in
-              </Button>
-            ) : (
-              <Button component={Link} to="/login" size="xs" variant="subtle">
-                Sign in
-              </Button>
-            )}
+            <Group className="kmc-account" gap="sm" wrap="nowrap">
+              {authMode === "kubeconfig" && (
+                <Group gap={5} wrap="nowrap" visibleFrom="md" c="dimmed">
+                  <IconShieldCheck size={16} />
+                  <Text size="xs" fw={500}>
+                    kubeconfig
+                  </Text>
+                </Group>
+              )}
+              {user ? (
+                <Menu shadow="md" width={220} position="bottom-end">
+                  <Menu.Target>
+                    <UnstyledButton aria-label={`Account for ${user.email}`}>
+                      <Group gap={8} wrap="nowrap">
+                        <span className="kmc-avatar">
+                          {user.githubLogin.slice(0, 1).toUpperCase()}
+                        </span>
+                        <Text size="xs" visibleFrom="md" lineClamp={1} maw={140}>
+                          {user.email}
+                        </Text>
+                        <IconChevronDown size={14} />
+                      </Group>
+                    </UnstyledButton>
+                  </Menu.Target>
+                  <Menu.Dropdown>
+                    <Menu.Label>{user.githubLogin}</Menu.Label>
+                    <Menu.Item
+                      component={Link}
+                      to="/me"
+                      leftSection={<IconUser size={14} />}
+                    >
+                      Identity
+                    </Menu.Item>
+                    <Menu.Divider />
+                    <Menu.Item
+                      color="red"
+                      leftSection={<IconLogout size={14} />}
+                      component="button"
+                      type="submit"
+                      form="kmc-logout"
+                    >
+                      Sign out
+                    </Menu.Item>
+                  </Menu.Dropdown>
+                </Menu>
+              ) : (
+                <Button
+                  component={Link}
+                  to="/login"
+                  size="xs"
+                  h={32}
+                  variant="default"
+                  leftSection={<IconLogin size={15} />}
+                >
+                  Sign in
+                </Button>
+              )}
+            </Group>
           </Group>
         </Group>
       </AppShell.Header>
 
       <Form id="kmc-logout" method="post" action="/auth/logout" />
 
-      <AppShell.Navbar p="sm" style={{ overflowY: "auto" }}>
-        <NavLink
-          component={Link}
-          to="/fleet"
-          label="Fleet"
-          leftSection={<IconLayoutDashboard size={16} />}
-          active={location.pathname === "/fleet"}
-          variant="filled"
-          mb="sm"
-        />
-        {NAV_SECTIONS.map((section) => (
-          <Box key={section.label} mb="sm">
-            <Text size="xs" fw={600} c="dimmed" tt="uppercase" lts={0.5} px="sm" mb={4}>
-              {section.label}
-            </Text>
-            {section.items.map((item) => (
-              <NavLink
-                key={item.to}
-                component={Link}
-                to={item.to}
-                label={item.label}
-                leftSection={<item.icon size={16} />}
-                active={item.match(location.pathname)}
-                variant="filled"
-                mb={4}
-              />
-            ))}
+      <AppShell.Navbar
+        aria-label="Main navigation"
+        data-mobile-open={opened}
+        data-desktop-collapsed={collapsed}
+      >
+        <AppShell.Section grow className="kmc-navigation">
+          <Box hiddenFrom="sm" mb="md">
+            <ClusterHealth clusters={clusters} />
           </Box>
-        ))}
-        <NavLink
-          component={Link}
-          to="/vms/create"
-          label="Launch VM"
-          leftSection={<IconPlus size={16} />}
-          active={location.pathname === "/vms/create"}
-          variant="subtle"
-          mt="xs"
-        />
+          <Link
+            className="kmc-nav-link"
+            to="/fleet"
+            aria-current={pathname === "/fleet" ? "page" : undefined}
+            onClick={close}
+          >
+            <IconLayoutDashboard size={18} stroke={1.7} />
+            Fleet
+          </Link>
+          {NAV_SECTIONS.map((section) => (
+            <div key={section.label} className="kmc-nav-section">
+              <h2>{section.label}</h2>
+              {section.items.map((item) => (
+                <div className="kmc-nav-item" key={item.to}>
+                  <Link
+                    className="kmc-nav-link"
+                    to={item.to}
+                    aria-current={item.match(pathname) ? "page" : undefined}
+                    onClick={close}
+                  >
+                    <item.icon size={18} stroke={1.7} />
+                    {item.label}
+                  </Link>
+                  {item.to === "/" && (
+                    <Tooltip label="Launch VM" position="right">
+                      <ActionIcon
+                        className="kmc-launch"
+                        component={Link}
+                        to="/vms/create"
+                        onClick={close}
+                        variant="subtle"
+                        aria-label="Launch VM"
+                        size="sm"
+                      >
+                        <IconPlus size={16} />
+                      </ActionIcon>
+                    </Tooltip>
+                  )}
+                </div>
+              ))}
+            </div>
+          ))}
+        </AppShell.Section>
       </AppShell.Navbar>
 
       <AppShell.Main className="kmc-shell-main">{children}</AppShell.Main>

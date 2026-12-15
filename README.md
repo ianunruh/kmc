@@ -16,7 +16,7 @@ Networking control plane is the Go controller and CRDs under `kmc.ianunruh.com/v
 
 - React Router 8 (framework mode, SSR)
 - TypeScript + Vite
-- Mantine (dark) + Geist Mono
+- Mantine (dark) with Geist Sans for the interface and Geist Mono for code and terminals
 - `@kubernetes/client-node` (server-only)
 
 **Controller**

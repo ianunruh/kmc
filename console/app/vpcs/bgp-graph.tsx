@@ -266,9 +266,9 @@ export function BGPNeighborGraph({
         style={{
           overflow: "auto",
           maxWidth: "100%",
-          borderRadius: 4,
-          border: "1px solid #1e242c",
-          background: "#0e1116",
+          borderRadius: "var(--mantine-radius-md)",
+          border: "1px solid var(--kmc-border)",
+          background: "var(--kmc-bg)",
         }}
       >
         <svg
@@ -283,7 +283,7 @@ export function BGPNeighborGraph({
             <text
               x={layout.leftX}
               y={PAD_Y}
-              fill="#868e96"
+              fill="var(--mantine-color-dimmed)"
               fontSize={11}
               fontFamily="inherit"
               letterSpacing="0.06em"
@@ -294,7 +294,7 @@ export function BGPNeighborGraph({
           <text
             x={layout.midX}
             y={PAD_Y}
-            fill="#868e96"
+            fill="var(--mantine-color-dimmed)"
             fontSize={11}
             fontFamily="inherit"
             letterSpacing="0.06em"
@@ -305,7 +305,7 @@ export function BGPNeighborGraph({
             <text
               x={layout.rightX}
               y={PAD_Y}
-              fill="#868e96"
+              fill="var(--mantine-color-dimmed)"
               fontSize={11}
               fontFamily="inherit"
               letterSpacing="0.06em"
@@ -371,9 +371,7 @@ export function BGPNeighborGraph({
                 }}
               >
                 <title>
-                  {n.name}
-                  {n.peerAddress ? ` · ${n.peerAddress}` : ""}
-                  {n.state ? ` · ${n.state}` : ""}
+                  {[n.name, n.peerAddress, n.state].filter(Boolean).join(" · ")}
                 </title>
                 <rect
                   x={pos.x}
@@ -381,7 +379,7 @@ export function BGPNeighborGraph({
                   width={pos.w}
                   height={pos.h}
                   rx={6}
-                  fill="#12151a"
+                  fill="var(--kmc-panel)"
                   stroke={STATE_STROKE[n.state ?? ""] ?? color}
                   strokeWidth={hovered || selected ? 2 : 1.25}
                 />
@@ -389,7 +387,7 @@ export function BGPNeighborGraph({
                 <text
                   x={pos.x + 14}
                   y={pos.y + 22}
-                  fill="#e9ecef"
+                  fill="var(--mantine-color-text)"
                   fontSize={12}
                   fontFamily="inherit"
                   fontWeight={600}
@@ -399,7 +397,7 @@ export function BGPNeighborGraph({
                 <text
                   x={pos.x + 14}
                   y={pos.y + 40}
-                  fill="#868e96"
+                  fill="var(--mantine-color-dimmed)"
                   fontSize={10}
                   fontFamily="inherit"
                 >
@@ -436,9 +434,9 @@ export function BGPNeighborGraph({
                 }}
               >
                 <title>
-                  {routerName}
-                  {asn != null ? ` · AS ${asn}` : ""}
-                  {routerId ? ` · ${routerId}` : ""}
+                  {[routerName, asn != null ? `AS ${asn}` : null, routerId]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </title>
                 <rect
                   x={pos.x}
@@ -446,7 +444,7 @@ export function BGPNeighborGraph({
                   width={pos.w}
                   height={pos.h}
                   rx={6}
-                  fill="#12151a"
+                  fill="var(--kmc-panel)"
                   stroke={COLOR_ROUTER}
                   strokeWidth={hovered || selected ? 2 : 1.25}
                 />
@@ -461,7 +459,7 @@ export function BGPNeighborGraph({
                 <text
                   x={pos.x + 14}
                   y={pos.y + 24}
-                  fill="#e9ecef"
+                  fill="var(--mantine-color-text)"
                   fontSize={13}
                   fontFamily="inherit"
                   fontWeight={600}
@@ -471,7 +469,7 @@ export function BGPNeighborGraph({
                 <text
                   x={pos.x + 14}
                   y={pos.y + 44}
-                  fill="#868e96"
+                  fill="var(--mantine-color-dimmed)"
                   fontSize={10}
                   fontFamily="inherit"
                 >

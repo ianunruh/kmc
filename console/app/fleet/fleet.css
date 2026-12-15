@@ -1,9 +1,9 @@
 .fleet {
-  --paper: #12151a;
-  --line: #252b34;
-  --muted: #a1adbc;
-  --sub: #171b21;
-  --mint: #42dbaf;
+  --paper: var(--kmc-panel);
+  --line: var(--kmc-border);
+  --muted: var(--mantine-color-dimmed);
+  --sub: var(--mantine-color-dark-6);
+  --mint: var(--kmc-success);
   --blue: #80afff;
   --violet: #bd9dff;
   --cyan: #63d4ea;
@@ -11,10 +11,9 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 14px;
-  color: #e9eff4;
+  color: var(--mantine-color-text);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
   container: fleet / inline-size;
 }
 .fleet * {
@@ -22,14 +21,16 @@
 }
 .fleet :is(h2, h3) {
   margin: 0;
-  letter-spacing: -0.04em;
-  font-weight: 600;
+  letter-spacing: -0.035em;
+  font-weight: 650;
 }
 .fleet h2 {
-  font-size: 21px;
+  font-size: var(--kmc-title-size);
+  line-height: 1.25;
 }
 .fleet h3 {
-  font-size: 14px;
+  font-size: 16px;
+  letter-spacing: -0.015em;
 }
 .fleet :is(small, .fl-muted) {
   font-size: 12px;
@@ -56,9 +57,9 @@
   cursor: pointer;
 }
 .fleet :is(input, select) {
-  border-radius: 5px;
+  border-radius: var(--mantine-radius-md);
   padding: 6px 10px;
-  border: 1px solid #303946;
+  border: 1px solid var(--mantine-color-dark-4);
   background: var(--paper);
   max-width: 100%;
   color-scheme: dark;
@@ -103,7 +104,7 @@
   gap: 7px;
 }
 .fleet .fl-segment {
-  background: #0c0f12;
+  background: var(--kmc-bg);
   border: 1px solid var(--line);
   border-radius: 6px;
   gap: 1px;
@@ -116,13 +117,15 @@
   color: var(--muted);
 }
 .fleet .fl-segment button[aria-pressed="true"] {
-  background: #2a323c;
+  background: var(--mantine-color-dark-5);
   color: #f2f5f8;
   font-weight: 600;
 }
 .fleet .fl-tabs {
   justify-content: flex-start;
   gap: 0 24px;
+  font-size: 14px;
+  font-weight: 550;
   border-bottom: 1px solid var(--line);
 }
 .fleet .fl-tabs button {
@@ -132,27 +135,28 @@
   min-height: 42px;
 }
 .fleet .fl-tabs button[aria-current] {
-  color: var(--mint);
-  border-color: var(--mint);
+  color: var(--kmc-accent);
+  border-color: currentColor;
   font-weight: 600;
 }
 .fleet .fl-link {
-  color: var(--mint);
-  font-size: 12px;
+  color: var(--kmc-accent);
+  font-size: 13px;
+  font-weight: 550;
   overflow-wrap: anywhere;
 }
 .fleet :is(.fl-link, .fl-segment button, .fl-tabs button):hover {
   color: white;
 }
 .fleet .fl-coverage {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--muted);
   overflow-wrap: anywhere;
   margin-top: -4px;
 }
 .fleet .fl-coverage > div {
   padding: 7px 0;
-  color: #e9eff4;
+  color: var(--mantine-color-text);
 }
 .fleet .fl-coverage small {
   display: block;
@@ -164,7 +168,7 @@
 .fleet .fl-pulse b,
 .fleet .fl-stats strong,
 .fleet .fl-key b {
-  color: #e9eff4;
+  color: var(--mantine-color-text);
 }
 .fleet .fl-dot,
 .fleet .fl-key i {
@@ -180,7 +184,7 @@
 }
 .fleet :is(.fl-panel, .fl-metric, .fl-stats) {
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--mantine-radius-lg);
   background: var(--paper);
   overflow: clip;
 }
@@ -197,7 +201,7 @@
 }
 .fleet .fl-foot {
   background: var(--sub);
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--muted);
   padding: 9px 15px;
   margin-top: auto;
@@ -220,7 +224,7 @@
 }
 .fleet .fl-callout {
   border-radius: 6px;
-  background: #1b2027;
+  background: var(--sub);
   padding: 12px;
   display: grid;
   gap: 5px;
@@ -247,7 +251,7 @@
 .fleet .fl-stats strong {
   font-size: 20px;
   font-weight: 600;
-  letter-spacing: -0.06em;
+  letter-spacing: -0.035em;
 }
 .fleet .fl-metric {
   display: flex;
@@ -268,7 +272,7 @@
   font-size: 26px;
   font-weight: 600;
   line-height: 1.25;
-  letter-spacing: -0.06em;
+  letter-spacing: -0.035em;
 }
 .fleet :is(.fl-spark, .fl-missing) {
   width: 100%;
@@ -289,7 +293,7 @@
 .fleet .fl-tag {
   color: var(--mint);
   background: color-mix(in srgb, currentColor 11%, transparent);
-  font-size: 11.5px;
+  font-size: 12px;
   border-radius: 4px;
   padding: 2px 6px;
 }
@@ -354,7 +358,7 @@
   gap: 5px;
   overflow-wrap: anywhere;
   padding: 12px 15px;
-  background: #101317;
+  background: var(--mantine-color-dark-8);
   border-top: 1px solid var(--line);
 }
 .fleet .fl-evidence .fl-link {
@@ -460,7 +464,7 @@
 .fleet :is(td, th) {
   padding: 11px 14px;
   vertical-align: middle;
-  border-top: 1px solid #21272e;
+  border-top: 1px solid var(--line);
 }
 .fleet :is(td, th):first-child {
   text-align: left;
@@ -469,11 +473,9 @@
   overflow-wrap: anywhere;
 }
 .fleet th {
-  font-size: 11px;
-  font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mantine-color-dark-1);
   background: var(--sub);
   padding-block: 8px;
   white-space: nowrap;
@@ -492,7 +494,7 @@
   text-align: right;
 }
 .fleet .fl-gauge > div {
-  background: #29323d;
+  background: var(--mantine-color-dark-4);
   height: 6px;
   border-radius: 3px;
   min-width: 32px;

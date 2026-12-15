@@ -1,0 +1,243 @@
+.kmc-header,
+.kmc-sidebar,
+.kmc-footer {
+  background: var(--mantine-color-dark-8);
+  border-color: var(--kmc-border);
+}
+
+.kmc-brand {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  gap: 9px;
+  font-size: 25px;
+  font-weight: 750;
+  letter-spacing: -0.055em;
+  line-height: 1;
+  color: var(--mantine-color-white);
+}
+
+.kmc-brand-area {
+  height: 100%;
+  width: var(--app-shell-navbar-width);
+  padding-inline: 22px 12px;
+  border-right: 1px solid var(--kmc-border);
+}
+
+.kmc-header-tools {
+  flex: 1;
+  min-width: 0;
+  padding-inline: var(--app-shell-padding);
+}
+
+.kmc-header-tools > :first-child {
+  margin-right: auto;
+}
+
+.kmc-clusters {
+  display: flex;
+  gap: 20px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding: 4px;
+}
+
+.kmc-cluster {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--mantine-color-dark-1);
+}
+
+.kmc-health-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  color: var(--mantine-color-red-4);
+  box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.kmc-health-dot[data-reachable="true"] {
+  color: var(--kmc-success);
+}
+
+.kmc-refresh-switch .mantine-Switch-label {
+  color: var(--mantine-color-dark-1);
+  font-weight: 500;
+  font-size: 13px;
+}
+
+.kmc-account {
+  padding-left: var(--mantine-spacing-md);
+  border-left: 1px solid var(--kmc-border);
+}
+
+.kmc-avatar {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  font-weight: 650;
+  font-size: 14px;
+  background: var(--kmc-accent-soft);
+  color: var(--kmc-accent);
+}
+
+.kmc-navigation {
+  padding: 12px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+
+.kmc-nav-section {
+  margin-top: clamp(12px, calc(6vh - 42px), 24px);
+}
+
+.kmc-nav-section h2 {
+  color: var(--mantine-color-dark-3);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.085em;
+  text-transform: uppercase;
+  padding: 0 12px;
+  margin: 0 0 5px;
+}
+
+.kmc-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: clamp(32px, 3.55vh, 40px);
+  padding-inline: 12px;
+  border-radius: var(--mantine-radius-md);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--mantine-color-dark-1);
+  transition:
+    background 120ms,
+    color 120ms;
+}
+
+.kmc-nav-link svg {
+  color: var(--mantine-color-dark-2);
+}
+
+.kmc-nav-link:hover {
+  background: var(--mantine-color-dark-6);
+  color: var(--mantine-color-white);
+}
+
+.kmc-nav-link[aria-current] {
+  background: var(--kmc-accent-soft);
+  color: var(--mantine-color-accent-3);
+  font-weight: 650;
+}
+
+.kmc-nav-link:is(:hover, [aria-current]) svg {
+  color: inherit;
+}
+
+.kmc-nav-item {
+  position: relative;
+}
+
+.kmc-launch {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  color: var(--mantine-color-dark-2);
+}
+
+.kmc-nav-item:has([aria-current]) .kmc-launch {
+  color: var(--kmc-accent);
+}
+
+.kmc-auth {
+  display: grid;
+  align-items: center;
+  background: radial-gradient(ellipse at top, var(--kmc-accent-soft), transparent 65%);
+}
+
+.kmc-auth .kmc-brand {
+  align-self: center;
+}
+
+/* Keep offscreen navigation out of the keyboard tab order. */
+@media (min-width: 48em) {
+  .kmc-sidebar[data-desktop-collapsed="true"] {
+    visibility: hidden;
+  }
+}
+
+@media (max-width: 47.99em) {
+  .kmc-sidebar[data-mobile-open="false"] {
+    visibility: hidden;
+  }
+
+  .kmc-brand-area {
+    padding-inline: 14px 0;
+    border: none;
+    width: auto;
+    gap: 12px;
+  }
+
+  .kmc-brand {
+    font-size: 22px;
+    gap: 6px;
+  }
+
+  .kmc-brand img {
+    width: 25px;
+    height: 25px;
+  }
+
+  .kmc-refresh-switch .mantine-Switch-label span {
+    display: none;
+  }
+
+  .kmc-header-tools {
+    padding-left: 0;
+    gap: 10px;
+  }
+
+  .kmc-account {
+    padding-left: 10px;
+  }
+
+  .kmc-nav-link {
+    min-height: 42px;
+    font-size: 15px;
+  }
+}
+
+@media (max-width: 22em) {
+  .kmc-header .kmc-brand span {
+    display: none;
+  }
+}
+
+@media (max-width: 23.5em) {
+  .kmc-account .mantine-Button-section {
+    display: none;
+  }
+}
+
+.kmc-traces {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  color: var(--mantine-color-dimmed);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.kmc-traces:hover {
+  color: var(--kmc-accent);
+}

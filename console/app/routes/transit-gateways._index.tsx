@@ -96,7 +96,16 @@ export default function TransitGatewaysPage({ loaderData }: Route.ComponentProps
         <ResourceTable
           isEmpty={filtered.length === 0}
           emptyMessage="No TransitGateways. Apply a cluster-scoped CR to interconnect region routers."
-          headers={["Name", "Phase", "CIDR", "VLAN", "Delay", "Attachments", "Cluster", "Age"]}
+          headers={[
+            "Name",
+            "Phase",
+            "CIDR",
+            "VLAN",
+            "Delay",
+            "Attachments",
+            "Cluster",
+            "Age",
+          ]}
         >
           {filtered.map((t) => (
             <Table.Tr key={`${t.cluster}/${t.name}`}>
@@ -131,12 +140,12 @@ export default function TransitGatewaysPage({ loaderData }: Route.ComponentProps
               </Table.Td>
               <Table.Td>
                 {t.qosPaths && t.qosPaths.length > 0 ? (
-                  <Text size="sm" ff="monospace">
+                  <Text size="sm">
                     {t.qosPaths.length} path{t.qosPaths.length === 1 ? "" : "s"}
                     {t.qosDelay ? ` · def ${t.qosDelay}` : ""}
                   </Text>
                 ) : t.qosDelay ? (
-                  <Text size="sm" ff="monospace">
+                  <Text size="sm">
                     {t.qosDelay}
                     {t.qosJitter ? ` ±${t.qosJitter}` : ""}
                   </Text>
@@ -147,7 +156,7 @@ export default function TransitGatewaysPage({ loaderData }: Route.ComponentProps
                 )}
               </Table.Td>
               <Table.Td>
-                <Text size="sm" ff="monospace">
+                <Text size="sm">
                   {t.readyCount} / {t.attachmentCount}
                 </Text>
               </Table.Td>

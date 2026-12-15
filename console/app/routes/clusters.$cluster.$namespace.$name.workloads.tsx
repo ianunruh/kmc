@@ -110,7 +110,7 @@ export default function ClusterWorkloadsTab({ loaderData }: Route.ComponentProps
             <DetailField
               label="Workloads"
               value={
-                <Text size="sm" ff="monospace">
+                <Text size="sm">
                   {workloads.length}
                   {notReady > 0 ? ` · ${notReady} not ready` : ""}
                 </Text>
@@ -119,7 +119,7 @@ export default function ClusterWorkloadsTab({ loaderData }: Route.ComponentProps
             <DetailField
               label="Pods"
               value={
-                <Text size="sm" ff="monospace">
+                <Text size="sm">
                   {pods.running} running
                   {pods.pending ? ` · ${pods.pending} pending` : ""}
                   {pods.failed ? ` · ${pods.failed} failed` : ""}
@@ -180,9 +180,7 @@ export default function ClusterWorkloadsTab({ loaderData }: Route.ComponentProps
           {filtered.map((w) => (
             <Table.Tr key={`${w.kind}/${w.namespace}/${w.name}`}>
               <Table.Td>
-                <Text size="sm" ff="monospace">
-                  {w.name}
-                </Text>
+                <Text size="sm">{w.name}</Text>
                 {w.schedule && (
                   <Text size="xs" c="dimmed" ff="monospace">
                     {w.schedule}
@@ -198,15 +196,13 @@ export default function ClusterWorkloadsTab({ loaderData }: Route.ComponentProps
                 <Text size="sm">{w.kind}</Text>
               </Table.Td>
               <Table.Td>
-                <Text size="sm" ff="monospace">
-                  {w.namespace}
-                </Text>
+                <Text size="sm">{w.namespace}</Text>
               </Table.Td>
               <Table.Td>
                 <StatusBadge status={w.status} />
               </Table.Td>
               <Table.Td>
-                <Text size="sm" ff="monospace">
+                <Text size="sm">
                   {readyLabel(w.kind, w.readyReplicas, w.desiredReplicas)}
                 </Text>
               </Table.Td>
@@ -230,9 +226,7 @@ export default function ClusterWorkloadsTab({ loaderData }: Route.ComponentProps
             {filteredProblems.map((p) => (
               <Table.Tr key={`${p.namespace}/${p.name}`}>
                 <Table.Td>
-                  <Text size="sm" ff="monospace">
-                    {p.name}
-                  </Text>
+                  <Text size="sm">{p.name}</Text>
                   {p.message && (
                     <ClampedText size="xs" c="dimmed" mt={4} maw={320} lineClamp={2}>
                       {p.message}
@@ -240,9 +234,7 @@ export default function ClusterWorkloadsTab({ loaderData }: Route.ComponentProps
                   )}
                 </Table.Td>
                 <Table.Td>
-                  <Text size="sm" ff="monospace">
-                    {p.namespace}
-                  </Text>
+                  <Text size="sm">{p.namespace}</Text>
                 </Table.Td>
                 <Table.Td>
                   <StatusBadge status={p.phase} />

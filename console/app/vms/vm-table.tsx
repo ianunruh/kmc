@@ -12,6 +12,7 @@ import {
   Tooltip,
 } from "@mantine/core";
 import {
+  IconBox,
   IconDotsVertical,
   IconEdit,
   IconPlayerPause,
@@ -62,9 +63,11 @@ import {
   ClampedText,
   ConfirmBulkDeleteModal,
   ConfirmDeleteModal,
+  EmptyResources,
   ResourceLink,
 } from "~/ui";
 import { StatusBadge } from "~/ui/status-badge";
+import "./vm-table.css";
 
 type VmActionResult =
   | {
@@ -246,11 +249,7 @@ export function VmTable({ vms }: { vms: VmSummary[] }) {
   }
 
   if (vms.length === 0) {
-    return (
-      <Text c="dimmed" size="sm" py="xl" ta="center">
-        No virtual machines found across configured clusters.
-      </Text>
-    );
+    return <EmptyResources>No virtual machines found.</EmptyResources>;
   }
 
   const bulkIdentities = selectedVms.map(resourceKey);
@@ -324,11 +323,15 @@ export function VmTable({ vms }: { vms: VmSummary[] }) {
           </Button>
         </BulkActionBar>
 
-        <Table.ScrollContainer className="kmc-table-scroll" minWidth={800} type="native">
+        <Table.ScrollContainer
+          className="kmc-table-scroll kmc-vm-list"
+          minWidth={0}
+          type="native"
+        >
           <Table
-            className="kmc-table"
+            className="kmc-table kmc-vm-table"
             highlightOnHover
-            verticalSpacing="sm"
+            verticalSpacing={10}
             horizontalSpacing="md"
             withRowBorders
           >
@@ -336,6 +339,7 @@ export function VmTable({ vms }: { vms: VmSummary[] }) {
               <Table.Tr>
                 <Table.Th w={40}>
                   <Checkbox
+                    id="select-all-vms"
                     aria-label="Select all visible VMs"
                     checked={allSelected}
                     indeterminate={someSelected}
@@ -343,7 +347,12 @@ export function VmTable({ vms }: { vms: VmSummary[] }) {
                     onChange={() => toggleAllVisible()}
                   />
                 </Table.Th>
-                <Table.Th>Name</Table.Th>
+                <Table.Th>
+                  <span>Name</span>
+                  <label htmlFor="select-all-vms" className="kmc-select-label">
+                    Select all
+                  </label>
+                </Table.Th>
                 <Table.Th>Cluster</Table.Th>
                 <Table.Th>Namespace</Table.Th>
                 <Table.Th>Owner</Table.Th>
@@ -369,20 +378,23 @@ export function VmTable({ vms }: { vms: VmSummary[] }) {
                         onChange={() => toggle(key)}
                       />
                     </Table.Td>
-                    <Table.Td>
-                      <ResourceLink to={vmPath(vm)}>{vm.name}</ResourceLink>
+                    <Table.Td className="kmc-vm-name">
+                      <ResourceLink to={vmPath(vm)}>
+                        <IconBox aria-hidden size={18} stroke={1.65} />
+                        {vm.name}
+                      </ResourceLink>
                       {vm.message && (
                         <ClampedText size="xs" c="dimmed" lineClamp={1} maw={280}>
                           {vm.message}
                         </ClampedText>
                       )}
                     </Table.Td>
-                    <Table.Td>
+                    <Table.Td data-label="Cluster">
                       <ResourceLink to={vmsListPath({ cluster: vm.cluster })} dimmed>
                         {vm.cluster}
                       </ResourceLink>
                     </Table.Td>
-                    <Table.Td>
+                    <Table.Td data-label="Namespace">
                       <ResourceLink
                         to={vmsListPath({
                           cluster: vm.cluster,
@@ -393,7 +405,7 @@ export function VmTable({ vms }: { vms: VmSummary[] }) {
                         {vm.namespace}
                       </ResourceLink>
                     </Table.Td>
-                    <Table.Td>
+                    <Table.Td data-label="Owner">
                       {vm.owner ? (
                         <ResourceLink
                           to={vmsListPath({
@@ -410,7 +422,7 @@ export function VmTable({ vms }: { vms: VmSummary[] }) {
                         </Text>
                       )}
                     </Table.Td>
-                    <Table.Td>
+                    <Table.Td className="kmc-vm-state">
                       <Group gap={6} wrap="nowrap">
                         <ResourceLink
                           to={vmsListPath({
@@ -435,7 +447,7 @@ export function VmTable({ vms }: { vms: VmSummary[] }) {
                         )}
                       </Group>
                     </Table.Td>
-                    <Table.Td>
+                    <Table.Td data-label="IPv4">
                       <Stack gap={2}>
                         <Text size="sm" ff="monospace" c={ipv4 ? undefined : "dimmed"}>
                           {ipv4 ?? "—"}
@@ -470,7 +482,7 @@ export function VmTable({ vms }: { vms: VmSummary[] }) {
                         ) : null}
                       </Stack>
                     </Table.Td>
-                    <Table.Td>
+                    <Table.Td data-label="Instance type">
                       <Stack gap={2}>
                         {vm.instanceType ? (
                           <ResourceLink
@@ -491,7 +503,7 @@ export function VmTable({ vms }: { vms: VmSummary[] }) {
                         </Text>
                       </Stack>
                     </Table.Td>
-                    <Table.Td>
+                    <Table.Td data-label="Disk">
                       {vm.disk && vm.diskDataVolume ? (
                         <ResourceLink
                           to={dataVolumePath({
@@ -509,14 +521,14 @@ export function VmTable({ vms }: { vms: VmSummary[] }) {
                         </Text>
                       )}
                     </Table.Td>
-                    <Table.Td>
+                    <Table.Td data-label="Age">
                       <Tooltip label={vm.age || "unknown"}>
                         <Text size="sm" c="dimmed">
                           {formatAge(vm.age)}
                         </Text>
                       </Tooltip>
                     </Table.Td>
-                    <Table.Td>
+                    <Table.Td className="kmc-vm-actions">
                       <Menu shadow="md" width={190} position="bottom-end">
                         <Menu.Target>
                           <ActionIcon

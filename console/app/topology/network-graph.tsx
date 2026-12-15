@@ -343,9 +343,9 @@ export function NetworkGraph({
         style={{
           overflow: "auto",
           maxWidth: "100%",
-          borderRadius: 4,
-          border: "1px solid #1e242c",
-          background: "#0e1116",
+          borderRadius: "var(--mantine-radius-md)",
+          border: "1px solid var(--kmc-border)",
+          background: "var(--kmc-bg)",
         }}
       >
         <svg
@@ -360,7 +360,7 @@ export function NetworkGraph({
             <text
               x={layout.leftX}
               y={PAD_Y}
-              fill="#868e96"
+              fill="var(--mantine-color-dimmed)"
               fontSize={11}
               fontFamily="inherit"
               letterSpacing="0.06em"
@@ -372,7 +372,7 @@ export function NetworkGraph({
             <text
               x={layout.midX}
               y={PAD_Y}
-              fill="#868e96"
+              fill="var(--mantine-color-dimmed)"
               fontSize={11}
               fontFamily="inherit"
               letterSpacing="0.06em"
@@ -384,7 +384,7 @@ export function NetworkGraph({
             <text
               x={layout.rightX}
               y={PAD_Y}
-              fill="#868e96"
+              fill="var(--mantine-color-dimmed)"
               fontSize={11}
               fontFamily="inherit"
               letterSpacing="0.06em"
@@ -478,13 +478,13 @@ export function NetworkGraph({
                 }}
               >
                 <title>
-                  {n.name}
-                  {n.kind === "transitgateway"
-                    ? " · cluster-scoped"
-                    : n.namespace
-                      ? ` · ${n.namespace}`
-                      : ""}
-                  {n.cluster ? ` · ${n.cluster}` : ""}
+                  {[
+                    n.name,
+                    n.kind === "transitgateway" ? "cluster-scoped" : n.namespace,
+                    n.cluster,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </title>
                 <rect
                   x={pos.x}
@@ -492,7 +492,7 @@ export function NetworkGraph({
                   width={NODE_W}
                   height={NODE_H}
                   rx={6}
-                  fill="#12151a"
+                  fill="var(--kmc-panel)"
                   stroke={color}
                   strokeWidth={hoverId === n.id ? 2 : 1.25}
                   strokeDasharray={n.exists === false ? "4 3" : undefined}
@@ -501,7 +501,7 @@ export function NetworkGraph({
                 <text
                   x={pos.x + 14}
                   y={pos.y + 20}
-                  fill="#e9ecef"
+                  fill="var(--mantine-color-text)"
                   fontSize={12}
                   fontFamily="inherit"
                   fontWeight={600}
@@ -511,7 +511,7 @@ export function NetworkGraph({
                 <text
                   x={pos.x + 14}
                   y={pos.y + 38}
-                  fill="#868e96"
+                  fill="var(--mantine-color-dimmed)"
                   fontSize={10}
                   fontFamily="inherit"
                 >
@@ -544,16 +544,14 @@ export function NetworkGraph({
                   }
                 }}
               >
-                <title>
-                  {v.name} · {v.status} · {v.namespace}/{v.cluster}
-                </title>
+                <title>{`${v.name} · ${v.status} · ${v.namespace}/${v.cluster}`}</title>
                 <rect
                   x={pos.x}
                   y={pos.y}
                   width={NODE_W}
                   height={NODE_H}
                   rx={6}
-                  fill="#12151a"
+                  fill="var(--kmc-panel)"
                   stroke={stroke}
                   strokeWidth={hoverId === v.id ? 2 : 1.25}
                 />
@@ -566,7 +564,7 @@ export function NetworkGraph({
                 <text
                   x={pos.x + 26}
                   y={pos.y + 20}
-                  fill="#e9ecef"
+                  fill="var(--mantine-color-text)"
                   fontSize={12}
                   fontFamily="inherit"
                   fontWeight={600}
@@ -583,7 +581,7 @@ export function NetworkGraph({
                         ? HTTP_ROUTE_EDGE_COLOR
                         : v.loadBalancerAddresses?.length
                           ? LOADBALANCER_EDGE_COLOR
-                          : "#868e96"
+                          : "var(--mantine-color-dimmed)"
                   }
                   fontSize={10}
                   fontFamily="inherit"

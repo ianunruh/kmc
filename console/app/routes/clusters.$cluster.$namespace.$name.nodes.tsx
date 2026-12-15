@@ -78,7 +78,7 @@ export default function ClusterNodesTab({ loaderData }: Route.ComponentProps) {
             <DetailField
               label="Nodes ready"
               value={
-                <Text size="sm" ff="monospace">
+                <Text size="sm">
                   {readyCount} / {nodes.length}
                 </Text>
               }
@@ -118,9 +118,7 @@ export default function ClusterNodesTab({ loaderData }: Route.ComponentProps) {
             return (
               <Table.Tr key={n.name}>
                 <Table.Td>
-                  <Text size="sm" ff="monospace">
-                    {n.name}
-                  </Text>
+                  <Text size="sm">{n.name}</Text>
                   {n.osImage && (
                     <Text size="xs" c="dimmed" lineClamp={1}>
                       {n.osImage}
@@ -169,12 +167,12 @@ export default function ClusterNodesTab({ loaderData }: Route.ComponentProps) {
                   </Text>
                 </Table.Td>
                 <Table.Td>
-                  <Text size="sm" ff="monospace" c={n.cpu ? undefined : "dimmed"}>
+                  <Text size="sm" c={n.cpu ? undefined : "dimmed"}>
                     {n.cpu ?? "—"}
                   </Text>
                 </Table.Td>
                 <Table.Td>
-                  <Text size="sm" ff="monospace" c={n.memory ? undefined : "dimmed"}>
+                  <Text size="sm" c={n.memory ? undefined : "dimmed"}>
                     {n.memory ?? "—"}
                   </Text>
                 </Table.Td>
@@ -195,9 +193,7 @@ export default function ClusterNodesTab({ loaderData }: Route.ComponentProps) {
                       {machine.vmName}
                     </ResourceLink>
                   ) : machine ? (
-                    <Text size="sm" ff="monospace">
-                      {machine.name}
-                    </Text>
+                    <Text size="sm">{machine.name}</Text>
                   ) : (
                     <Text size="sm" c="dimmed">
                       —
@@ -224,15 +220,13 @@ export default function ClusterNodesTab({ loaderData }: Route.ComponentProps) {
             {missingMachines.map((m) => (
               <Table.Tr key={m.name}>
                 <Table.Td>
-                  <Text size="sm" ff="monospace">
-                    {m.name}
-                  </Text>
+                  <Text size="sm">{m.name}</Text>
                 </Table.Td>
                 <Table.Td>
                   <StatusBadge status={m.phase} />
                 </Table.Td>
                 <Table.Td>
-                  <Text size="sm" ff="monospace" c="dimmed">
+                  <Text size="sm" c="dimmed">
                     {m.nodeName}
                   </Text>
                 </Table.Td>

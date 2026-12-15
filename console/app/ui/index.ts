@@ -15,6 +15,6 @@ export { FormActions } from "./form-actions";
 export { FormSection } from "./form-section";
 export { PageHeader } from "./page-header";
 export { ResourceIdentity, ResourceLink } from "./resource-link";
-export { ResourceTable, Table } from "./resource-table";
+export { EmptyResources, ResourceTable, Table } from "./resource-table";
 export { StatusBadge } from "./status-badge";
 export { YamlPanel } from "./yaml-panel";

@@ -1,0 +1,118 @@
+.kmc-vm-list {
+  container: vm-list / inline-size;
+}
+
+.kmc-vm-table .kmc-vm-name .kmc-resource-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--mantine-color-dark-0);
+  white-space: nowrap;
+}
+
+.kmc-vm-name svg {
+  flex-shrink: 0;
+  color: var(--kmc-accent);
+  fill: var(--kmc-accent-soft);
+}
+
+.kmc-vm-table .kmc-select-label {
+  display: none;
+}
+
+@container vm-list (max-width: 800px) {
+  .kmc-vm-table,
+  .kmc-vm-table :is(tbody, thead) {
+    display: block;
+  }
+
+  .kmc-vm-table tr {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    align-items: center;
+    gap: 10px 6px;
+    padding: 14px var(--panel-gutter);
+  }
+
+  .kmc-vm-table thead tr {
+    background: var(--mantine-color-dark-6);
+    padding-block: 10px;
+    grid-template-columns: 16px auto;
+    gap: 10px;
+  }
+
+  .kmc-vm-list .kmc-vm-table tr :is(td, th) {
+    padding: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .kmc-vm-table th:nth-child(n + 3),
+  .kmc-vm-table th:nth-child(2) > span:first-child,
+  .kmc-vm-name svg {
+    display: none;
+  }
+
+  .kmc-vm-table .kmc-select-label {
+    display: inline;
+    cursor: pointer;
+  }
+
+  .kmc-vm-name {
+    grid-column: span 6;
+  }
+
+  .kmc-vm-table .kmc-vm-name .kmc-resource-link {
+    display: inline;
+    white-space: normal;
+  }
+
+  .kmc-vm-table td[data-label="IPv4"] .mantine-Text-root {
+    font-size: 12px;
+  }
+
+  .kmc-vm-state {
+    grid-column: 8 / 12;
+    grid-row: 1;
+    justify-self: end;
+  }
+
+  .kmc-vm-state .mantine-Group-root {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .kmc-vm-state :is(a, .kmc-status) {
+    max-width: 100%;
+    white-space: normal;
+  }
+
+  .kmc-vm-actions {
+    grid-column: 12;
+    grid-row: 1;
+    justify-self: center;
+  }
+
+  .kmc-vm-table td[data-label] {
+    grid-column: span 4;
+    align-self: start;
+    display: grid;
+    gap: 2px;
+  }
+
+  .kmc-vm-table td:is([data-label="Disk"], [data-label="Age"]) {
+    grid-column: span 2;
+  }
+
+  .kmc-vm-table td[data-label]::before {
+    content: attr(data-label);
+    font-size: 11px;
+    color: var(--mantine-color-dark-2);
+  }
+
+  .kmc-vm-table td[data-label] > * {
+    min-width: 0;
+  }
+}

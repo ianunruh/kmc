@@ -39,9 +39,7 @@ export default function ClusterMachinesTab() {
         {kubeCluster.machines.map((m) => (
           <Table.Tr key={m.name}>
             <Table.Td>
-              <Text size="sm" ff="monospace">
-                {m.name}
-              </Text>
+              <Text size="sm">{m.name}</Text>
             </Table.Td>
             <Table.Td>
               <Badge
