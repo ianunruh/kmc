@@ -108,10 +108,12 @@ async function sendK8sRequest(request: k8s.RequestContext): Promise<k8s.Response
   const method = request.getHttpMethod();
   const body = request.getBody();
   const outgoing: string[] = [];
+  let hasRepeatedHeaders = false;
   for (const [key, value] of Object.entries(request.getHeaders())) {
     if (value == null) continue;
     // Preserve string[] so Undici emits repeated Impersonate-Group headers.
     if (Array.isArray(value)) {
+      hasRepeatedHeaders ||= value.length > 1;
       for (const item of value) outgoing.push(key, item);
     } else {
       outgoing.push(key, value);
@@ -132,6 +134,9 @@ async function sendK8sRequest(request: k8s.RequestContext): Promise<k8s.Response
         path: `${url.pathname}${url.search}`,
         method,
         headers: outgoing,
+        // Undici folds repeated headers into a comma-separated value over HTTP/2.
+        // Kubernetes treats that as one group, so keep these requests on HTTP/1.1.
+        ...(hasRepeatedHeaders ? { allowH2: false } : {}),
         body: requestBody,
         signal: request.getSignal(),
       },
