@@ -12,7 +12,6 @@
  */
 import {
   createPrivateKey,
-  createPublicKey,
   generateKeyPairSync,
   type KeyObject,
   randomBytes,
@@ -179,8 +178,6 @@ export function generatePlatformConsoleKeyPair(): PlatformConsoleKeyPair {
   const { privateKey, publicKey } = generateKeyPairSync("ed25519");
   const privateKeyPem = ed25519PrivateKeyToOpenSsh(privateKey);
   const publicKeyOpenSsh = ed25519PublicKeyToOpenSsh(publicKey);
-  // Sanity: Node can still load public; private is OpenSSH-only for ssh2
-  createPublicKey(publicKey);
   if (!isOpenSshPrivateKey(privateKeyPem)) {
     throw new Error("Generated private key is not OpenSSH format");
   }

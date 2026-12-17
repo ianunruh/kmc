@@ -10,7 +10,7 @@ export async function loader({ params, request }: Route.LoaderArgs) {
   const namespace = url.searchParams.get("namespace") ?? "";
   try {
     const networks = await listNetworks(cluster, namespace);
-    return { networks };
+    return { cluster, namespace, networks };
   } catch (err) {
     throw new Response(err instanceof Error ? err.message : String(err), { status: 500 });
   }

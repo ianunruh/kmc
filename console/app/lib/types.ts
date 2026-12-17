@@ -22,6 +22,7 @@ export interface ResourceEvent {
 }
 
 export interface VmSummary {
+  uid?: string;
   cluster: ClusterId;
   namespace: string;
   name: string;
@@ -63,6 +64,7 @@ export interface VmSummary {
   resource?: string;
   /** kmc.ianunruh.com/template on Dev Boxes. */
   template?: string;
+  codexNetwork?: string;
 }
 
 export interface VmCondition {
@@ -150,7 +152,6 @@ export interface VmGuestAgentInfo {
 }
 
 export interface VmDetail extends VmSummary {
-  uid?: string;
   runStrategy?: string;
   instanceType?: string;
   preference?: string;

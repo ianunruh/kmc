@@ -25,17 +25,11 @@ function publicUrlIsHttps(): boolean {
   return url.startsWith("https://");
 }
 
-/**
- * Session signing key. Prefer KMC_SESSION_SECRET; fall back is only for
- * accidental local misconfig (sessions won't survive restarts either way if
- * secret changes).
- */
 function sessionSecret(): string {
   const secret = process.env.KMC_SESSION_SECRET?.trim();
-  if (secret && secret.length >= 32) return secret;
-  // Weak fallback keeps oauth state cookies working if someone forgets the env
-  // in pure kubeconfig mode; impersonate logins should always set a real secret.
-  return "kmc-dev-insecure-session-secret-do-not-use";
+  if (!secret || secret.length < 32)
+    throw new Error("KMC_SESSION_SECRET must be set (≥32 chars)");
+  return secret;
 }
 
 function setCookie(name: string, value: string, maxAge: number): string {
@@ -87,7 +81,7 @@ export async function getSession(request: Request): Promise<SessionData | null> 
   const header = request.headers.get("cookie");
   if (!header) return null;
   const token = parseCookie(header)[COOKIE_NAME];
-  if (!token) return null;
+  if (!token || (process.env.KMC_SESSION_SECRET?.trim().length ?? 0) < 32) return null;
   return unseal(token);
 }
 

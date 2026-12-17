@@ -1,3 +1,9 @@
+import { readFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { getClusterDevboxConfig } from "~/lib/k8s/cluster-config.server";
+import { saveBoxKey } from "./identity.server";
+import { publicKeyLine } from "~/ssh-keys/public-key.server";
+import { sshAlias, type DevBoxNetwork } from "./codex";
 import { formatError } from "~/lib/errors";
 import type { ClusterId, CreateVmRequest, VmSummary } from "~/lib/types";
 import { getRequestSession } from "~/lib/auth/middleware.server";
@@ -5,6 +11,7 @@ import { getClusterClients } from "~/lib/k8s/clients.server";
 import { getImageNamespace, listReadyImages } from "~/lib/k8s/image-catalog.server";
 import { getClusterCatalog, getImagePreference } from "~/lib/k8s/catalog.server";
 import {
+  KMC_ANN_CODEX,
   KMC_ANN_REPO,
   KMC_ANN_WORKSPACE_PATH,
   KMC_LABEL_RESOURCE,
@@ -13,8 +20,8 @@ import {
   KMC_RESOURCE_DEVBOX,
   MANAGED_BY_LABEL,
 } from "~/lib/k8s/constants";
-import { preferredInstanceTypeName } from "~/instancetypes/options";
 import {
+  generatePlatformConsoleKeyPair,
   getConsoleSshUser,
   getPlatformConsolePublicKey,
 } from "~/vms/console-ssh-key.server";
@@ -25,12 +32,13 @@ import {
   workspacePathForRepo,
 } from "~/vms/cloud-init";
 import { createVm, deleteVm, listVms } from "~/vms/vms.server";
+import { ensureDevBoxIdeRoute, ensureDevBoxSshLoadBalancer } from "./access.server";
 import {
-  deleteDevBoxCompanions,
-  ensureDevBoxIdeRoute,
-  ensureDevBoxSshLoadBalancer,
-} from "./access.server";
-import { DEVBOX_TEMPLATES, isDevBoxTemplateId, type DevBoxTemplateId } from "./options";
+  DEVBOX_TEMPLATES,
+  isDevBoxTemplateId,
+  preferredDevBoxInstanceType,
+  type DevBoxTemplateId,
+} from "./options";
 
 export type CreateDevBoxRequest = {
   cluster: ClusterId;
@@ -42,6 +50,7 @@ export type CreateDevBoxRequest = {
   storageClass?: string;
   sshPublicKey: string;
   repoUrl?: string;
+  codexNetwork?: DevBoxNetwork;
 };
 
 export function resolveDevBoxImage(images: Array<{ name: string; namespace: string }>): {
@@ -56,16 +65,22 @@ export function resolveDevBoxImage(images: Array<{ name: string; namespace: stri
     const match = images.find((i) => i.namespace === ns && i.name === name);
     if (!match) {
       throw new Error(
-        `KMC_DEVBOX_IMAGE "${configured}" is not a ready golden image. Import it under Images.`,
+        `KMC_DEVBOX_IMAGE "${configured}" is not a ready image. Import it under Images.`,
       );
     }
     return { namespace: match.namespace, name: match.name };
   }
-  const ubuntu = images.find((i) => i.name.toLowerCase().includes("ubuntu"));
-  const pick = ubuntu ?? images[0];
+  // Node images can sort before Ubuntu Server and pin the entire package set.
+  const ubuntu = images.filter((i) => i.name.toLowerCase().includes("ubuntu"));
+  const pick =
+    ubuntu.find(
+      (i) => !/(^|[-_.])(kube|kubeadm|kubernetes|k8s)([-_.]|$)/i.test(i.name),
+    ) ??
+    ubuntu[0] ??
+    images[0];
   if (!pick) {
     throw new Error(
-      "No ready golden images found. Import an Ubuntu cloud image under Images.",
+      "No ready VM images found. Import an Ubuntu cloud image under Images.",
     );
   }
   return { namespace: pick.namespace, name: pick.name };
@@ -141,22 +156,55 @@ export async function createDevBox(input: CreateDevBoxRequest): Promise<VmSummar
   const session = getRequestSession();
   const repoUrl = input.repoUrl?.trim() || undefined;
   if (repoUrl) parseHttpsGitUrl(repoUrl);
+  const owner = session?.user.githubId;
+  const personal = input.codexNetwork === "personal";
+  if (input.codexNetwork && !owner)
+    throw new Error("Sign in again with GitHub to set up a Codex Dev Box.");
+  if (input.codexNetwork && tmpl.codeServer)
+    throw new Error(
+      "Choose Ubuntu or Ubuntu + Docker for a Codex box. The browser IDE shares the guest account.",
+    );
+  if (
+    input.codexNetwork &&
+    !personal &&
+    !getClusterDevboxConfig(input.cluster)?.metallb?.addressPool?.trim()
+  ) {
+    throw new Error(
+      "KCloud access needs a private SSH pool. Choose My Tailscale or another cluster.",
+    );
+  }
+  if (!input.sshPublicKey && !input.codexNetwork)
+    throw new Error("SSH public key is required");
+  const laptop = input.sshPublicKey ? publicKeyLine(input.sshPublicKey) : "";
 
   const [images, catalog] = await Promise.all([
     listReadyImages(input.cluster),
     getClusterCatalog(input.cluster),
   ]);
-  const image = resolveDevBoxImage(images);
+  const image = resolveDevBoxImage(
+    input.codexNetwork && !process.env.KMC_DEVBOX_IMAGE?.trim()
+      ? images.filter((entry) => entry.name.toLowerCase().includes("ubuntu"))
+      : images,
+  );
   const preference = await getImagePreference(input.cluster, image.namespace, image.name);
   const instanceType =
-    input.instanceType?.trim() || preferredInstanceTypeName(catalog.instanceTypes);
+    input.instanceType?.trim() || preferredDevBoxInstanceType(catalog.instanceTypes);
   if (!instanceType) {
     throw new Error("No instance type available — create one or pick a size");
   }
 
-  const platformPub = await getPlatformConsolePublicKey();
+  const pair = input.codexNetwork ? generatePlatformConsoleKeyPair() : undefined;
+  const platformPub = pair?.publicKeyOpenSsh ?? (await getPlatformConsolePublicKey());
   const userdata = buildCloudInitDocument({
-    sshPublicKeys: [input.sshPublicKey, ...(platformPub ? [platformPub] : [])],
+    sshPublicKeys: [laptop, ...(platformPub ? [platformPub] : [])],
+    codex: pair
+      ? {
+          script: readFileSync("scripts/devbox.py", "utf8"),
+          personal,
+          managementKey: pair.publicKeyOpenSsh.split(" ")[1],
+          hostname: sshAlias(input.name, randomBytes(5).toString("hex")),
+        }
+      : undefined,
     sshUser,
     guestAgent: true,
     traceroute: true,
@@ -182,6 +230,7 @@ export async function createDevBox(input: CreateDevBoxRequest): Promise<VmSummar
   });
 
   const annotations: Record<string, string> = {};
+  if (input.codexNetwork) annotations[KMC_ANN_CODEX] = input.codexNetwork;
   if (repoUrl) {
     annotations[KMC_ANN_REPO] = repoUrl;
     annotations[KMC_ANN_WORKSPACE_PATH] = workspacePathForRepo(sshUser, repoUrl);
@@ -196,7 +245,7 @@ export async function createDevBox(input: CreateDevBoxRequest): Promise<VmSummar
     storageClass: input.storageClass,
     image: { kind: "pvc", namespace: image.namespace, name: image.name },
     preference,
-    sshPublicKey: input.sshPublicKey,
+    sshPublicKey: laptop || pair!.publicKeyOpenSsh,
     start: true,
     installGuestAgent: true,
     includePodNetwork: true,
@@ -217,11 +266,20 @@ export async function createDevBox(input: CreateDevBoxRequest): Promise<VmSummar
   }
 
   try {
-    await ensureDevBoxSshLoadBalancer({
-      cluster: input.cluster,
-      namespace: input.namespace,
-      vmName: input.name,
-    });
+    if (pair && owner) {
+      if (!created.uid) throw new Error("Created VM is missing its UID");
+      try {
+        await saveBoxKey({ ...created, uid: created.uid }, owner, pair);
+      } catch {
+        throw new Error("Could not save the Dev Box key on the settings cluster.");
+      }
+    }
+    if (!personal)
+      await ensureDevBoxSshLoadBalancer({
+        cluster: input.cluster,
+        namespace: input.namespace,
+        vmName: input.name,
+      });
     if (tmpl.codeServer) {
       const ide = await ensureDevBoxIdeRoute({
         cluster: input.cluster,
@@ -252,7 +310,5 @@ export async function deleteDevBox(
   namespace: string,
   name: string,
 ): Promise<void> {
-  await deleteDevBoxCompanions(cluster, namespace, name);
-  await deleteUserDataSecret(cluster, namespace, name);
   await deleteVm(cluster, namespace, name);
 }

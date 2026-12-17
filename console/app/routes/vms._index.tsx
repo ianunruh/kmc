@@ -2,7 +2,7 @@ import { Alert, Button, Select, Stack, TextInput } from "@mantine/core";
 import { IconPlus, IconSearch } from "@tabler/icons-react";
 import { useMemo } from "react";
 import { Link, useRouteLoaderData } from "react-router";
-import type { Route } from "./+types/home";
+import type { Route } from "./+types/vms._index";
 import { formText } from "~/lib/form";
 import { VmTable } from "~/vms/vm-table";
 import { ConsolePaper, FilterBar, PageHeader } from "~/ui";

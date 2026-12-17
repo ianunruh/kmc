@@ -123,6 +123,7 @@ export async function loadSessionUserFromCode(code: string): Promise<SessionUser
   const allowedSet = new Set(allowed);
 
   const profile = await ghJson<{
+    id: number;
     login: string;
     name?: string | null;
     avatar_url?: string;
@@ -190,6 +191,7 @@ export async function loadSessionUserFromCode(code: string): Promise<SessionUser
   }
 
   const user: SessionUser = {
+    githubId: profile.id,
     githubLogin: profile.login,
     email,
     name: profile.name ?? undefined,

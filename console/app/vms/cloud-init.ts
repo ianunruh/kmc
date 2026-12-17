@@ -19,6 +19,12 @@ export type CloudInitOpts = {
   /** Public https git URL only. */
   repoUrl?: string;
   codeServer?: boolean;
+  codex?: {
+    script: string;
+    personal: boolean;
+    hostname: string;
+    managementKey: string;
+  };
   /** Write /var/lib/kmc/ready after runcmd. */
   readyFile?: boolean;
 };
@@ -55,15 +61,18 @@ export function parseHttpsGitUrl(raw: string): { url: string; basename: string }
   } catch {
     throw new Error("repo URL is not a valid URL");
   }
+  if (parsed.username || parsed.password || parsed.search || parsed.hash) {
+    throw new Error("Use a clean repository URL without credentials or query parameters");
+  }
   if (parsed.protocol !== "https:") {
     throw new Error("Only public https:// git URLs are supported");
   }
   const leaf = parsed.pathname.split("/").filter(Boolean).pop() ?? "repo";
   const basename = leaf.replace(/\.git$/i, "") || "repo";
-  if (!/^[A-Za-z0-9._-]+$/.test(basename)) {
+  if (basename === "." || basename === ".." || !/^[A-Za-z0-9._-]+$/.test(basename)) {
     throw new Error("could not derive a safe directory name from the repo URL");
   }
-  return { url, basename };
+  return { url: parsed.href, basename };
 }
 
 export function workspacePathForRepo(sshUser: string, repoUrl: string): string {
@@ -81,6 +90,7 @@ export function buildCloudInitDocument(opts: CloudInitOpts): string {
     throw new Error("At least one SSH public key is required for cloud-init");
   }
   const sshUser = (opts.sshUser ?? "ubuntu").trim() || "ubuntu";
+  if (!/^[a-z_][a-z0-9_-]*$/.test(sshUser)) throw new Error("Invalid guest user");
   const home = `/home/${sshUser}`;
   const packages: string[] = [];
   const runcmd: string[] = [];
@@ -101,14 +111,14 @@ export function buildCloudInitDocument(opts: CloudInitOpts): string {
     if (opts.traceroute !== false && (opts.guestAgent || opts.traceroute)) {
       packages.push("traceroute");
     }
-    runcmd.push("systemctl enable --now qemu-guest-agent");
+    if (!opts.codex) runcmd.push("systemctl enable --now qemu-guest-agent");
   }
   if (opts.basePackages) {
     packages.push("git", "curl", "ca-certificates", "build-essential");
   }
   if (opts.docker) {
     packages.push("docker.io");
-    runcmd.push(`usermod -aG docker ${sshUser}`);
+    if (!opts.codex) runcmd.push(`usermod -aG docker ${sshUser}`);
   }
 
   const ident = opts.gitIdentity;
@@ -118,6 +128,7 @@ export function buildCloudInitDocument(opts: CloudInitOpts): string {
   if (hasGitconfig && ident) {
     const name = ident.name?.trim() || ident.githubLogin?.trim() || sshUser;
     const email = ident.email?.trim() || "";
+    if (/[\r\n]/.test(name + email)) throw new Error("Invalid Git identity");
     const gitconfig = [
       "[user]",
       `  name = ${name}`,
@@ -141,11 +152,39 @@ export function buildCloudInitDocument(opts: CloudInitOpts): string {
     );
   }
 
+  if (opts.codex) {
+    if (opts.codex.personal) packages.push("nftables", "lsb-release");
+    packages.push("python3", "openssl");
+    writeFiles.push(
+      {
+        path: "/usr/local/sbin/kmc-setup",
+        permissions: "0755",
+        content: opts.codex.script,
+      },
+      {
+        path: "/var/lib/kmc/setup.json",
+        permissions: "0600",
+        content: JSON.stringify({
+          user: sshUser,
+          hostname: opts.codex.hostname,
+          personal: opts.codex.personal,
+          packages,
+          managementKey: opts.codex.managementKey,
+          repo: opts.repoUrl ? workspacePathForRepo(sshUser, opts.repoUrl) : undefined,
+        }),
+      },
+    );
+    // Wait for Git before attempting the optional public checkout.
+    runcmd.push(
+      "systemd-run --unit=kmc-devbox-install --wait --collect /usr/local/sbin/kmc-setup install",
+    );
+  }
+
   if (opts.repoUrl?.trim()) {
     const { url, basename } = parseHttpsGitUrl(opts.repoUrl);
     runcmd.push(
       `install -d -o ${sshUser} -g ${sshUser} ${home}/src`,
-      `sudo -u ${sshUser} git clone ${url} ${home}/src/${basename}`,
+      `sudo -H -u ${sshUser} env GIT_TERMINAL_PROMPT=0 git clone -- '${url.replaceAll("'", "%27")}' ${home}/src/${basename}`,
     );
   }
 
@@ -179,11 +218,12 @@ export function buildCloudInitDocument(opts: CloudInitOpts): string {
     "users:",
     "  - default",
     "ssh_authorized_keys:",
-    ...keys.map((k) => `  - ${k}`),
+    ...keys.map((k) => `  - ${JSON.stringify(k)}`),
   ];
 
   const uniquePackages = [...new Set(packages)];
-  if (uniquePackages.length > 0) {
+  // Codex boxes install these in the retryable setup job to preserve package holds.
+  if (!opts.codex && uniquePackages.length > 0) {
     lines.push("packages:", ...uniquePackages.map((p) => `  - ${p}`));
   }
 
@@ -194,14 +234,14 @@ export function buildCloudInitDocument(opts: CloudInitOpts): string {
       if (file.owner) lines.push(`    owner: ${file.owner}`);
       if (file.permissions) lines.push(`    permissions: "${file.permissions}"`);
       lines.push("    content: |");
-      for (const row of file.content.split("\n")) {
-        lines.push(`      ${row}`);
+      for (const row of file.content.trimEnd().split("\n")) {
+        lines.push(row ? `      ${row}` : "");
       }
     }
   }
 
   if (runcmd.length > 0) {
-    lines.push("runcmd:", ...runcmd.map((c) => `  - ${c}`));
+    lines.push("runcmd:", ...runcmd.map((c) => `  - ${JSON.stringify(c)}`));
   }
 
   return lines.join("\n");

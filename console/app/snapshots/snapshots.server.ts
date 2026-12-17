@@ -1,3 +1,6 @@
+import { getRequestSession } from "~/lib/auth/middleware.server";
+import { boxKeyForSession } from "~/devboxes/identity.server";
+import { revokeGitGrant } from "~/devboxes/git-broker.server";
 import { formatError } from "~/lib/errors";
 import type {
   ClusterId,
@@ -438,6 +441,16 @@ export async function createVmRestore(
   const name = input.name?.trim()
     ? dnsLabel(input.name.trim())
     : defaultRestoreName(input.vmName);
+
+  // An in-place restore can bring back an old credential key. Require the
+  // creator and disconnect the grant before the disk changes underneath it.
+  const target = {
+    cluster: input.cluster,
+    namespace: input.namespace,
+    name: input.vmName,
+  };
+  const management = await boxKeyForSession(target, getRequestSession()?.user.githubId);
+  if (management) await revokeGitGrant({ ...target, uid: management.uid });
 
   const body = {
     apiVersion: `${SNAPSHOT_GROUP}/${SNAPSHOT_VERSION}`,

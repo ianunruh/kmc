@@ -6,6 +6,8 @@ export type GithubTeam = {
 };
 
 export type SessionUser = {
+  /** Older signed cookies acquire this ID at the next login. */
+  githubId?: number;
   githubLogin: string;
   email: string;
   name?: string;

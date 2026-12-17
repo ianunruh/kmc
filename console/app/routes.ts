@@ -1,16 +1,19 @@
 import { type RouteConfig, index, route } from "@react-router/dev/routes";
 
 export default [
-  index("routes/home.tsx"),
+  // The optional segment keeps existing /dev-boxes bookmarks and filters working.
+  route("dev-boxes?", "routes/dev-boxes._index.tsx"),
   route("fleet", "routes/fleet.tsx"),
   route("login", "routes/login.tsx"),
+  route("auth/devbox-git", "routes/auth.devbox-git.ts"),
   route("auth/github", "routes/auth.github.ts"),
   route("auth/callback", "routes/auth.callback.ts"),
   route("auth/logout", "routes/auth.logout.ts"),
   route("me", "routes/me.tsx"),
   route("ssh-keys", "routes/ssh-keys.tsx"),
 
-  route("dev-boxes", "routes/dev-boxes._index.tsx"),
+  route("vms", "routes/vms._index.tsx"),
+  route("dev-boxes/github", "routes/dev-boxes.github.ts"),
   route("dev-boxes/create", "routes/dev-boxes.create.tsx"),
 
   route("clusters", "routes/clusters._index.tsx"),
@@ -215,6 +218,7 @@ export default [
     "routes/instancetypes.$cluster.$name.edit.tsx",
   ),
 
+  route("api/ssh-keys/github", "routes/api.ssh-keys.github.ts"),
   route("api/catalog/:cluster", "routes/api.catalog.$cluster.ts"),
   route("api/networks/:cluster", "routes/api.networks.$cluster.ts"),
   route("api/datavolumes/:cluster", "routes/api.datavolumes.$cluster.ts"),

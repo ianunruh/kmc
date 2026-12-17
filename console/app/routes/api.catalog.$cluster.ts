@@ -7,7 +7,7 @@ export async function loader({ params }: Route.LoaderArgs) {
     throw new Response("cluster required", { status: 400 });
   }
   try {
-    return await getClusterCatalog(cluster);
+    return { cluster, ...(await getClusterCatalog(cluster)) };
   } catch (err) {
     throw new Response(err instanceof Error ? err.message : String(err), { status: 500 });
   }

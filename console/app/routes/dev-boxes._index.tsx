@@ -138,6 +138,7 @@ export default function DevBoxesPage({ loaderData }: Route.ComponentProps) {
         vm.status,
         vm.owner,
         vm.template,
+        vm.codexNetwork && "codex",
       ]);
     });
   }, [
@@ -166,7 +167,7 @@ export default function DevBoxesPage({ loaderData }: Route.ComponentProps) {
     <Stack gap="md">
       <PageHeader
         title="Dev Boxes"
-        description={`${filtered.length} shown · ${items.length} total · opinionated VMs with Tailscale access`}
+        description={`${filtered.length} shown · ${items.length} total · personal development environments`}
         actions={
           <Button
             component={Link}
@@ -247,7 +248,7 @@ export default function DevBoxesPage({ loaderData }: Route.ComponentProps) {
 
         <ResourceTable
           isEmpty={filtered.length === 0}
-          emptyMessage="No Dev Boxes yet. Create one to get a VM with SSH on the internal MetalLB pool."
+          emptyMessage="Create your first Dev Box to start a remote Codex project."
           headers={[
             "Name",
             "Cluster",
@@ -292,7 +293,15 @@ export default function DevBoxesPage({ loaderData }: Route.ComponentProps) {
                   </Text>
                 )}
               </Table.Td>
-              <Table.Td>{templateLabel(vm.template)}</Table.Td>
+              <Table.Td>
+                {vm.codexNetwork ? "Codex · " : ""}
+                {templateLabel(vm.template)}
+                {vm.codexNetwork && (
+                  <Text size="xs" c="dimmed">
+                    {vm.codexNetwork === "personal" ? "My Tailscale" : "KCloud Tailscale"}
+                  </Text>
+                )}
+              </Table.Td>
               <Table.Td>
                 <StatusBadge status={vm.status} />
               </Table.Td>

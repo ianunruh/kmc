@@ -1,3 +1,6 @@
+import { preferredInstanceTypeName } from "~/instancetypes/options";
+import type { InstanceTypeInfo } from "~/lib/types";
+
 export const DEVBOX_TEMPLATE_IDS = [
   "ubuntu",
   "ubuntu-docker",
@@ -16,6 +19,13 @@ export type DevBoxTemplate = {
 };
 
 export const DEFAULT_DEVBOX_DISK_SIZE = "150Gi";
+
+export function preferredDevBoxInstanceType(types: InstanceTypeInfo[]) {
+  return (
+    types.find((type) => type.name === "u1.xlarge")?.name ??
+    preferredInstanceTypeName(types)
+  );
+}
 
 export const DEVBOX_TEMPLATES: Record<DevBoxTemplateId, DevBoxTemplate> = {
   ubuntu: {
@@ -48,7 +58,7 @@ export function isDevBoxTemplateId(value: string): value is DevBoxTemplateId {
   return (DEVBOX_TEMPLATE_IDS as readonly string[]).includes(value);
 }
 
-export function templateSelectData(): Array<{ value: string; label: string }> {
+export function templateSelectData(): Array<{ value: DevBoxTemplateId; label: string }> {
   return DEVBOX_TEMPLATE_IDS.map((id) => ({
     value: id,
     label: DEVBOX_TEMPLATES[id].name,

@@ -1,3 +1,5 @@
+import { revokeGitGrant } from "~/devboxes/git-broker.server";
+import { boxKeyForSession, forgetBoxKey } from "~/devboxes/identity.server";
 import { formatError } from "~/lib/errors";
 import { canEditVmSpec, DNS1123_LABEL } from "~/lib/format";
 import { listClusters } from "~/lib/k8s/cluster-health.server";
@@ -45,6 +47,7 @@ import {
 import { getPlatformConsolePublicKey } from "~/vms/console-ssh-key.server";
 import { getRequestSession } from "~/lib/auth/middleware.server";
 import {
+  KMC_ANN_CODEX,
   KMC_ANN_DISK_SIZE,
   KMC_ANN_OWNER,
   KMC_ANN_RETAINED_AT,
@@ -311,6 +314,7 @@ function mapVm(
     cluster,
     namespace,
     name,
+    uid: vm.metadata?.uid,
     status,
     ready,
     running,
@@ -328,6 +332,7 @@ function mapVm(
     owner: owner || undefined,
     resource: resource || undefined,
     template: template || undefined,
+    codexNetwork: vm.metadata?.annotations?.[KMC_ANN_CODEX],
   };
 }
 
@@ -773,7 +778,6 @@ function mapVmDetail(
 
   return {
     ...summary,
-    uid: vm.metadata?.uid,
     nodeName: vmi?.status?.nodeName ?? summary.nodeName,
     runStrategy: vm.spec?.runStrategy,
     instanceType: summary.instanceType,
@@ -1871,7 +1875,9 @@ export async function createVm(input: CreateVmRequest): Promise<VmSummary> {
     }
 
     // Platform console key so browser Terminal can SSH without the user's private key.
-    const platformPub = await getPlatformConsolePublicKey();
+    const platformPub = input.userDataSecretName
+      ? undefined
+      : await getPlatformConsolePublicKey();
     // Dual-home: route cluster CIDRs via masquerade GW (not Multus default).
     let clusterCidrs: string[] | undefined;
     if (dualHome) {
@@ -2711,6 +2717,13 @@ export async function deleteVm(
   const vmUid = vm.metadata?.uid ?? "";
 
   if (retainDisks) {
+    if (vm.metadata?.annotations?.[KMC_ANN_CODEX]) {
+      await boxKeyForSession(
+        { cluster, namespace, name },
+        getRequestSession()?.user.githubId,
+        vmUid,
+      );
+    }
     // Legacy: strip ownerRefs if any template-owned DVs remain.
     // Standalone DVs: just stamp retained labels.
     for (const dvName of candidates) {
@@ -2774,8 +2787,17 @@ export async function deleteVm(
     throw new Error(formatError(err), { cause: err });
   }
 
+  if (vmUid && vm.metadata?.annotations?.[KMC_ANN_CODEX]) {
+    try {
+      const box = { cluster, namespace, name, uid: vmUid };
+      await Promise.all([forgetBoxKey(box), revokeGitGrant(box)]);
+    } catch {
+      console.warn("Could not remove Dev Box credentials", vmUid);
+    }
+  }
   try {
-    await deleteDevBoxCompanions(cluster, namespace, name);
+    if (vm.metadata?.annotations?.[KMC_ANN_CODEX] !== "personal")
+      await deleteDevBoxCompanions(cluster, namespace, name);
   } catch (err) {
     console.error("deleteVm companions:", formatError(err));
   }

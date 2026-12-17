@@ -13,7 +13,7 @@ export async function loader({ params, request }: Route.LoaderArgs) {
   }
   try {
     const dataVolumes = await listReusableDataVolumes(cluster, namespace);
-    return { dataVolumes };
+    return { cluster, namespace, dataVolumes };
   } catch (err) {
     throw new Response(err instanceof Error ? err.message : String(err), {
       status: 500,

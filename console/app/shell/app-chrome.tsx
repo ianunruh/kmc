@@ -67,16 +67,16 @@ const NAV_SECTIONS: NavSection[] = [
     label: "Compute",
     items: [
       {
-        to: "/dev-boxes",
+        to: "/",
         label: "Dev Boxes",
         icon: IconTerminal2,
-        match: (path: string) => path.startsWith("/dev-boxes"),
+        match: (path: string) => path === "/" || path.startsWith("/dev-boxes"),
       },
       {
-        to: "/",
+        to: "/vms",
         label: "Virtual Machines",
         icon: IconServer,
-        match: (path: string) => path === "/" || path.startsWith("/vms"),
+        match: (path: string) => path.startsWith("/vms"),
       },
       {
         to: "/clusters",
@@ -344,15 +344,17 @@ export function AppChrome({
           <Box hiddenFrom="sm" mb="md">
             <ClusterHealth clusters={clusters} />
           </Box>
-          <Link
-            className="kmc-nav-link"
-            to="/fleet"
-            aria-current={pathname === "/fleet" ? "page" : undefined}
-            onClick={close}
-          >
-            <IconLayoutDashboard size={18} stroke={1.7} />
-            Fleet
-          </Link>
+          <div className="kmc-nav-item">
+            <Link
+              className="kmc-nav-link"
+              to="/fleet"
+              aria-current={pathname === "/fleet" ? "page" : undefined}
+              onClick={close}
+            >
+              <IconLayoutDashboard size={18} stroke={1.7} />
+              Fleet
+            </Link>
+          </div>
           {NAV_SECTIONS.map((section) => (
             <div key={section.label} className="kmc-nav-section">
               <h2>{section.label}</h2>
@@ -367,19 +369,19 @@ export function AppChrome({
                     <item.icon size={18} stroke={1.7} />
                     {item.label}
                   </Link>
-                  {item.to === "/" && (
-                    <Tooltip label="Launch VM" position="right">
-                      <ActionIcon
+                  {(item.to === "/" || item.to === "/vms") && (
+                    <Tooltip
+                      label={item.to === "/" ? "Create Dev Box" : "Launch VM"}
+                      position="right"
+                    >
+                      <Link
                         className="kmc-launch"
-                        component={Link}
-                        to="/vms/create"
+                        to={item.to === "/" ? "/dev-boxes/create" : "/vms/create"}
                         onClick={close}
-                        variant="subtle"
-                        aria-label="Launch VM"
-                        size="sm"
+                        aria-label={item.to === "/" ? "Create Dev Box" : "Launch VM"}
                       >
                         <IconPlus size={16} />
-                      </ActionIcon>
+                      </Link>
                     </Tooltip>
                   )}
                 </div>

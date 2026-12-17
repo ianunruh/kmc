@@ -1,12 +1,26 @@
 # Connect a Dev Box to Codex
 
-**Design proposal · December 2026**
+**Implementation and rollout plan · December 2026**
 
 Set up a personal Dev Box from the KMC web console. The developer chooses a GitHub repository, approves the VM in their own Tailscale account and signs in to Codex on the box. The desktop app then opens the remote project over SSH. No terminal commands, local KMC software or custom image build are required.
 
 This is the personal Dev Box flow in the [agent workspace proposal](agent-workspaces.md). It works independently of disposable workspaces and MCP.
 
-## What the developer sees
+## Current console setup
+
+Dev Boxes open at `/` and `/dev-boxes`. The full VM inventory is at `/vms`. Select **Create Dev Box** and leave **Set up for Codex** checked. KCloud is the default network. Select **My Tailscale** to join your own tailnet. Choose a public key from your signed-in GitHub account, use a saved KMC key, select a `.pub` file or pair later. Review the launch summary and expand **Customize** to change placement, compute or storage. After creation, open **Access** to resume setup at any time. You can use a public repository URL at creation or connect a GitHub App repository on **Access**.
+
+The automated flow covers newly created Codex boxes. Existing Dev Boxes with an SSH address have desktop setup links. Installing the guest tools on an existing disk, automatic Tailscale logout on deletion and sanitizing cloned disks are still pending. Disconnect Tailscale before deletion or remove the device in the Tailscale admin console. Treat snapshots and retained disks as credentials. Keep these boxes in trusted namespaces where other users cannot mount or replace their disks, modify the VM or access the console through Kubernetes directly.
+
+### Operator configuration
+
+- Configure KMC GitHub login, a strong `KMC_SESSION_SECRET` and the HTTPS `KMC_PUBLIC_URL`. Older sessions need a fresh login to pick up the numeric GitHub ID. The console needs KubeVirt port-forward access and the settings cluster's existing `kmc-settings` Secret permissions in `kmc-system`. Restrict that namespace to trusted operators.
+- Use a stock Ubuntu cloud image with cloud-init, Python 3, systemd, OpenSSH and passwordless sudo for the configured guest user. Set `KMC_DEVBOX_IMAGE` explicitly or use a ready image with `ubuntu` in the name. Allow guest HTTPS egress for Ubuntu packages, GitHub, OpenAI, KMC and, for personal boxes, Tailscale. KCloud needs `devbox.metallb.addressPool` configured for private SSH.
+- For the optional repository picker, create a separate GitHub App with **Metadata** read and **Contents** read. Choose Contents write only to offer pushes. Register `https://<console-host>/dev-boxes/github` as the authorization callback. Supply `KMC_DEVBOX_GITHUB_CLIENT_ID`, `KMC_DEVBOX_GITHUB_CLIENT_SECRET`, `KMC_DEVBOX_GITHUB_SLUG` and `KMC_DEVBOX_GITHUB_PRIVATE_KEY` (PEM) via **kcloud-ops**. Keep the private key on the console. The guest must reach `POST /auth/devbox-git` over trusted HTTPS without an interactive proxy challenge. Preserve the Authorization header and exclude credentials from request logging.
+- The console stores one active grant per VM in the settings cluster. Git uses the [guest helper](../console/scripts/devbox.py) when HTTPS credentials are requested. It signs a timestamp and the exact repository URL. The [console](../console/app/devboxes/git-broker.server.ts) checks the signature, replay state, VM UID and owner. It uses the KMC groups recorded when the grant was made for the VM read. It checks [current GitHub repository permissions](https://docs.github.com/en/rest/collaborators/collaborators#get-repository-permissions-for-a-user) before releasing a scoped token. No background timer or browser session is needed for Git. KMC and GitHub need to be reachable for authenticated operations.
+- **Disconnect repository** stops new credentials even while the VM is off. Tokens already issued can remain valid for up to one hour. Disconnect to change repositories or permissions. A console-initiated restore disconnects the grant before submitting the restore. Removing a user from a KMC team alone does not refresh their saved group list. Revoke their grants or remove their repository permissions when offboarding.
+
+## Target experience and remaining checks
 
 Start from **Create Dev Box → Set up for Codex** or **Access → Connect to Codex** on an existing box. Use one resumable setup page.
 
@@ -28,7 +42,7 @@ Keep the current [Dev Box image selection](../console/app/devboxes/devboxes.serv
 - For an existing box, inspect installed versions and existing logins first. Offer the same setup job through **Install missing tools**. Preserve any checkout, local edits, keys and network settings. Never replay cloud-init on an existing disk.
 - Reuse the [KubeVirt port-forward transport](../console/app/vms/ssh-console-ws.server.ts) so the web console can reach the VM before the laptop can. Expose fixed setup operations and sanitized results. Keep the browser independent of shell prompts and arbitrary command execution.
 
-**Protect the setup session.** KMC currently [adds a shared console key](../console/app/vms/console-ssh-key.server.ts) alongside the user's key. Anyone who can get a shell as the developer can use their credentials. For personal boxes, use per-box management credentials and restrict setup, terminal, disk and restore access to authorized principals. Bind each operation to the authenticated user and immutable VM UID. A claimable owner annotation is insufficient. Keep credentials, sign-in links and device codes out of cloud-init, VM metadata, persistent status, analytics and logs.
+**Protect the setup session.** Standard VMs [use a shared console key](../console/app/vms/console-ssh-key.server.ts). Anyone who can get a shell as the developer can use their credentials. For personal boxes, use per-box management credentials and restrict setup, terminal, disk and restore access to authorized principals. Bind each operation to the authenticated user and immutable VM UID. A claimable owner annotation is insufficient. Keep credentials, sign-in links and device codes out of cloud-init, VM metadata, persistent status, analytics and logs.
 
 ## Authenticate Tailscale directly on the VM
 
@@ -58,7 +72,7 @@ Keep [KMC's GitHub OAuth login](../console/app/lib/auth/github.server.ts) for id
 
 - Generate a unique alias tied to the VM UID. Show the address, login user, selected key fingerprint and server key obtained through the trusted control-plane connection. Keep the alias stable across reboots. Stop on host-key mismatches.
 - Offer **Copy connection details** and a [prefilled local Codex chat](https://learn.chatgpt.com/docs/reference/commands#chats) to help install the alias with the user's approval. Keep the prompt fixed and let the user paste the public details. The local app can match an existing key or help generate a new one, preview changes and preserve unrelated entries. Only the public key returns to KMC through the web form. This is a guided desktop step, subject to local permissions.
-- Support **Pair later** when creating a box without a laptop key. The [current form](../console/app/routes/dev-boxes.create.tsx) requires a key up front. Allow deferred pairing only with protected per-box setup access. After the user confirms the laptop key fingerprint, install the public key in the running guest, then enable external SSH and offer a connection test from desktop Codex.
+- Support **Pair later** when creating a box without a laptop key. The [creation form](../console/app/routes/dev-boxes.create.tsx) accepts an optional public key for Codex boxes. Allow deferred pairing only with protected per-box setup access. After the user confirms the laptop key fingerprint, install the public key in the running guest, then enable external SSH and offer a connection test from desktop Codex.
 - Offer **Copy SSH config** for users who prefer a graphical editor. On a laptop without an existing config, also offer **Download config** and show where to save it. Never overwrite an existing file or request the laptop's private key or entire SSH config.
 
 **Add to Codex** opens `codex://settings/connections/ssh/add?name=kmc-amber-otter-3-a12f09` with the encoded alias. The [documented link](https://learn.chatgpt.com/docs/reference/commands#settings) requires an existing alias and leaves automatic connection off. Show **Enable host** and **Copy project path**, plus **Settings → Connections → SSH** if links are blocked. The [desktop app starts the remote server](https://learn.chatgpt.com/docs/remote-connections#connect-to-an-ssh-host) over SSH. No additional public listener is needed.

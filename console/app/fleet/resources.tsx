@@ -200,7 +200,7 @@ export function Compute({ scope }: { scope: Scope }) {
         actions={
           <Link
             className="fl-link"
-            to={withSearch("/", { cluster: params.get("cluster") })}
+            to={withSearch("/vms", { cluster: params.get("cluster") })}
           >
             Virtual machines ↗
           </Link>

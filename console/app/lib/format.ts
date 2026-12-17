@@ -358,7 +358,7 @@ export function vmsListPath(
     owner?: string | null;
   } = {},
 ): string {
-  return withSearch("/", filters);
+  return withSearch("/vms", filters);
 }
 
 export function devBoxesListPath(
@@ -371,7 +371,7 @@ export function devBoxesListPath(
     template?: string | null;
   } = {},
 ): string {
-  return withSearch("/dev-boxes", filters);
+  return withSearch("/", filters);
 }
 
 export function devBoxCreatePath(

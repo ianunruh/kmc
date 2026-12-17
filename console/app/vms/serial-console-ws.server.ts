@@ -1,3 +1,4 @@
+import { boxKeyForSession } from "~/devboxes/identity.server";
 /**
  * App-proxied serial console WebSocket.
  *
@@ -12,9 +13,8 @@ import type { RequestOptions as HttpsRequestOptions } from "node:https";
 import WebSocket, { WebSocketServer } from "ws";
 import { formatError } from "~/lib/errors";
 import { getClusterClients } from "~/lib/k8s/clients.server";
-import { runWithActor, toActor } from "~/lib/auth/actor.server";
-import { isImpersonateMode } from "~/lib/auth/mode.server";
-import { getSession } from "~/lib/auth/session.server";
+import { runWithActor } from "~/lib/auth/actor.server";
+import { authorizeUpgrade } from "./console-auth.server";
 import type { ClusterId } from "~/lib/types";
 
 /** KubeVirt plain binary stream (not k8s channel.k8s.io multiplexing). */
@@ -103,35 +103,6 @@ function decodeParam(raw: string): string {
   } catch {
     return raw;
   }
-}
-
-async function authorizeUpgrade(req: IncomingMessage): Promise<
-  | {
-      ok: true;
-      actor: ReturnType<typeof toActor> | null;
-    }
-  | { ok: false; status: number; message: string }
-> {
-  const cookie = req.headers.cookie ?? "";
-  const fakeRequest = new Request("http://kmc.local/", {
-    headers: cookie ? { cookie } : {},
-  });
-
-  let session = null;
-  try {
-    session = await getSession(fakeRequest);
-  } catch {
-    session = null;
-  }
-
-  if (isImpersonateMode()) {
-    if (!session?.user) {
-      return { ok: false, status: 401, message: "Sign in required" };
-    }
-    return { ok: true, actor: toActor(session.user) };
-  }
-
-  return { ok: true, actor: null };
 }
 
 function buildUpstreamUrl(server: string, namespace: string, name: string): string {
@@ -394,6 +365,14 @@ export function attachSerialConsoleWs(httpServer: HttpServer): void {
 
         if (socket.destroyed) return;
 
+        try {
+          await runWithActor(auth.actor, () =>
+            boxKeyForSession({ cluster, namespace, name }, auth.githubId),
+          );
+        } catch {
+          rejectUpgrade(socket, 403, "Console access denied or key unavailable");
+          return;
+        }
         // Open upstream first so browser "open" means guest console is live
         // (KubeVirt exclusive session is already held when the client connects).
         let upstream: WebSocket;

@@ -15,13 +15,13 @@ import type { IncomingMessage, Server as HttpServer } from "node:http";
 import type { Duplex } from "node:stream";
 import { Duplex as DuplexStream } from "node:stream";
 import type { RequestOptions as HttpsRequestOptions } from "node:https";
-import { Client as SshClient, type ClientChannel } from "ssh2";
+import { Client as SshClient, type ClientChannel, type HostVerifier } from "ssh2";
 import WebSocket, { WebSocketServer } from "ws";
+import { boxKeyForSession } from "~/devboxes/identity.server";
 import { formatError } from "~/lib/errors";
 import { getClusterClients } from "~/lib/k8s/clients.server";
-import { runWithActor, toActor } from "~/lib/auth/actor.server";
-import { isImpersonateMode } from "~/lib/auth/mode.server";
-import { getSession } from "~/lib/auth/session.server";
+import { runWithActor } from "~/lib/auth/actor.server";
+import { authorizeUpgrade } from "./console-auth.server";
 import type { ClusterId } from "~/lib/types";
 import {
   getConsoleSshUser,
@@ -115,35 +115,6 @@ function decodeParam(raw: string): string {
   } catch {
     return raw;
   }
-}
-
-async function authorizeUpgrade(req: IncomingMessage): Promise<
-  | {
-      ok: true;
-      actor: ReturnType<typeof toActor> | null;
-    }
-  | { ok: false; status: number; message: string }
-> {
-  const cookie = req.headers.cookie ?? "";
-  const fakeRequest = new Request("http://kmc.local/", {
-    headers: cookie ? { cookie } : {},
-  });
-
-  let session = null;
-  try {
-    session = await getSession(fakeRequest);
-  } catch {
-    session = null;
-  }
-
-  if (isImpersonateMode()) {
-    if (!session?.user) {
-      return { ok: false, status: 401, message: "Sign in required" };
-    }
-    return { ok: true, actor: toActor(session.user) };
-  }
-
-  return { ok: true, actor: null };
 }
 
 function buildPortForwardUrl(
@@ -273,7 +244,7 @@ function wsToDuplex(ws: WebSocket): DuplexStream {
   return stream;
 }
 
-async function openPortForward(
+export async function openPortForward(
   cluster: ClusterId,
   namespace: string,
   name: string,
@@ -478,7 +449,9 @@ function parseResize(raw: string): { cols: number; rows: number } | null {
 async function startSshSession(
   client: WebSocket,
   tunnel: PortForwardTunnel,
-  keyPair: Awaited<ReturnType<typeof getPlatformConsoleKeyPair>>,
+  keyPair: Awaited<ReturnType<typeof getPlatformConsoleKeyPair>> & {
+    hostVerifier?: HostVerifier;
+  },
   cluster: ClusterId,
   namespace: string,
   name: string,
@@ -658,9 +631,8 @@ async function startSshSession(
       username,
       privateKey: keyPair.privateKeyPem,
       readyTimeout: SSH_READY_MS,
-      // Guest host keys change per VM recreate — skip TOFU for console path.
-      // Access is already gated by k8s RBAC + kmc session.
-      hostVerifier: () => true,
+      algorithms: keyPair.hostVerifier ? { serverHostKey: ["ssh-ed25519"] } : undefined,
+      hostVerifier: keyPair.hostVerifier ?? (() => true),
     });
   } catch (err) {
     fail(err instanceof Error ? err : new Error(String(err)));
@@ -707,21 +679,17 @@ export function attachSshConsoleWs(httpServer: HttpServer): void {
 
         if (socket.destroyed) return;
 
-        // Load platform key *before* port-forward: the guest sends its SSH
-        // banner immediately on connect; any delay after open risks losing it.
-        let keyPair: Awaited<ReturnType<typeof getPlatformConsoleKeyPair>>;
+        // A managed Dev Box never receives the shared platform key.
+        let keyPair: Awaited<ReturnType<typeof getPlatformConsoleKeyPair>> & {
+          hostVerifier?: HostVerifier;
+        };
         try {
-          keyPair = await getPlatformConsoleKeyPair();
-        } catch (err) {
-          const message =
-            err instanceof Error ? err.message : "Platform console SSH key unavailable";
-          console.error("[kmc:ssh] platform key load failed:", message);
-          rejectUpgrade(
-            socket,
-            502,
-            `Platform console SSH key unavailable: ${message}. ` +
-              `Ensure Secret ${"kmc-system/kmc-console-ssh"} is readable and RBAC allows secrets in kmc-system.`,
+          const pair = await runWithActor(auth.actor, () =>
+            boxKeyForSession({ cluster, namespace, name }, auth.githubId),
           );
+          keyPair = pair ?? (await getPlatformConsoleKeyPair());
+        } catch {
+          rejectUpgrade(socket, 403, "Console access denied or key unavailable");
           return;
         }
 

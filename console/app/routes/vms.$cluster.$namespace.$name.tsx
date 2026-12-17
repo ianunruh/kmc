@@ -46,6 +46,7 @@ import {
 import { notifyActionError, notifyActionSuccess } from "~/lib/action-feedback";
 import { actionFailure } from "~/lib/errors";
 import {
+  devBoxesListPath,
   canOpenConsole,
   canPause,
   canRestart,
@@ -207,6 +208,8 @@ const LIFECYCLE_CONFIRM: Record<
 
 export default function VmDetailLayout({ loaderData }: Route.ComponentProps) {
   const { vm } = loaderData;
+  const isDevBox = vm.resource === "devbox";
+  const backPath = isDevBox ? devBoxesListPath() : vmsListPath();
   const fetcher = useFetcher<VmDetailActionResult>();
   const navigate = useNavigate();
   const { refreshNow } = useRefresh();
@@ -242,7 +245,7 @@ export default function VmDetailLayout({ loaderData }: Route.ComponentProps) {
         } else {
           notifyActionSuccess("Done", "VM delete requested");
         }
-        void navigate("/");
+        void navigate(backPath);
         return;
       }
       if (data.intent === "create-snapshot") {
@@ -290,10 +293,10 @@ export default function VmDetailLayout({ loaderData }: Route.ComponentProps) {
     <Stack gap="md">
       <Group justify="space-between" align="flex-start">
         <div>
-          <Anchor component={Link} to="/" size="sm" c="dimmed">
+          <Anchor component={Link} to={backPath} size="sm" c="dimmed">
             <Group gap={4}>
               <IconArrowLeft size={14} />
-              Virtual Machines
+              {isDevBox ? "Dev Boxes" : "Virtual Machines"}
             </Group>
           </Anchor>
           <Group gap="sm" mt={6} align="center">

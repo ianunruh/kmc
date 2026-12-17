@@ -301,15 +301,16 @@ Visit `/me` after login to verify `Impersonate-User` / groups match `kubectl aut
 | `KMC_USERNAME_PREFIX`      | `oidc:`                 | Match apiserver username prefix                                               |
 | `KMC_GROUPS_PREFIX`        | `oidc:`                 | Match apiserver groups prefix                                                 |
 | `KMC_CONSOLE_SSH_USER`     | `ubuntu`                | Guest username for browser SSH terminal                                       |
-| `KMC_DEVBOX_IMAGE`         | (first ubuntu golden)   | Golden image for Dev Boxes (`name` or `namespace/name`)                       |
+| `KMC_DEVBOX_IMAGE`         | (prefers general-purpose Ubuntu) | Ubuntu cloud image for Dev Boxes (`name` or `namespace/name`) |
 | `KMC_SNAPSHOT_JOB_IMAGE`   | `ghcr.io/ianunruh/kmc:latest` | Container image for per-VM snapshot CronJobs (`scripts/snapshot-run.ts`) |
 
 ## Features (MVP)
 
-See [Connect a Dev Box to Codex](docs/devbox-codex.md) for the proposed web setup with GitHub repository selection and personal Tailscale access. The [agent workspace proposal](docs/agent-workspaces.md) builds on Dev Boxes to give coding agents isolated, time-limited environments.
+See [Connect a Dev Box to Codex](docs/devbox-codex.md) for the web setup, GitHub App configuration and personal Tailscale access. The [agent workspace proposal](docs/agent-workspaces.md) builds on Dev Boxes to give coding agents isolated, time-limited environments.
 
-- **Dev Boxes** — opinionated VMs (`kmc.ianunruh.com/resource=devbox`) from hardcoded templates (`ubuntu`, `ubuntu-docker`, `ubuntu-docker-code`). Create stamps owner, composes cloud-init in a Secret (guest-agent, git, optional docker / public repo clone / code-server), and creates a MetalLB LoadBalancer (`<vm>-ssh`, internal pool from `clusters.yaml` `devbox.metallb`) whose VIP is the SSH / VS Code / Cursor address. Reachability assumes **KCloud Tailscale**. `ubuntu-docker-code` also creates an HTTPRoute + Envoy `SecurityPolicy`. OIDC is a per-box Dex `OAuth2Client` CR (in the Dex namespace) plus a Secret in the VM namespace — callers need create/delete on `oauth2clients.dex.coreos.com` there (`deploy/controller/rbac/user-devbox-oidc-example.yaml`). Access tab is on every VM. Image default: `KMC_DEVBOX_IMAGE`, else first ready golden whose name contains `ubuntu`.
-- **Virtual machines** — list, create, detail, edit (labels always; size / preference / run strategy when stopped), stop/start/restart/pause/unpause/delete, **snapshots / in-place restore** (KubeVirt `VirtualMachineSnapshot` / `VirtualMachineRestore` on the VM detail page), **snapshot schedules** (per-VM CronJob + retention on the Storage tab), **serial console** (boot/debug) and **SSH terminal** (browser shell via platform key + port-forward). Console-created VMs stamp `kmc.ianunruh.com/owner` from the GitHub session (claimable later if missing).
+- **Dev Boxes** are the home page (`/` and `/dev-boxes`). New boxes start with **Set up for Codex** selected. Cloud-init installs the tools on an existing Ubuntu image. Finish setup in **Access**. KCloud uses a private MetalLB address from `devbox.metallb.addressPool`. **My Tailscale** enrolls the guest through a browser approval and skips the LoadBalancer.
+  - Turn off Codex setup for a standard Dev Box (`ubuntu`, `ubuntu-docker`, `ubuntu-docker-code`). The browser IDE template also creates an HTTPRoute and Envoy `SecurityPolicy`. Its per-box Dex `OAuth2Client` requires create/delete on `oauth2clients.dex.coreos.com` in the Dex namespace (see `deploy/controller/rbac/user-devbox-oidc-example.yaml`).
+- **Virtual machines** (`/vms`) — list, create, detail, edit (labels always; size / preference / run strategy when stopped), stop/start/restart/pause/unpause/delete, **snapshots / in-place restore** (KubeVirt `VirtualMachineSnapshot` / `VirtualMachineRestore` on the VM detail page), **snapshot schedules** (per-VM CronJob + retention on the Storage tab), **serial console** (boot/debug) and **SSH terminal** (browser shell via platform key + port-forward). Console-created VMs stamp `kmc.ianunruh.com/owner` from the GitHub session (claimable later if missing).
   - Cluster prereqs: CSI external-snapshotter + VolumeSnapshotClass for the VM storage driver; KubeVirt feature gate `Snapshot` enabled; API `snapshot.kubevirt.io/v1beta1`
   - Snapshot schedules: CronJobs pull `ghcr.io/ianunruh/kmc:latest` by default (`KMC_SNAPSHOT_JOB_IMAGE`); kmc creates a ConfigMap + SA/Role + CronJob in the VM namespace that runs `scripts/snapshot-run.ts`
 - **Extra disks + hotplug** — secondary blank or existing DataVolumes (scsi, up to 8) on Launch VM or VM **Storage** tab; attach/detach by updating the VirtualMachine spec (`hotpluggable: true` disks/volumes). Live attach needs KubeVirt **`DeclarativeHotplugVolumes`** (do not also enable deprecated `HotplugVolumes`). Detach can keep or delete the DataVolume. Guests see unformatted block devices — format/mount inside the guest.
@@ -556,6 +557,10 @@ kubectl --context=homelab -n vm-images label pvc ubuntu-server-resolute-amd64-20
 
 ### User SSH keys
 
+Both **Create Dev Box** and **Launch VM** show the selected defaults in a live summary. Open **Customize** for placement, sizing, storage and advanced options. Under **SSH access**, choose a saved key, upload or paste a public key, or select a fingerprint from your signed-in GitHub account. Codex boxes also allow pairing later through **Access**.
+
+The GitHub option reads [public SSH keys](https://docs.github.com/en/rest/users/keys#list-public-keys-for-a-user) and checks your account ID and selection again at launch. It needs no repository permissions or GitHub App configuration. It copies one public key to cloud-init. Removing a key from GitHub later does not remove it from existing machines.
+
 Saved SSH **public** keys are stored as ConfigMaps in `kmc-system` on a single **settings cluster** (`settingsCluster` in `clusters.yaml`, or `KMC_SETTINGS_CLUSTER`, else the first registered cluster). In impersonate mode the platform SA writes these without user impersonation; kmc enforces ownership from the GitHub session.
 
 Apply the updated `deploy/impersonator/rbac.yaml` so SA `kmc` can manage ConfigMaps in `kmc-system` (Role `kmc-settings`). Manage keys at `/ssh-keys`; create VM can select a saved key or still accept a one-off paste.
@@ -605,6 +610,8 @@ pnpm test          # run console tests
 ### SSH terminal (browser shell)
 
 Interactive shell without guest passwords or pasting private keys into the browser:
+
+Codex Dev Boxes use a dedicated management key for each VM UID and pin the first host key seen through KubeVirt. The shared key below applies to other VMs.
 
 1. On first use, kmc creates Secret `kmc-system/kmc-console-ssh` on the **settings cluster** (Ed25519 keypair)
 2. VM / router create injects the **public** half into cloud-init `ssh_authorized_keys` next to the user’s key

@@ -92,6 +92,7 @@ export const KMC_LABEL_TEMPLATE = `${KMC_LABEL_NAMESPACE}/template`;
 export const KMC_DEVBOX_LABEL_SELECTOR = `${MANAGED_BY_LABEL}=${KMC_MANAGED_BY},${KMC_LABEL_RESOURCE}=${KMC_RESOURCE_DEVBOX}`;
 
 /** Optional git clone URL stamped on a Dev Box. */
+export const KMC_ANN_CODEX = `${KMC_LABEL_NAMESPACE}/codex-network`;
 export const KMC_ANN_REPO = `${KMC_LABEL_NAMESPACE}/repo`;
 /** Guest workspace path for VS Code / Cursor (e.g. /home/ubuntu/src/repo). */
 export const KMC_ANN_WORKSPACE_PATH = `${KMC_LABEL_NAMESPACE}/workspace-path`;
