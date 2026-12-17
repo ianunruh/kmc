@@ -46,8 +46,8 @@ Makefile
 
 ## Prerequisites
 
-- Node 22.22+ and pnpm 10 (console)
-- Go 1.24+ (controller; `GOTOOLCHAIN=auto` works with newer toolchains)
+- Node 22.22+ and pnpm 10 (the console image uses Node 24.24.0)
+- Go 1.26.12+ (`GOTOOLCHAIN=auto` selects Go 1.27.5 or newer for the controller)
 - Working `kubectl` against your clusters (OIDC/exec auth is fine for local console mode)
 
 Default clusters: `prod-sjc1`, `homelab`.
