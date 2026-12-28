@@ -234,11 +234,11 @@ export default function DevBoxesPage({ loaderData }: Route.ComponentProps) {
           emptyMessage="Create your first Dev Box to start a remote Codex project."
           headers={[
             "Name",
+            "Status",
             "Cluster",
             "Namespace",
             "Owner",
             "Template",
-            "Status",
             "Instance type",
             "Age",
             "",
@@ -248,6 +248,9 @@ export default function DevBoxesPage({ loaderData }: Route.ComponentProps) {
             <Table.Tr key={`${vm.cluster}/${vm.namespace}/${vm.name}`}>
               <Table.Td>
                 <ResourceLink to={vmPath(vm)}>{vm.name}</ResourceLink>
+              </Table.Td>
+              <Table.Td>
+                <StatusBadge status={vm.status} />
               </Table.Td>
               <Table.Td>
                 <ResourceLink to={devBoxesListPath({ cluster: vm.cluster })} dimmed>
@@ -284,9 +287,6 @@ export default function DevBoxesPage({ loaderData }: Route.ComponentProps) {
                     {vm.codexNetwork === "personal" ? "My Tailscale" : "KCloud Tailscale"}
                   </Text>
                 )}
-              </Table.Td>
-              <Table.Td>
-                <StatusBadge status={vm.status} />
               </Table.Td>
               <Table.Td>
                 <Text size="sm" c={vm.instanceType ? undefined : "dimmed"}>
