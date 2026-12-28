@@ -126,7 +126,7 @@ export default function DatabaseOverviewTab() {
         <ResourceTable
           isEmpty={!db.instanceNames || db.instanceNames.length === 0}
           emptyMessage="No instance names reported yet"
-          headers={["Pod", "Role", "Health"]}
+          headers={["Pod", "Health", "Role"]}
         >
           {(db.instanceNames ?? []).map((pod) => {
             const isPrimary = pod === db.currentPrimary;
@@ -135,6 +135,11 @@ export default function DatabaseOverviewTab() {
               <Table.Tr key={pod}>
                 <Table.Td>
                   <Code>{pod}</Code>
+                </Table.Td>
+                <Table.Td>
+                  <Badge size="sm" variant="light" color={healthy ? "teal" : "orange"}>
+                    {healthy ? "healthy" : "unknown"}
+                  </Badge>
                 </Table.Td>
                 <Table.Td>
                   {isPrimary ? (
@@ -146,11 +151,6 @@ export default function DatabaseOverviewTab() {
                       replica
                     </Badge>
                   )}
-                </Table.Td>
-                <Table.Td>
-                  <Badge size="sm" variant="light" color={healthy ? "teal" : "orange"}>
-                    {healthy ? "healthy" : "unknown"}
-                  </Badge>
                 </Table.Td>
               </Table.Tr>
             );

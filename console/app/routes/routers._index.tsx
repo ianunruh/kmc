@@ -237,11 +237,11 @@ export default function RoutersPage({ loaderData }: Route.ComponentProps) {
                 onChange={() => toggleAllVisible()}
               />,
               "Name",
+              "Agent",
               "Namespace",
               "Cluster",
               "VPCs",
               "Transit",
-              "Agent",
               "Age",
               "",
             ]}
@@ -260,6 +260,15 @@ export default function RoutersPage({ loaderData }: Route.ComponentProps) {
                   </Table.Td>
                   <Table.Td>
                     <ResourceLink to={routerPath(r)}>{r.name}</ResourceLink>
+                  </Table.Td>
+                  <Table.Td>
+                    {r.agentStatus ? (
+                      <StatusBadge status={r.agentStatus} />
+                    ) : (
+                      <Text size="sm" c="dimmed">
+                        —
+                      </Text>
+                    )}
                   </Table.Td>
                   <Table.Td>
                     <Text size="sm" c="dimmed">
@@ -314,15 +323,6 @@ export default function RoutersPage({ loaderData }: Route.ComponentProps) {
                           </ResourceLink>
                         ))}
                       </Group>
-                    )}
-                  </Table.Td>
-                  <Table.Td>
-                    {r.agentStatus ? (
-                      <StatusBadge status={r.agentStatus} />
-                    ) : (
-                      <Text size="sm" c="dimmed">
-                        —
-                      </Text>
                     )}
                   </Table.Td>
                   <Table.Td>

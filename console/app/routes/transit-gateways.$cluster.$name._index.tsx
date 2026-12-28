@@ -128,7 +128,7 @@ export default function TransitGatewayOverviewTab() {
         ) : (
           <ResourceTable
             isEmpty={false}
-            headers={["Name", "Router", "Address", "Prefixes", "Ready", "Message"]}
+            headers={["Name", "Ready", "Router", "Address", "Prefixes", "Message"]}
           >
             {tgw.attachments.map((att) => {
               const routerKey = `${att.routerNamespace}/${att.routerName}`;
@@ -142,6 +142,9 @@ export default function TransitGatewayOverviewTab() {
                     <Text size="sm" ff="monospace">
                       {att.name || "—"}
                     </Text>
+                  </Table.Td>
+                  <Table.Td>
+                    <StatusBadge status={att.ready ? "Ready" : "Pending"} />
                   </Table.Td>
                   <Table.Td>
                     {att.routerName ? (
@@ -188,9 +191,6 @@ export default function TransitGatewayOverviewTab() {
                         —
                       </Text>
                     )}
-                  </Table.Td>
-                  <Table.Td>
-                    <StatusBadge status={att.ready ? "Ready" : "Pending"} />
                   </Table.Td>
                   <Table.Td>
                     <ClampedText size="sm" c="dimmed" maw={320} lineClamp={2}>

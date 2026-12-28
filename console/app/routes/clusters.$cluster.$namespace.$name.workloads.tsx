@@ -174,7 +174,7 @@ export default function ClusterWorkloadsTab({ loaderData }: Route.ComponentProps
               : "No Deployments, StatefulSets, DaemonSets, Jobs, or CronJobs."
           }
           minWidth={880}
-          headers={["Name", "Kind", "Namespace", "Status", "Ready", "Age"]}
+          headers={["Name", "Status", "Kind", "Namespace", "Ready", "Age"]}
         >
           {filtered.map((w) => (
             <Table.Tr key={`${w.kind}/${w.namespace}/${w.name}`}>
@@ -192,13 +192,13 @@ export default function ClusterWorkloadsTab({ loaderData }: Route.ComponentProps
                 )}
               </Table.Td>
               <Table.Td>
+                <StatusBadge status={w.status} />
+              </Table.Td>
+              <Table.Td>
                 <Text size="sm">{w.kind}</Text>
               </Table.Td>
               <Table.Td>
                 <Text size="sm">{w.namespace}</Text>
-              </Table.Td>
-              <Table.Td>
-                <StatusBadge status={w.status} />
               </Table.Td>
               <Table.Td>
                 <Text size="sm">
@@ -220,7 +220,7 @@ export default function ClusterWorkloadsTab({ loaderData }: Route.ComponentProps
           <ResourceTable
             isEmpty={false}
             minWidth={800}
-            headers={["Name", "Namespace", "Phase", "Node", "Reason", "Age"]}
+            headers={["Name", "Phase", "Namespace", "Node", "Reason", "Age"]}
           >
             {filteredProblems.map((p) => (
               <Table.Tr key={`${p.namespace}/${p.name}`}>
@@ -233,10 +233,10 @@ export default function ClusterWorkloadsTab({ loaderData }: Route.ComponentProps
                   )}
                 </Table.Td>
                 <Table.Td>
-                  <Text size="sm">{p.namespace}</Text>
+                  <StatusBadge status={p.phase} />
                 </Table.Td>
                 <Table.Td>
-                  <StatusBadge status={p.phase} />
+                  <Text size="sm">{p.namespace}</Text>
                 </Table.Td>
                 <Table.Td>
                   <Text size="sm" c={p.nodeName ? undefined : "dimmed"}>

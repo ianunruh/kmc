@@ -220,8 +220,8 @@ export default function NamespacesPage({ loaderData }: Route.ComponentProps) {
                 onChange={() => toggleAllVisible()}
               />,
               "Name",
-              "Cluster",
               "Phase",
+              "Cluster",
               "Age",
               "",
             ]}
@@ -247,17 +247,17 @@ export default function NamespacesPage({ loaderData }: Route.ComponentProps) {
                     )}
                   </Table.Td>
                   <Table.Td>
-                    <ResourceLink to={namespacesListPath({ cluster: ns.cluster })} dimmed>
-                      {ns.cluster}
-                    </ResourceLink>
-                  </Table.Td>
-                  <Table.Td>
                     <Badge
                       variant="light"
                       color={ns.phase === "Active" ? "teal" : "gray"}
                     >
                       {ns.phase}
                     </Badge>
+                  </Table.Td>
+                  <Table.Td>
+                    <ResourceLink to={namespacesListPath({ cluster: ns.cluster })} dimmed>
+                      {ns.cluster}
+                    </ResourceLink>
                   </Table.Td>
                   <Table.Td>
                     <Tooltip label={ns.age ? formatDateTime(ns.age) : "unknown"}>

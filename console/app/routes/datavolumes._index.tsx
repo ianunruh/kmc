@@ -280,9 +280,9 @@ export default function DataVolumesPage({ loaderData }: Route.ComponentProps) {
                 onChange={() => toggleAllVisible()}
               />,
               "Name",
+              "Phase",
               "Cluster",
               "Namespace",
-              "Phase",
               "Size",
               "Source",
               "Age",
@@ -337,6 +337,17 @@ export default function DataVolumesPage({ loaderData }: Route.ComponentProps) {
                   </Table.Td>
                   <Table.Td>
                     <ResourceLink
+                      to={dataVolumesListPath({
+                        cluster: dv.cluster,
+                        phase: dv.phase,
+                      })}
+                      underline="never"
+                    >
+                      <StatusBadge status={dv.phase} />
+                    </ResourceLink>
+                  </Table.Td>
+                  <Table.Td>
+                    <ResourceLink
                       to={dataVolumesListPath({ cluster: dv.cluster })}
                       dimmed
                     >
@@ -352,17 +363,6 @@ export default function DataVolumesPage({ loaderData }: Route.ComponentProps) {
                       dimmed
                     >
                       {dv.namespace}
-                    </ResourceLink>
-                  </Table.Td>
-                  <Table.Td>
-                    <ResourceLink
-                      to={dataVolumesListPath({
-                        cluster: dv.cluster,
-                        phase: dv.phase,
-                      })}
-                      underline="never"
-                    >
-                      <StatusBadge status={dv.phase} />
                     </ResourceLink>
                   </Table.Td>
                   <Table.Td>

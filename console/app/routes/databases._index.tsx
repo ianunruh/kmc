@@ -272,9 +272,9 @@ export default function DatabasesPage({ loaderData }: Route.ComponentProps) {
                 onChange={() => toggleAllVisible()}
               />,
               "Name",
+              "Status",
               "Cluster",
               "Namespace",
-              "Status",
               "Instances",
               "Postgres",
               "Storage",
@@ -310,22 +310,6 @@ export default function DatabasesPage({ loaderData }: Route.ComponentProps) {
                     ) : null}
                   </Table.Td>
                   <Table.Td>
-                    <ResourceLink to={databasesListPath({ cluster: db.cluster })} dimmed>
-                      {db.cluster}
-                    </ResourceLink>
-                  </Table.Td>
-                  <Table.Td>
-                    <ResourceLink
-                      to={databasesListPath({
-                        cluster: db.cluster,
-                        namespace: db.namespace,
-                      })}
-                      dimmed
-                    >
-                      {db.namespace}
-                    </ResourceLink>
-                  </Table.Td>
-                  <Table.Td>
                     <ResourceLink
                       to={databasesListPath({
                         cluster: db.cluster,
@@ -340,6 +324,22 @@ export default function DatabasesPage({ loaderData }: Route.ComponentProps) {
                         {db.phase}
                       </Text>
                     ) : null}
+                  </Table.Td>
+                  <Table.Td>
+                    <ResourceLink to={databasesListPath({ cluster: db.cluster })} dimmed>
+                      {db.cluster}
+                    </ResourceLink>
+                  </Table.Td>
+                  <Table.Td>
+                    <ResourceLink
+                      to={databasesListPath({
+                        cluster: db.cluster,
+                        namespace: db.namespace,
+                      })}
+                      dimmed
+                    >
+                      {db.namespace}
+                    </ResourceLink>
                   </Table.Td>
                   <Table.Td>
                     <Text size="sm">

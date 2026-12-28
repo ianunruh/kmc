@@ -26,8 +26,8 @@ export default function ClusterMachinesTab() {
         minWidth={960}
         headers={[
           "Name",
-          "Role",
           "Phase",
+          "Role",
           "Version",
           "Size",
           "VM",
@@ -42,6 +42,9 @@ export default function ClusterMachinesTab() {
               <Text size="sm">{m.name}</Text>
             </Table.Td>
             <Table.Td>
+              <StatusBadge status={m.phase} />
+            </Table.Td>
+            <Table.Td>
               <Badge
                 size="sm"
                 variant="light"
@@ -54,9 +57,6 @@ export default function ClusterMachinesTab() {
                   {m.deploymentName}
                 </Text>
               )}
-            </Table.Td>
-            <Table.Td>
-              <StatusBadge status={m.phase} />
             </Table.Td>
             <Table.Td>
               <Text size="sm" ff="monospace" c={m.version ? undefined : "dimmed"}>

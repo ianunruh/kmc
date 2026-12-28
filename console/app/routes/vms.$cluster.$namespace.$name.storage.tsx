@@ -451,12 +451,12 @@ export default function VmStorageTab({ loaderData }: Route.ComponentProps) {
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th>Name</Table.Th>
+                  <Table.Th>Phase</Table.Th>
                   <Table.Th>Kind</Table.Th>
                   <Table.Th>Detail</Table.Th>
                   <Table.Th>Size</Table.Th>
                   <Table.Th>Storage class</Table.Th>
                   <Table.Th>Bus</Table.Th>
-                  <Table.Th>Phase</Table.Th>
                   <Table.Th />
                 </Table.Tr>
               </Table.Thead>
@@ -483,6 +483,15 @@ export default function VmStorageTab({ loaderData }: Route.ComponentProps) {
                         ) : null}
                       </Table.Td>
                       <Table.Td>
+                        {vol.volumePhase ? (
+                          <StatusBadge status={vol.volumePhase} />
+                        ) : (
+                          <Text size="sm" c="dimmed">
+                            —
+                          </Text>
+                        )}
+                      </Table.Td>
+                      <Table.Td>
                         {href ? (
                           <ResourceLink to={href} dimmed>
                             {vol.kind}
@@ -499,15 +508,6 @@ export default function VmStorageTab({ loaderData }: Route.ComponentProps) {
                       <Table.Td>{vol.size ?? "—"}</Table.Td>
                       <Table.Td>{vol.storageClass ?? "—"}</Table.Td>
                       <Table.Td>{vol.diskBus ?? "—"}</Table.Td>
-                      <Table.Td>
-                        {vol.volumePhase ? (
-                          <StatusBadge status={vol.volumePhase} />
-                        ) : (
-                          <Text size="sm" c="dimmed">
-                            —
-                          </Text>
-                        )}
-                      </Table.Td>
                       <Table.Td>
                         {vol.canDetach ? (
                           <Button
@@ -763,8 +763,8 @@ export default function VmStorageTab({ loaderData }: Route.ComponentProps) {
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th>Name</Table.Th>
-                  <Table.Th>Source</Table.Th>
                   <Table.Th>Status</Table.Th>
+                  <Table.Th>Source</Table.Th>
                   <Table.Th>Ready</Table.Th>
                   <Table.Th>Notes</Table.Th>
                   <Table.Th>Age</Table.Th>
@@ -783,6 +783,9 @@ export default function VmStorageTab({ loaderData }: Route.ComponentProps) {
                       ) : null}
                     </Table.Td>
                     <Table.Td>
+                      <StatusBadge status={snap.phase} />
+                    </Table.Td>
+                    <Table.Td>
                       <Badge
                         size="sm"
                         variant="light"
@@ -796,9 +799,6 @@ export default function VmStorageTab({ loaderData }: Route.ComponentProps) {
                           ? "automatic"
                           : "manual"}
                       </Badge>
-                    </Table.Td>
-                    <Table.Td>
-                      <StatusBadge status={snap.phase} />
                     </Table.Td>
                     <Table.Td>
                       <Badge

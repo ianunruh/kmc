@@ -268,9 +268,9 @@ export default function ObjectStoragePage({ loaderData }: Route.ComponentProps) 
                 onChange={() => toggleAllVisible()}
               />,
               "Name",
+              "Status",
               "Cluster",
               "Namespace",
-              "Status",
               "Bucket",
               "Storage class",
               "Age",
@@ -306,6 +306,17 @@ export default function ObjectStoragePage({ loaderData }: Route.ComponentProps) 
                   </Table.Td>
                   <Table.Td>
                     <ResourceLink
+                      to={objectStorageListPath({
+                        cluster: b.cluster,
+                        status: b.status,
+                      })}
+                      underline="never"
+                    >
+                      <StatusBadge status={b.status} />
+                    </ResourceLink>
+                  </Table.Td>
+                  <Table.Td>
+                    <ResourceLink
                       to={objectStorageListPath({ cluster: b.cluster })}
                       dimmed
                     >
@@ -321,17 +332,6 @@ export default function ObjectStoragePage({ loaderData }: Route.ComponentProps) 
                       dimmed
                     >
                       {b.namespace}
-                    </ResourceLink>
-                  </Table.Td>
-                  <Table.Td>
-                    <ResourceLink
-                      to={objectStorageListPath({
-                        cluster: b.cluster,
-                        status: b.status,
-                      })}
-                      underline="never"
-                    >
-                      <StatusBadge status={b.status} />
                     </ResourceLink>
                   </Table.Td>
                   <Table.Td>

@@ -251,8 +251,8 @@ export default function ImagesPage({ loaderData }: Route.ComponentProps) {
                 onChange={() => toggleAllVisible()}
               />,
               "Name",
-              "Cluster",
               "Phase",
+              "Cluster",
               "Size",
               "Preference",
               "Source",
@@ -282,11 +282,6 @@ export default function ImagesPage({ loaderData }: Route.ComponentProps) {
                     )}
                   </Table.Td>
                   <Table.Td>
-                    <ResourceLink to={imagesListPath({ cluster: img.cluster })} dimmed>
-                      {img.cluster}
-                    </ResourceLink>
-                  </Table.Td>
-                  <Table.Td>
                     <ResourceLink
                       to={imagesListPath({
                         cluster: img.cluster,
@@ -295,6 +290,11 @@ export default function ImagesPage({ loaderData }: Route.ComponentProps) {
                       underline="never"
                     >
                       <StatusBadge status={img.phase} />
+                    </ResourceLink>
+                  </Table.Td>
+                  <Table.Td>
+                    <ResourceLink to={imagesListPath({ cluster: img.cluster })} dimmed>
+                      {img.cluster}
                     </ResourceLink>
                   </Table.Td>
                   <Table.Td>

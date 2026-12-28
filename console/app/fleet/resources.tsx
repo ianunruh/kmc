@@ -606,7 +606,7 @@ export function Ownership({ scope }: { scope: Scope }) {
         footer="Ownership uses kmc.ianunruh.com/owner. A namespace or controller name alone does not establish an owner."
       >
         <Grid
-          head={["VM", "Namespace", "Owner", "Status"]}
+          head={["VM", "Status", "Namespace", "Owner"]}
           rows={scopedVMs.map(({ c, v }) => [
             <>
               <Link className="fl-link" to={vmPath(c.id, v)}>
@@ -614,9 +614,9 @@ export function Ownership({ scope }: { scope: Scope }) {
               </Link>
               <small>{c.id}</small>
             </>,
+            v.status,
             v.namespace,
             v.owner ?? "Unassigned",
-            v.status,
           ])}
         />
       </Panel>
