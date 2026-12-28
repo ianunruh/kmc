@@ -36,10 +36,12 @@ export function CopyButton({
   value,
   label = "Copy",
   size = "sm",
+  onCopy,
 }: {
   value: string;
   label?: string;
   size?: "xs" | "sm" | "md";
+  onCopy?: () => void;
 }) {
   const [copied, setCopied] = useState(false);
   const text = value.trim();
@@ -59,6 +61,7 @@ export function CopyButton({
             if (!ok) return;
             setCopied(true);
             window.setTimeout(() => setCopied(false), 1500);
+            onCopy?.();
           });
         }}
       >
