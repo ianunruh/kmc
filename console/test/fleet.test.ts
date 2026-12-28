@@ -249,6 +249,86 @@ void test("same-name workers in different clusters stay distinct and missing sam
   assert.deepEqual(points.slice(0, 4), [null, 2, null, null]);
 });
 
+void test("Overview and Network choose bond0 before ens18 for each worker and direction", () => {
+  const c = emptyCluster("a", 0);
+  const control = node("cp");
+  control.metadata.labels!["node-role.kubernetes.io/control-plane"] = "";
+  project(c, { Nodes: [control, node("compute.1"), node("compute2")] });
+  const { range } = metricQueries(c, "Network");
+  const overview = metricQueries(c, "Overview").range;
+  for (const [metric, direction] of [
+    ["rx", "receive"],
+    ["tx", "transmit"],
+  ] as const) {
+    const expr = range[metric]!;
+    assert.equal(expr, overview[metric]);
+    assert.doesNotMatch(expr, /bytes_physical/);
+    assert.match(expr, /\* 8 \/ 1e6$/);
+    const branches = expr.split(" or on(nodename) ");
+    assert.equal(branches.length, 2);
+    for (const [i, device] of ["bond0", "ens18"].entries()) {
+      const branch = branches[i];
+      assert(
+        branch.includes(
+          `max by(nodename) (rate(node_network_${direction}_bytes_total{job="node-exporter",device="${device}"}[5m])`,
+        ),
+      );
+      assert(
+        branch.includes(
+          'node_uname_info{job="node-exporter",nodename=~"compute\\\\.1|compute2"}',
+        ),
+      );
+    }
+  }
+});
+
+void test("worker uplinks retain idle workers and exclude missing exporters from traffic totals", async (t) => {
+  const c = emptyCluster("a", 0);
+  c.sources.Nodes = "ok";
+  project(c, { Nodes: [node("host"), node("vm"), node("offline")] });
+  const end = 21600;
+  const { range } = metricQueries(c, "Network");
+  t.mock.method(globalThis, "fetch", async (input: URL) => {
+    const query = input.searchParams.get("query");
+    const result =
+      query === range.rx || query === range.tx
+        ? [
+            {
+              metric: { nodename: "host" },
+              values: [
+                [end - 300, "90"],
+                [end, query === range.rx ? "80" : "10"],
+              ],
+            },
+            {
+              metric: { nodename: "vm" },
+              values: [[end, query === range.rx ? "0" : "15"]],
+            },
+          ]
+        : [];
+    return Response.json({ status: "success", data: { result } });
+  });
+  const result = await loadMetrics(
+    structuredClone(c),
+    { url: "https://example.invalid" },
+    "6h",
+    end,
+    {
+      identity: "test-uplinks",
+      complete: Promise.resolve(c),
+      view: "Network",
+    },
+  );
+  const stats = summarize([result]);
+  assert.equal(stats.reporting, 2);
+  assert.equal(stats.reading("rx"), 80);
+  assert.equal(stats.reading("tx"), 25);
+  assert.equal(result.history.rx?.at(-2), null);
+  assert.equal(result.workers[1].rx, 0);
+  assert.equal(result.workers[2].rx, undefined);
+  assert.equal(result.workers[2].tx, undefined);
+});
+
 void test("two alert names for one failed bond merge without hiding a second node", () => {
   const c = emptyCluster("a", 0);
   project(c, { Nodes: [node()] });

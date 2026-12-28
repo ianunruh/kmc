@@ -141,7 +141,7 @@ function Coverage({ clusters }: { clusters: Cluster[] }) {
       ))}
       <small>
         Totals cover connected clusters. Cards with partial readings show their scope. A
-        dash indicates missing data. Worker traffic covers reporting nodes only.
+        dash indicates missing data. Uplink traffic covers reporting workers only.
         Prometheus requires cluster-wide pod visibility and monitoring proxy access.
       </small>
     </details>

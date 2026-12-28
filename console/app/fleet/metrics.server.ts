@@ -88,7 +88,14 @@ export function metricQueries(c: Cluster, view?: Tab) {
   const cpu =
     "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m" + match;
   const ram = "node_namespace_pod_container:container_memory_working_set_bytes" + match;
-  const net = ` * on(instance) group_left(nodename) node_uname_info{nodename=~${names}}`;
+  const net = ` * on(instance) group_left(nodename) max by(instance,nodename) (node_uname_info{job="node-exporter",nodename=~${names}})`;
+  // The "physical" recording rules also count bond members, bridges and Calico
+  // devices. Select one uplink per worker, preferring the bond even when idle.
+  function uplink(direction: "receive" | "transmit") {
+    const rate = (device: "bond0" | "ens18") =>
+      `max by(nodename) (rate(node_network_${direction}_bytes_total{job="node-exporter",device="${device}"}[5m])${net})`;
+    return `(${rate("bond0")} or on(nodename) ${rate("ens18")}) * 8 / 1e6`;
+  }
   const range: Partial<Record<Metric, string>> = {
     raw: "max(ceph_cluster_total_used_raw_bytes) / 1099511627776",
   };
@@ -106,8 +113,8 @@ export function metricQueries(c: Cluster, view?: Tab) {
     range.ram = `sum by(node) (${ram}) / 1073741824`;
     range.cpuReq = `sum by(node) (cluster:namespace:pod_cpu:active:kube_pod_container_resource_requests{${worker}})`;
     range.ramReq = `sum by(node) (cluster:namespace:pod_memory:active:kube_pod_container_resource_requests{${worker}}) / 1073741824`;
-    range.rx = `sum by(nodename) (instance:node_network_receive_bytes_physical:rate5m${net}) * 8 / 1e6`;
-    range.tx = `sum by(nodename) (instance:node_network_transmit_bytes_physical:rate5m${net}) * 8 / 1e6`;
+    range.rx = uplink("receive");
+    range.tx = uplink("transmit");
     instant.Bonds = `max by (nodename,master,stat,instance) (label_replace({__name__=~"node_bonding_active|node_bonding_slaves"},"stat","$1","__name__","(.*)")${net})`;
     instant.NamespaceCPU = `sum by(namespace) (${cpu})`;
     instant.NamespaceRAM = `sum by(namespace) (${ram}) / 1073741824`;

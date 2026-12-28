@@ -30,9 +30,12 @@ history loads on Storage.
   filesystem use. The PVC chart follows the fullest currently measured claim
   per cluster for the entire window. Raw growth is relative to the first
   available sample in each series.
-- **Network** sums worker physical receive and transmit rates separately.
-  Check worker coverage before comparing clusters. Internal traffic can
-  appear at both ends of a connection.
+- **Network** shows five-minute receive and transmit rates in Mb/s. For each
+  worker, Fleet uses the node-exporter counters for `bond0` when available
+  and falls back to `ens18` on VM workers. Other interfaces, including bond
+  members, bridges, VLANs and pod interfaces, are excluded. Workers without
+  either uplink show missing coverage. Internal traffic such as Ceph can
+  appear as transmit on one worker and receive on another.
 - **Ownership** keeps namespaces distinct by cluster and reads
   `kmc.ianunruh.com/owner` from namespaces and VMs. Controller references
   group pod symptoms under workloads. They do not identify a person.

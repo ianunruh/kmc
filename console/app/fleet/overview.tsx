@@ -100,7 +100,7 @@ export function Usage({
     {
       key: "rx",
       group: network,
-      label: "Network",
+      label: "Worker uplinks",
       icon: IconArrowsDownUp,
       color: "cyan",
       value: (
@@ -249,7 +249,7 @@ export function Overview({ scope }: { scope: Scope }) {
               {s.workers.filter((n) => n.kvm).length} KVM hosts
             </span>
             <span>
-              {s.reporting}/{s.workers.length} workers reporting traffic
+              {s.reporting}/{s.workers.length} workers reporting uplink traffic
             </span>
           </>
         }
@@ -261,7 +261,7 @@ export function Overview({ scope }: { scope: Scope }) {
             "CPU",
             "Memory",
             "Ceph raw",
-            "RX / TX (Mb/s)",
+            "Uplink RX / TX (Mb/s)",
             "Review",
           ]}
           rows={clusters.map((c) => {

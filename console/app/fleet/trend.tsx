@@ -14,8 +14,8 @@ const names: Record<Metric, string> = {
   ram: "Memory working set",
   cpuReq: "CPU requests",
   ramReq: "Memory requests",
-  rx: "Worker traffic",
-  tx: "Worker traffic",
+  rx: "Worker uplink traffic",
+  tx: "Worker uplink traffic",
   raw: "Ceph raw growth",
   volume: "Fullest filesystems",
 };

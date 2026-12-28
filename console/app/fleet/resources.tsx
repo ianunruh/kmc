@@ -364,6 +364,7 @@ export function Storage({ scope }: { scope: Scope }) {
 export function Network({ scope }: { scope: Scope }) {
   const { stats: s } = scope;
   const traffic = reportingScope(s, "rx");
+  const missing = s.workers.length - s.reporting;
   const bonds = s.workers.flatMap((n) => n.bonds),
     bad = bonds.filter((b) => b.active < b.total);
   return (
@@ -375,11 +376,7 @@ export function Network({ scope }: { scope: Scope }) {
             fmt(traffic.reading("rx"), 0) + " Mb/s",
             pair(s.reporting, s.workers.length) + " workers reporting",
           ],
-          [
-            "Outbound",
-            fmt(traffic.reading("tx"), 0) + " Mb/s",
-            "Physical interfaces · 5m",
-          ],
+          ["Outbound", fmt(traffic.reading("tx"), 0) + " Mb/s", "Worker uplinks · 5m"],
           [
             "Load balancers",
             pair(s.count("Services", "assigned"), s.count("Services", "lb")),
@@ -401,7 +398,7 @@ export function Network({ scope }: { scope: Scope }) {
               Review ↗
             </button>
           }
-          footer="Rates include internal traffic. Missing samples are excluded."
+          footer="Rates include internal traffic. Each worker contributes bond0 or, if unavailable, ens18."
         >
           <div className="fl-pad fl-form">
             <div className="fl-line">
@@ -423,7 +420,7 @@ export function Network({ scope }: { scope: Scope }) {
               ),
             )}
             <small>
-              {s.workers.length - s.reporting} workers missing physical traffic samples.
+              {missing} worker{missing === 1 ? "" : "s"} missing uplink samples.
             </small>
           </div>
         </Panel>
@@ -465,7 +462,7 @@ export function Network({ scope }: { scope: Scope }) {
           ])}
         />
       </Panel>
-      <Panel title="Worker links">
+      <Panel title="Worker uplinks">
         <Grid
           head={["Worker", "Bond members", "In · Mb/s", "Out · Mb/s", "Coverage"]}
           rows={s.online.flatMap((c) =>
