@@ -55,9 +55,35 @@ void test("the VM overview only queries CPU and memory and returns the last vali
   assert.equal(snapshot.current.cpuCores, 0);
   assert.equal(snapshot.current.memoryUsedBytes, undefined);
   assert.equal(snapshot.current.memoryResidentBytes, 256);
-  assert.deepEqual(snapshot.charts, { cpu: [], memory: [], network: [], disk: [] });
+  assert.deepEqual(snapshot.charts.cpu[0]?.points, [
+    { t: 0, v: 0.5 },
+    { t: 15, v: 0 },
+  ]);
+  assert.equal(snapshot.charts.memory[0]?.id, "resident");
+  assert.deepEqual(snapshot.charts.memory[0]?.points, [
+    { t: 0, v: 128 },
+    { t: 15, v: 256 },
+  ]);
+  assert.deepEqual(snapshot.charts.network, []);
+  assert.deepEqual(snapshot.charts.disk, []);
   assert.equal(queries.length, 3);
   assert.ok(queries.every((q) => /cpu_usage|memory_used|memory_resident/.test(q)));
+});
+
+void test("the overview uses only the sparkline that matches the memory reading", async (t) => {
+  mockMetrics(t, (query) => {
+    if (query.includes("cpu_usage")) return new Error("CPU unavailable");
+    if (query.includes("memory_resident")) return ["128", "256"];
+    return ["32", "0"];
+  });
+  const snapshot = await getVmMetrics({ ...vm, summaryOnly: true });
+  assert.equal(snapshot.current.memoryUsedBytes, 0);
+  assert.deepEqual(snapshot.charts.cpu, []);
+  assert.deepEqual(
+    snapshot.charts.memory.map((s) => s.id),
+    ["used"],
+  );
+  assert.equal(snapshot.charts.memory[0]?.points.at(-1)?.v, 0);
 });
 
 void test("VM charts keep available series when other metrics fail or have no samples", async (t) => {

@@ -129,8 +129,16 @@ export async function getVmMetrics(opts: {
       memoryUsedBytes: lastValue(memUsed),
       memoryResidentBytes: lastValue(memResident),
     };
+    const cpu = cpuPoints.length ? [{ id: "cpu", label: "CPU", points: cpuPoints }] : [];
+    const memory = [
+      { id: "used", label: "Used", points: memUsed },
+      { id: "resident", label: "Resident", points: memResident },
+    ].filter((series) => series.points.length);
     if (opts.summaryOnly) {
-      base.empty = !cpuPoints.length && !memUsed.length && !memResident.length;
+      // Match usageLabels' used → resident fallback using the samples already fetched.
+      base.charts.cpu = cpu;
+      base.charts.memory = memory.slice(0, 1);
+      base.empty = !cpu.length && !memory.length;
       return base;
     }
 
@@ -162,10 +170,9 @@ export async function getVmMetrics(opts: {
       node,
     };
     base.charts = {
-      cpu: cpuPoints.length ? [{ id: "cpu", label: "CPU", points: cpuPoints }] : [],
+      cpu,
       memory: [
-        { id: "used", label: "Used", points: memUsed },
-        { id: "resident", label: "Resident", points: memResident },
+        ...memory,
         { id: "available", label: "Available", points: memAvailable },
         { id: "domain", label: "Domain", points: memDomain },
       ].filter((s) => s.points.length > 0),

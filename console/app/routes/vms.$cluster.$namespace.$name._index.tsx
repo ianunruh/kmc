@@ -1,25 +1,17 @@
-import { Button, Grid, Group, SimpleGrid, Stack, Text } from "@mantine/core";
-import { IconBrandVscode, IconCode, IconExternalLink } from "@tabler/icons-react";
+import { Stack } from "@mantine/core";
+import { DetailSection } from "~/ui";
 import { data } from "react-router";
 import type { Route } from "./+types/vms.$cluster.$namespace.$name._index";
-import {
-  CopyableBlock,
-  CopyableValue,
-  CopyButton,
-  DetailField,
-  DetailSection,
-} from "~/ui";
 import {
   KMC_ANN_CODEX,
   KMC_ANN_REPO,
   KMC_ANN_WORKSPACE_PATH,
   KMC_RESOURCE_DEVBOX,
 } from "~/lib/k8s/constants";
-import { firstIpv4 } from "~/lib/ipam/cidr";
 import { getConsoleSshUser } from "~/vms/console-ssh-key.server";
 import { loadDevBoxAccess } from "~/devboxes/access.server";
 import { useVmDetail } from "~/vms/vm-detail-shared";
-import { MetricValue, usageLabels, useVmMetrics } from "~/vms/vm-metrics";
+import { VmOverview } from "~/vms/vm-overview";
 import { DEVBOX_TEMPLATES, type DevBoxTemplateId } from "~/devboxes/options";
 
 import {
@@ -41,8 +33,13 @@ import {
 } from "~/devboxes/git-broker.server";
 import { publicKeyLine } from "~/ssh-keys/public-key.server";
 import { prepareGit, setupOperation } from "~/devboxes/setup.server";
-import { setupActions, sshAlias, sshConfig as configForHost } from "~/devboxes/codex";
-import { CodexSetup, DesktopSetup, type SetupResult } from "~/devboxes/codex-setup";
+import { setupActions, sshAlias } from "~/devboxes/codex";
+import {
+  CodexSetup,
+  DesktopSetup,
+  type SetupResult,
+  type BoxConnection,
+} from "~/devboxes/codex-setup";
 
 export async function action({ request, params }: Route.ActionArgs) {
   const respond = (result: SetupResult | PickerResult) =>
@@ -173,69 +170,6 @@ export async function loader({ params, request }: Route.LoaderArgs) {
   };
 }
 
-/** Remote-SSH URI with user@host so no SSH config Host entry is required. */
-function sshRemoteOpenUri(
-  app: "vscode" | "cursor",
-  user: string,
-  host: string,
-  folder: string,
-): string {
-  const path = folder.startsWith("/") ? folder : `/${folder}`;
-  return `${app}://vscode-remote/ssh-remote+${user}@${host}${path}`;
-}
-
-function VmSummaryCards({ sshUser }: { sshUser: string }) {
-  const { vm } = useVmDetail();
-  const { data } = useVmMetrics("summary");
-  const { cpu, memory } = usageLabels(data?.current ?? {});
-  const ipv4 = vm.ipv4Address ?? firstIpv4(vm.allocatedIpv4?.split(","));
-
-  return (
-    <Grid gap="md" styles={{ col: { display: "grid" } }}>
-      <Grid.Col span={{ base: 12, md: cpu || memory ? 5 : 12 }}>
-        <DetailSection
-          title="Connection Details"
-          actions={
-            <Text size="xs" c="dimmed">
-              {ipv4 && !vm.ipv4Address ? "Allocated IPv4" : "IPv4"}
-            </Text>
-          }
-        >
-          {ipv4 ? (
-            <Stack gap="xs">
-              <Group gap="xs" wrap="nowrap">
-                <Text size="lg" fw={600} ff="monospace">
-                  {ipv4}
-                </Text>
-                <CopyButton value={ipv4} label="Copy IPv4 address" size="sm" />
-              </Group>
-              <CopyableValue value={`ssh ${sshUser}@${ipv4}`} label="Copy SSH command" />
-            </Stack>
-          ) : (
-            <Text size="sm" c="dimmed">
-              No address reported
-            </Text>
-          )}
-        </DetailSection>
-      </Grid.Col>
-      {cpu && (
-        <Grid.Col span="auto">
-          <DetailSection title="CPU">
-            <MetricValue value={cpu} />
-          </DetailSection>
-        </Grid.Col>
-      )}
-      {memory && (
-        <Grid.Col span="auto">
-          <DetailSection title="Memory">
-            <MetricValue value={memory} />
-          </DetailSection>
-        </Grid.Col>
-      )}
-    </Grid>
-  );
-}
-
 export default function VmOverviewTab({ loaderData }: Route.ComponentProps) {
   const { vm } = useVmDetail();
   const { access, sshUser } = loaderData;
@@ -248,131 +182,60 @@ export default function VmOverviewTab({ loaderData }: Route.ComponentProps) {
   const hostAlias = isDevBox && vm.uid ? sshAlias(vm.name, vm.uid) : `kmc-${vm.name}`;
   const accessIp = access.accessIpv4;
 
-  const sshConfig = accessIp ? configForHost(hostAlias, accessIp, sshUser) : "";
-  const vscodeUri = accessIp
-    ? sshRemoteOpenUri("vscode", sshUser, accessIp, workspace)
-    : "";
-  const cursorUri = accessIp
-    ? sshRemoteOpenUri("cursor", sshUser, accessIp, workspace)
-    : "";
+  const personal = network === "personal";
+  function renderOverview(connection: BoxConnection) {
+    return (
+      <VmOverview
+        address={connection.address}
+        workspace={connection.workspace ?? workspace}
+        tailscaleSetup={connection.tailscaleSetup}
+        user={sshUser}
+        alias={hostAlias}
+        personal={personal}
+        devBox={isDevBox}
+        browserIde={codeServer}
+        ideUrl={
+          access.ideHost && access.envoyConfigured
+            ? `https://${access.ideHost}`
+            : undefined
+        }
+      />
+    );
+  }
 
-  const ideHost = codeServer ? access.ideHost : undefined;
-  const ideUrl = ideHost && access.envoyConfigured ? `https://${ideHost}` : undefined;
+  if (network && vm.uid) {
+    return (
+      <CodexSetup
+        key={vm.uid}
+        uid={vm.uid}
+        github={loaderData.github}
+        alias={hostAlias}
+        user={sshUser}
+        personal={personal}
+        vip={accessIp}
+        ready={vm.ready}
+        stopped={vm.status === "Stopped" || vm.status === "Paused"}
+        repo={vm.annotations[KMC_ANN_REPO]}
+        workspace={workspace}
+        renderOverview={renderOverview}
+      />
+    );
+  }
 
+  const address = personal ? undefined : accessIp;
   return (
     <Stack gap="md">
-      <VmSummaryCards sshUser={sshUser} />
-      {network && vm.uid ? (
-        <CodexSetup
-          key={vm.uid}
-          uid={vm.uid}
-          github={loaderData.github}
-          alias={hostAlias}
-          user={sshUser}
-          personal={network === "personal"}
-          vip={accessIp}
-          ready={vm.ready}
-          stopped={vm.status === "Stopped" || vm.status === "Paused"}
-          repo={vm.annotations[KMC_ANN_REPO]}
-        />
-      ) : isDevBox && accessIp ? (
-        <DetailSection title="Open an existing Codex project">
+      {renderOverview({ address })}
+      {isDevBox && address && (
+        <DetailSection title="Connect to Codex">
           <DesktopSetup
             user={sshUser}
             alias={hostAlias}
-            address={accessIp}
+            address={address}
             workspace={workspace}
           />
         </DetailSection>
-      ) : null}
-      {codeServer ? (
-        <DetailSection title="Browser IDE">
-          {ideUrl ? (
-            <Stack gap="sm">
-              <Text size="sm" c="dimmed">
-                Opens in the browser. You’ll sign in with your KCloud account.
-              </Text>
-              <Group gap="sm">
-                <Button
-                  component="a"
-                  href={ideUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  variant="filled"
-                  leftSection={<IconExternalLink size={16} />}
-                >
-                  Open in browser
-                </Button>
-              </Group>
-              <DetailField label="URL" value={<CopyableValue value={ideUrl} />} />
-            </Stack>
-          ) : (
-            <Text size="sm" c="dimmed">
-              Browser IDE isn’t published on this cluster.
-            </Text>
-          )}
-        </DetailSection>
-      ) : null}
-
-      {network !== "personal" && (isDevBox || accessIp) ? (
-        <DetailSection title="Tailscale">
-          <Stack gap="sm">
-            <Text size="sm" c="dimmed">
-              Connect to KCloud Tailscale, then open the workspace in your editor.
-            </Text>
-            {accessIp ? (
-              <>
-                <Text size="xs" c="dimmed">
-                  Opens {workspace}
-                </Text>
-                <Group gap="sm">
-                  <Button
-                    component="a"
-                    href={vscodeUri}
-                    variant="filled"
-                    leftSection={<IconBrandVscode size={16} />}
-                  >
-                    Open in VS Code
-                  </Button>
-                  <Button
-                    component="a"
-                    href={cursorUri}
-                    variant="filled"
-                    leftSection={<IconCode size={16} />}
-                  >
-                    Open in Cursor
-                  </Button>
-                </Group>
-                <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
-                  <DetailField
-                    label="SSH"
-                    value={<CopyableValue value={`ssh ${sshUser}@${accessIp}`} />}
-                  />
-                  <DetailField
-                    label="Address"
-                    value={<CopyableValue value={accessIp} />}
-                  />
-                </SimpleGrid>
-              </>
-            ) : (
-              <Text size="sm" c="dimmed">
-                SSH address isn’t ready yet.
-              </Text>
-            )}
-          </Stack>
-        </DetailSection>
-      ) : null}
-
-      {!isDevBox && accessIp ? (
-        <DetailSection title="SSH config">
-          <Stack gap="sm">
-            <Text size="sm" c="dimmed">
-              Optional. Add this if you want a named host in your SSH config.
-            </Text>
-            <CopyableBlock value={sshConfig} />
-          </Stack>
-        </DetailSection>
-      ) : null}
+      )}
     </Stack>
   );
 }

@@ -148,8 +148,8 @@ export function SshAccess({ access }: { access: LaunchKey }) {
       )}
       {mode === "later" && (
         <Text size="sm" c="dimmed">
-          After creation, open <strong>Overview → Set up this computer</strong>. Desktop
-          Codex can help create a key and add the SSH connection.
+          After creation, open <strong>Overview → Set up on this computer</strong>.
+          Desktop Codex can help create a key and add the SSH connection.
         </Text>
       )}
       {mode === "saved" && (

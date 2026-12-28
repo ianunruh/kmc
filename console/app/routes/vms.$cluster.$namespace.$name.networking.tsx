@@ -63,6 +63,8 @@ import {
   listPortForwardsForVm,
 } from "~/vpcs/vpcs.server";
 import { getVm } from "~/vms/vms.server";
+import { loadDevBoxAccess } from "~/devboxes/access.server";
+import { KMC_RESOURCE_DEVBOX } from "~/lib/k8s/constants";
 import { addressFromIpv4Annotation } from "~/lib/ipam/cidr";
 import { useRefresh } from "~/lib/refresh";
 import { useFetcherResult } from "~/lib/use-fetcher-result";
@@ -76,6 +78,12 @@ export async function loader({ params }: Route.LoaderArgs) {
 
   // Parent layout also loads the VM; re-fetch for FIP matching + VPC prefill.
   const vm = await getVm(cluster, namespace, name);
+  // Dev Box SSH services have their own resource label and lifecycle. Keep
+  // them separate from user-managed load balancers and their delete actions.
+  const access =
+    vm.resource === KMC_RESOURCE_DEVBOX
+      ? await loadDevBoxAccess(cluster, namespace, name)
+      : undefined;
   const privateAddrs = (vm.allocatedIpv4 ?? "")
     .split(",")
     .map((p) => addressFromIpv4Annotation(p.trim()) ?? p.trim())
@@ -115,6 +123,7 @@ export async function loader({ params }: Route.LoaderArgs) {
 
   return {
     floatingIps,
+    access,
     portForwards,
     httpRoutes,
     loadBalancers,
@@ -198,6 +207,7 @@ export default function VmNetworkingTab({ loaderData }: Route.ComponentProps) {
   const { vm } = useVmDetail();
   const {
     floatingIps,
+    access,
     portForwards,
     httpRoutes,
     loadBalancers,
@@ -339,6 +349,27 @@ export default function VmNetworkingTab({ loaderData }: Route.ComponentProps) {
               </Table.Tbody>
             </Table>
           </Table.ScrollContainer>
+        )}
+        {access?.sshService && (
+          <Stack gap={4} mt="md">
+            <Group gap="sm">
+              <Text size="sm" fw={600}>
+                KCloud Tailscale SSH
+              </Text>
+              {access.accessIpv4 ? (
+                <CopyableValue
+                  value={access.accessIpv4}
+                  label="Copy SSH service address"
+                />
+              ) : (
+                <Badge color="gray">Pending</Badge>
+              )}
+            </Group>
+            <Text size="sm" c="dimmed">
+              The private load balancer <Code>{access.sshService}</Code> forwards TCP port
+              22 to this Dev Box. Its address belongs to the service.
+            </Text>
+          </Stack>
         )}
       </DetailSection>
 
@@ -808,7 +839,7 @@ export default function VmNetworkingTab({ loaderData }: Route.ComponentProps) {
         ) : null}
         {loadBalancers.length === 0 ? (
           <Text size="sm" c="dimmed">
-            No load balancers select this VM.
+            No user-managed load balancers select this VM.
           </Text>
         ) : (
           <Table.ScrollContainer
