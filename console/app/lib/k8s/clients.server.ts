@@ -314,6 +314,8 @@ export function getSettingsClusterClients(): ClusterClients {
 
 export type K8sRequestInit = Pick<RequestInit, "method" | "headers" | "signal"> & {
   body?: string | Uint8Array | null;
+  /** Optional pool for a batch of requests with the same kubeconfig. */
+  agent?: http.Agent;
 };
 
 /**
@@ -342,6 +344,8 @@ export async function k8sFetch(
     signal: init.signal ?? undefined,
   };
   await kc.applyToHTTPSOptions(opts);
+  // Leave the configured proxy and its TLS behavior intact.
+  if (init.agent && !cluster.proxyUrl) opts.agent = init.agent;
 
   // Start from applyToHTTPSOptions headers (may include string[] for groups)
   const headerObject: http.OutgoingHttpHeaders = {
@@ -371,6 +375,7 @@ export async function k8sFetch(
       new Promise<Response>((resolve, reject) => {
         const req = transport.request(url, opts, (res) => {
           const chunks: Buffer[] = [];
+          res.on("error", reject);
           res.on("data", (chunk: Buffer) => chunks.push(chunk));
           res.on("end", () => {
             const buf = Buffer.concat(chunks);

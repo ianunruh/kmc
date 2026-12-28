@@ -78,7 +78,18 @@ export type State =
   | "unconfigured"
   | "timeout"
   | "empty";
+export type SourceTiming = {
+  ms: number;
+  requests?: number;
+  bytes?: number;
+  cached?: boolean;
+  observed?: number;
+};
 export type Cluster = {
+  timings: Record<string, SourceTiming>;
+  pending?: "inventory" | "metrics";
+  cached?: { inventory: boolean; metrics: boolean };
+  stale?: boolean;
   id: string;
   observed: number;
   sources: Record<string, State>;
@@ -99,6 +110,7 @@ export function emptyCluster(id: string, observed: number): Cluster {
     id,
     observed,
     sources: {},
+    timings: {},
     nodes: 0,
     ready: 0,
     workers: [],
@@ -172,4 +184,53 @@ export function reportingScope(stats: ReturnType<typeof summarize>, metric: Metr
   const measured = stats.online.filter((c) => last(c, metric) != null);
   if (!measured.length || measured.length === stats.online.length) return stats;
   return summarize(measured);
+}
+
+// Missing optional CRDs and incomplete pod attribution belong in the source
+// details. Neither invalidates capacity, workload counts or the pod findings.
+export function coverageWarning(c: Cluster) {
+  if (c.sources.Nodes && c.sources.Nodes !== "ok")
+    return c.id + " unavailable · Nodes " + c.sources.Nodes;
+  const failed = Object.entries(c.sources).filter(
+    ([k, v]) => k !== "ReplicaSets" && v !== "ok" && v !== "absent",
+  );
+  if (!failed.length) return null;
+  const [key, status] = failed.find(([k]) => k === "Prometheus") ?? failed[0];
+  return c.id + " · " + key + " " + status;
+}
+
+export function fleetView(params: URLSearchParams): Tab {
+  return tabs.find((t) => t.toLowerCase() === params.get("view")) ?? "Overview";
+}
+
+// Transfer detailed inventories only for views that actually render them.
+export function forView(c: Cluster, view: Tab): Cluster {
+  const owners = view === "Ownership" || view === "Health";
+  return {
+    ...c,
+    namespaces: owners ? c.namespaces : [],
+    vms: owners ? c.vms : [],
+    claims: view === "Storage" ? c.claims : [],
+  };
+}
+
+// Keep the last visible snapshot only during a same-scope refresh. Never
+// combine a previous trend with different sample times or replay a denial.
+export function refreshing(
+  current: Cluster,
+  previous: Cluster | undefined,
+  revision: number,
+): Cluster {
+  if (
+    !current.pending ||
+    !previous ||
+    previous.id !== current.id ||
+    previous.pending ||
+    previous.observed * 1000 < revision - 30_000 ||
+    previous.sources.Nodes !== "ok" ||
+    Object.values(current.sources).some((s) => s !== "ok" && s !== "absent") ||
+    Object.values(previous.sources).includes("forbidden")
+  )
+    return current;
+  return { ...previous, pending: current.pending, stale: true };
 }

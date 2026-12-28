@@ -11,7 +11,6 @@ export const paths = {
   Namespaces: "/api/v1/namespaces",
   VMs: "/apis/kubevirt.io/v1/virtualmachines",
   Deployments: "/apis/apps/v1/deployments",
-  ReplicaSets: "/apis/apps/v1/replicasets",
   StatefulSets: "/apis/apps/v1/statefulsets",
   DaemonSets: "/apis/apps/v1/daemonsets",
   PVCs: "/api/v1/persistentvolumeclaims",
@@ -39,11 +38,17 @@ type Requests = { requests?: Record<string, string> };
 export type Resource = {
   metadata: {
     name: string;
+    uid?: string;
     namespace?: string;
     labels?: Record<string, string>;
     annotations?: Record<string, string>;
     deletionTimestamp?: string;
-    ownerReferences?: { name: string; kind: string; controller?: boolean }[];
+    ownerReferences?: {
+      name: string;
+      kind: string;
+      uid?: string;
+      controller?: boolean;
+    }[];
   };
   spec?: {
     unschedulable?: boolean;
@@ -77,6 +82,80 @@ export type Resource = {
     initContainerStatuses?: { state?: { waiting?: { reason?: string } } }[];
   };
 };
+// Discard managed fields, templates, env, annotations and status details
+// before fetching another page. Never retain whole objects in the cache.
+function compact(
+  { metadata: m, spec: s, status: t }: Resource,
+  source: Source,
+): Resource {
+  const owner = m.annotations?.[KMC_ANN_OWNER];
+  return {
+    metadata: {
+      name: m.name,
+      namespace: m.namespace,
+      uid: m.uid,
+      deletionTimestamp: m.deletionTimestamp,
+      labels: source === "Nodes" ? m.labels : undefined,
+      ownerReferences: source === "Pods" ? m.ownerReferences : undefined,
+      annotations: owner ? { [KMC_ANN_OWNER]: owner } : undefined,
+    },
+    spec: s && {
+      unschedulable: s.unschedulable,
+      nodeName: s.nodeName,
+      replicas: s.replicas,
+      paused: s.paused,
+      type: s.type,
+      running: s.running,
+      runStrategy: s.runStrategy,
+      storageClassName: s.storageClassName,
+      resources: s.resources && { requests: s.resources.requests },
+      containers: s.containers?.map(({ resources }) => ({
+        resources: { requests: resources?.requests },
+      })),
+      instances: s.instances,
+    },
+    status: t && {
+      phase: t.phase,
+      printableStatus: t.printableStatus,
+      vmName: t.vmName,
+      ready: t.ready,
+      readyInstances: t.readyInstances,
+      readyReplicas: t.readyReplicas,
+      desiredNumberScheduled: t.desiredNumberScheduled,
+      numberReady: t.numberReady,
+      available: t.available,
+      allocated: t.allocated,
+      conditions: t.conditions?.map(({ type, status }) => ({ type, status })),
+      allocatable: t.allocatable,
+      parents: source === "HTTPRoutes" ? t.parents : undefined,
+      loadBalancer: source === "Services" ? t.loadBalancer : undefined,
+      containerStatuses: t.containerStatuses?.map(({ state }) => ({
+        state: { waiting: state?.waiting },
+      })),
+      initContainerStatuses: t.initContainerStatuses?.map(({ state }) => ({
+        state: { waiting: state?.waiting },
+      })),
+    },
+  };
+}
+
+const optional = new Set<Source>([
+  "VMs",
+  "Databases",
+  "Guests",
+  "Volumes",
+  "Buckets",
+  "HTTPRoutes",
+  "VPCs",
+  "Routers",
+  "Attachments",
+  "Transit",
+  "VLANs",
+  "Addresses",
+  "Floating",
+  "Forwards",
+]);
+
 export async function inventoryList(
   read: Read,
   source: Source,
@@ -93,7 +172,7 @@ export async function inventoryList(
       res = await read(path + "?" + params);
     }
     if (!res.ok)
-      return res.status === 404
+      return res.status === 404 && !token && optional.has(source)
         ? "absent"
         : res.status === 403 || res.status === 401
           ? "forbidden"
@@ -103,7 +182,7 @@ export async function inventoryList(
       metadata?: { continue?: string };
     };
     if (!Array.isArray(body.items)) return "unavailable";
-    consume(body.items);
+    consume(body.items.map((item) => compact(item, source)));
     token = body.metadata?.continue ?? "";
   } while (token);
   return "ok";
@@ -112,7 +191,40 @@ export async function inventoryList(
 const gib = (value?: string) => (parseQuantity(value) ?? 0) / 2 ** 30;
 const has = (conditions: Condition[] | undefined, name: string) =>
   conditions?.some((c) => c.type === name && c.status === "True");
-export function project(c: Cluster, resources: Partial<Record<Source, Resource[]>>) {
+function podState(status: Resource["status"]) {
+  const phase = status?.phase;
+  const ready = has(status?.conditions, "Ready");
+  const waiting = [
+    ...(status?.initContainerStatuses ?? []),
+    ...(status?.containerStatuses ?? []),
+  ]
+    .map((x) => x.state?.waiting?.reason)
+    .find((r) => r && r !== "ContainerCreating" && r !== "PodInitializing");
+  return { phase, ready, waiting, issue: !!waiting || phase !== "Running" || !ready };
+}
+
+export function affectedReplicaSets(pods: Resource[]) {
+  const owners = new Map<string, string | undefined>();
+  for (const { metadata: m, status } of pods) {
+    if (
+      m.deletionTimestamp ||
+      status?.phase === "Succeeded" ||
+      status?.phase === "Failed"
+    )
+      continue;
+    const owner = m.ownerReferences?.find((x) => x.controller);
+    if (owner?.kind !== "ReplicaSet" || !podState(status).issue) continue;
+    // Owner references come from workloads. Never allow URL path segments.
+    if (!m.namespace || !/^[a-z0-9][a-z0-9.-]*$/.test(owner.name)) continue;
+    const key = m.namespace + "/" + owner.name;
+    owners.set(key, owner.uid);
+  }
+  return owners;
+}
+
+export type Resources = Partial<Record<Source | "ReplicaSets", Resource[]>>;
+
+export function project(c: Cluster, resources: Resources) {
   const { counts, problems } = c;
   const namespaces = new Map<string, Namespace>();
   const ns = (name: string) => {
@@ -180,12 +292,13 @@ export function project(c: Cluster, resources: Partial<Record<Source, Resource[]
   }
   const workers = new Map(c.workers.map((w) => [w.name, w]));
   const deficits = new Map<string, Problem>();
-  const parents = new Map<string, string>();
+  const parents = new Map<string, { name: string; uid?: string }>();
   for (const { metadata: m } of resources.ReplicaSets ?? []) {
     const deployment = m.ownerReferences?.find(
       (o) => o.controller && o.kind === "Deployment",
     );
-    if (deployment) parents.set(m.namespace + "/" + m.name, deployment.name);
+    if (deployment)
+      parents.set(m.namespace + "/" + m.name, { name: deployment.name, uid: m.uid });
   }
   for (const kind of ["Deployments", "StatefulSets", "DaemonSets"] as const) {
     for (const { metadata: m, spec, status } of resources[kind] ?? []) {
@@ -234,26 +347,22 @@ export function project(c: Cluster, resources: Partial<Record<Source, Resource[]
       }
     }
     if (m.deletionTimestamp) continue;
-    const ready = has(status?.conditions, "Ready");
+    const { ready, waiting, issue: affected } = podState(status);
     if (phase === "Running") {
       group.pods++;
       add("running");
       if (ready) add("readyPods");
     }
     if (phase === "Pending") add("pending");
-    const waiting = [
-      ...(status?.initContainerStatuses ?? []),
-      ...(status?.containerStatuses ?? []),
-    ]
-      .map((x) => x.state?.waiting?.reason)
-      .find((r) => r && r !== "ContainerCreating" && r !== "PodInitializing");
     if (waiting) add("waiting");
-    if (!waiting && phase === "Running" && ready) continue;
+    if (!affected) continue;
     const owner = m.ownerReferences?.find((x) => x.controller);
-    const deployment =
+    const parent =
       owner?.kind === "ReplicaSet"
         ? parents.get(namespace + "/" + owner.name)
         : undefined;
+    const deployment =
+      !owner?.uid || owner.uid === parent?.uid ? parent?.name : undefined;
     const resource = namespace + "/" + (deployment ?? owner?.name ?? m.name);
     const key = (deployment ? "Deployment" : (owner?.kind ?? "Pod")) + "/" + resource;
     const reason =
@@ -303,6 +412,7 @@ export function project(c: Cluster, resources: Partial<Record<Source, Resource[]
     };
     c.vms.push(vm);
     add("vms");
+    if (vm.owner) add("ownedVMs");
     if (state === "Running") add("on");
     if (off && state === "Stopped") add("off");
     const expected =

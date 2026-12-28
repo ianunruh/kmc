@@ -246,6 +246,7 @@ export default [
     "routes/vms.$cluster.$namespace.$name.access.ts",
   ),
   route("api/ssh-keys/github", "routes/api.ssh-keys.github.ts"),
+  route("api/fleet/:cluster", "routes/api.fleet.$cluster.ts"),
   route("api/catalog/:cluster", "routes/api.catalog.$cluster.ts"),
   route("api/networks/:cluster", "routes/api.networks.$cluster.ts"),
   route("api/datavolumes/:cluster", "routes/api.datavolumes.$cluster.ts"),

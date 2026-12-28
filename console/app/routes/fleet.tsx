@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useState } from "react";
 import {
   IconLayoutDashboard,
   IconCpu,
@@ -9,12 +10,21 @@ import {
 import {
   useSearchParams,
   useNavigation,
+  useFetcher,
+  useRouteLoaderData,
   type ShouldRevalidateFunctionArgs,
 } from "react-router";
 import type { Route } from "./+types/fleet";
 import { pageTitle } from "~/lib/brand";
 import { fleet } from "~/fleet/fleet.server";
-import { summarize, tabs, type Cluster } from "~/fleet/model";
+import type { RootLoaderData } from "~/root";
+import {
+  coverageWarning,
+  refreshing,
+  summarize,
+  tabs,
+  type Cluster,
+} from "~/fleet/model";
 import { Overview, Health } from "~/fleet/overview";
 import { Compute, Storage, Network, Ownership } from "~/fleet/resources";
 import { Segment, timestamp, type Scope } from "~/fleet/ui";
@@ -41,7 +51,7 @@ export function shouldRevalidate({
     !formMethod &&
     currentUrl.pathname === nextUrl.pathname &&
     currentUrl.search !== nextUrl.search &&
-    ["cluster", "range"].every(
+    ["cluster", "range", "view"].every(
       (k) => currentUrl.searchParams.get(k) === nextUrl.searchParams.get(k),
     )
   )
@@ -58,39 +68,76 @@ const icons = [
 ];
 const views = { Overview, Compute, Storage, Network, Ownership, Health };
 
-function Coverage({ clusters }: { clusters: Cluster[] }) {
-  const missing = clusters.flatMap((c) => {
-    const failed = Object.entries(c.sources).filter(
-      ([, v]) => v !== "ok" && v !== "absent",
-    );
-    if (!failed.length) return [];
-    const [key, status] = failed.find(([k]) => k === "Prometheus") ?? failed[0];
-    return [c.id + " · " + key + " " + status];
-  });
-  const absent = clusters.flatMap((c) =>
-    Object.entries(c.sources)
-      .filter(([, v]) => v === "absent")
-      .map(([k]) => c.id + " · " + k),
+function SourceDetails({ cluster: c }: { cluster: Cluster }) {
+  const totals = Object.values(c.timings).reduce(
+    (a, t) => ({
+      bytes: a.bytes + (t.bytes ?? 0),
+      requests: a.requests + (t.requests ?? 0),
+    }),
+    { bytes: 0, requests: 0 },
   );
+  return (
+    <div>
+      <b>{c.id}</b>
+      {c.pending && " · Loading " + c.pending + "…"}
+      {c.observed > 0 && <> · Inventory check {timestamp(c.observed)}</>}
+      {c.stale && " · Stale"}
+      {Object.entries(c.sources)
+        .filter(([, s]) => s !== "ok")
+        .map(([k, v]) => (
+          <small key={k}>
+            {k === "ReplicaSets"
+              ? "Some pods are grouped by ReplicaSet instead of Deployment (" + v + ")."
+              : v === "absent"
+                ? (k === "Guests" ? "Cluster API (guest clusters)" : k) + " · Unsupported"
+                : k + " · " + v}
+          </small>
+        ))}
+      {totals.requests > 0 && (
+        <details className="fl-timings">
+          <summary>
+            Inventory · {totals.requests} requests · {(totals.bytes / 1e6).toFixed(2)} MB{" "}
+            {c.cached?.inventory && " · cached"}
+            {c.cached?.metrics && " · metrics cached"}
+          </summary>
+          <div className="fl-source-grid">
+            {Object.entries(c.timings)
+
+              .sort(([, a], [, b]) => b.ms - a.ms)
+              .map(([k, t]) => (
+                <div className="fl-line" key={k}>
+                  <span>{k}</span>
+                  <small>
+                    {t.cached ? "Cached · " : ""}
+                    {t.observed && t.observed !== c.observed
+                      ? timestamp(t.observed) + " · "
+                      : ""}
+                    {t.bytes ? Math.ceil(t.bytes / 1000) + " kB · " : ""}
+                    {t.ms} ms
+                  </small>
+                </div>
+              ))}
+          </div>
+        </details>
+      )}
+    </div>
+  );
+}
+
+function Coverage({ clusters }: { clusters: Cluster[] }) {
+  const missing = clusters.map(coverageWarning).filter(Boolean);
+  const pending = clusters.filter((c) => c.pending).map((c) => c.id);
   return (
     <details className="fl-coverage">
       <summary className={missing.length ? "fl-warn" : ""}>
         {missing.length
           ? `Partial data · ${missing.slice(0, 2).join(" · ")}${missing.length > 2 ? " +" + (missing.length - 2) : ""}`
-          : "Data sources"}{" "}
-        {absent.length > 0 &&
-          ` · ${absent.length} optional API${absent.length === 1 ? "" : "s"} absent`}
+          : "Data sources"}
+        {pending.length > 0 && " · Updating " + pending.join(", ") + "…"}
+        {clusters.some((c) => c.stale) && " · Showing previous readings"}
       </summary>
       {clusters.map((c) => (
-        <div key={c.id}>
-          <b>{c.id}</b> · Inventory check {timestamp(c.observed)}
-          <small>
-            {Object.entries(c.sources)
-              .filter(([, s]) => s !== "ok")
-              .map(([k, v]) => k + " " + v)
-              .join(" · ") || "All requested sources returned data."}
-          </small>
-        </div>
+        <SourceDetails key={c.id} cluster={c} />
       ))}
       <small>
         Totals cover connected clusters. Cards with partial readings show their scope. A
@@ -101,11 +148,79 @@ function Coverage({ clusters }: { clusters: Cluster[] }) {
   );
 }
 
+function Update({ url, apply }: { url: string; apply: (c: Cluster) => void }) {
+  const { load, data } = useFetcher<typeof import("./api.fleet.$cluster").loader>();
+  useEffect(() => {
+    void load(url);
+  }, [load, url]);
+  useEffect(() => {
+    if (data) apply(data);
+  }, [data, apply]);
+  return null;
+}
+
 export default function Fleet({ loaderData }: Route.ComponentProps) {
-  const { clusters, ids, scope: cluster, range, end } = loaderData;
+  const { ids, scope: cluster, range, end, revision } = loaderData;
+  const root = useRouteLoaderData<RootLoaderData>("root");
+  const key = JSON.stringify([
+    root?.authMode,
+    root?.user?.email,
+    root?.user?.teams,
+    cluster,
+    range,
+    loaderData.view,
+    end,
+  ]);
+  const [snapshot, setSnapshot] = useState({
+    revision,
+    key,
+    clusters: loaderData.clusters,
+  });
+  if (snapshot.revision !== revision || snapshot.key !== key) {
+    setSnapshot({
+      revision,
+      key,
+      clusters: loaderData.clusters.map((c, i) =>
+        refreshing(c, key === snapshot.key ? snapshot.clusters[i] : undefined, revision),
+      ),
+    });
+  }
+  const clusters = snapshot.clusters;
+  const stale = clusters.some((c) => c.stale);
+  useEffect(() => {
+    if (!stale) return;
+    const timer = setTimeout(
+      () =>
+        setSnapshot((current) =>
+          current.revision !== revision
+            ? current
+            : {
+                ...current,
+                clusters: current.clusters.map((c, i) =>
+                  c.stale ? loaderData.clusters[i] : c,
+                ),
+              },
+        ),
+      10_000,
+    );
+    return () => clearTimeout(timer);
+  }, [stale, revision, loaderData.clusters]);
+  const apply = useCallback(
+    (updated: Cluster) => {
+      setSnapshot((current) =>
+        current.revision !== revision
+          ? current
+          : {
+              ...current,
+              clusters: current.clusters.map((c) => (c.id === updated.id ? updated : c)),
+            },
+      );
+    },
+    [revision],
+  );
   const [params, setParams] = useSearchParams();
-  const busy = useNavigation().state !== "idle";
-  const tab = tabs.find((t) => t.toLowerCase() === params.get("view")) ?? "Overview";
+  const busy = useNavigation().state !== "idle" || clusters.some((c) => c.pending);
+  const tab = loaderData.view;
   const View = views[tab];
   const stats = summarize(clusters);
   const go: Scope["go"] = (target, patch = {}) =>
@@ -121,6 +236,16 @@ export default function Fleet({ loaderData }: Route.ComponentProps) {
   const scope: Scope = { clusters, stats, range, end, go };
   return (
     <div className="fleet" aria-busy={busy}>
+      {clusters
+        .filter((c) => c.pending)
+        .slice(0, 3)
+        .map((c) => (
+          <Update
+            key={JSON.stringify([revision, c.id, c.pending])}
+            url={`/api/fleet/${encodeURIComponent(c.id)}?view=${tab.toLowerCase()}&range=${range}&end=${end}&phase=${c.pending}`}
+            apply={apply}
+          />
+        ))}
       <header className="fl-title">
         <h2>Fleet overview</h2>
         <div className="fl-inline">
@@ -168,6 +293,10 @@ export default function Fleet({ loaderData }: Route.ComponentProps) {
       <Coverage clusters={clusters} />
       {stats.online.length ? (
         <View key={cluster + tab + (params.get("namespace") ?? "")} scope={scope} />
+      ) : busy ? (
+        <div className="fl-panel fl-pad" role="status">
+          Loading worker inventory…
+        </div>
       ) : (
         <div className="fl-panel fl-pad">
           No visible worker inventory. Check cluster reachability and permission to list

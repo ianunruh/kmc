@@ -11,6 +11,13 @@ respectively. Timestamps are UTC. The window changes the charts only.
 Inventory and Health show the latest observation. Use the console refresh
 control to update both.
 
+Fleet shows available node and capacity data first. The Fleet loader waits
+up to 350 ms for the initial snapshot. Each unfinished cluster then updates
+independently as inventory and metrics arrive. **Updating** identifies these
+clusters. The chart window and selected tab determine which Prometheus
+queries run. Namespace usage loads on Ownership and the fullest claim's
+history loads on Storage.
+
 ## Reading the numbers
 
 - **Compute** compares worker container CPU and memory working set against
@@ -40,7 +47,18 @@ The loader uses the console's Kubernetes client for the effective user.
 It requires permission to list nodes in each selected cluster. Other
 inventory sources require their own cluster-wide list permissions. A failed
 page invalidates that entire list. Expand **Data sources** or **Partial data**
-to inspect individual source status and inventory time.
+to inspect individual source status and inventory time. Expand a cluster's
+inventory line for request counts, transferred body sizes, cache use and
+source timings. Timings overlap and include the original work on cache hits.
+
+- A missing optional API, such as Cluster API on a host without guest
+  clusters, appears as **Unsupported** in the details.
+- Fleet looks up individual ReplicaSets only for pods with findings.
+  Grouping under Deployments needs `get` on the affected ReplicaSets.
+  The console tries at most 12 distinct owners per cluster, two at a time,
+  for up to 1.2 seconds. Remaining findings keep their ReplicaSet names.
+- **Partial data** indicates an unavailable cluster or a failed data source
+  that affects the dashboard. A failed pod list also prevents monitoring.
 
 Prometheus uses the existing per-cluster `prometheusUrl` and server-side
 credentials. Before querying it, Fleet requires successful cluster-wide
@@ -55,10 +73,19 @@ show labeled Kubernetes requests when available. A dash indicates missing
 data. Gaps in a chart represent missing samples. Only reporting workers
 contribute to traffic.
 
-The server shares inventory and metric projections for up to 20 seconds by
-auth mode, user, groups and cluster. Metrics additionally vary by window and
-evaluation minute. The browser receives summaries, never registry tokens
-or full Kubernetes objects.
+The server shares in-flight reads and cached results by auth mode, user,
+groups and cluster. Inventory snapshots and completed views are cached for
+20 seconds. Slower-changing lists such as namespaces and network resources
+can be reused for 60 seconds, and missing optional APIs for 10 minutes.
+Instant and range query results are cached for up to 30 seconds and two
+minutes respectively, with a distinct key for each evaluation minute and
+query. A denied monitoring review invalidates cached monitoring data for
+that identity and cluster.
+
+During a refresh of the same view, **Showing previous readings** indicates
+that the browser kept a snapshot at most 30 seconds old for up to 10 more
+seconds. A new result, including an access denial, replaces those readings.
+Only summaries and the rows needed for the view reach the browser.
 
 See [inventory sources](../console/app/fleet/inventory.server.ts) and
 [PromQL templates](../console/app/fleet/metrics.server.ts) for the exact

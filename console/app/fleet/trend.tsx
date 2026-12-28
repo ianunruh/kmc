@@ -297,7 +297,11 @@ export function Trend({
           </div>
         </div>
       ) : (
-        <div className="fl-empty">No trend samples for this scope.</div>
+        <div className="fl-empty">
+          {scope.clusters.some((c) => c.pending)
+            ? "Loading trends…"
+            : "No trend samples for this scope."}
+        </div>
       )}
     </Panel>
   );

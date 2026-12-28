@@ -1,120 +1,154 @@
 import { getActor } from "~/lib/auth/actor.server";
 import { getAuthMode } from "~/lib/auth/mode.server";
-import { getClusterClients, k8sFetch, listClusterIds } from "~/lib/k8s/clients.server";
+import { getClusterClients, listClusterIds } from "~/lib/k8s/clients.server";
 import { getClusterPrometheus } from "~/lib/k8s/cluster-config.server";
-import { emptyCluster, type Cluster, type WindowKey } from "./model";
 import {
-  inventoryList,
-  paths,
-  project,
-  type Read,
-  type Source,
-  type Resource,
-} from "./inventory.server";
-import { canReadMonitoring, loadMetrics } from "./metrics.server";
+  emptyCluster,
+  fleetView,
+  forView,
+  type Cluster,
+  type Tab,
+  type WindowKey,
+} from "./model";
+import { inventory } from "./collect.server";
+import { fleetRead } from "./read.server";
+import { cache } from "./cache.server";
+import { canReadMonitoring, invalidateMetrics, loadMetrics } from "./metrics.server";
+import type { Read } from "./inventory.server";
 
-// Keep in-flight reads and short-lived projections isolated by effective identity.
-// Evict old entries even if a large number of users/cluster selections arrive.
-function cache<T>(ttl: number) {
-  const entries = new Map<string, { until: number; value: Promise<T> }>();
-  return (key: string, load: () => Promise<T>) => {
-    const now = Date.now();
-    const hit = entries.get(key);
-    if (hit && hit.until > now) return hit.value;
-    for (const [id, entry] of entries) if (entry.until <= now) entries.delete(id);
-    if (entries.size >= 64) entries.delete(entries.keys().next().value!);
-    const value = load().catch((err) => {
-      if (entries.get(key)?.value === value) entries.delete(key);
-      throw err;
-    });
-    entries.set(key, { until: now + ttl, value });
-    return value;
-  };
+export { inventory } from "./collect.server";
+
+const inventories = cache<Cluster>(64);
+const summaries = cache<Cluster>(64);
+
+function invalidateMonitoring(identity: string) {
+  summaries.invalidate(identity);
+  invalidateMetrics(identity);
 }
-const inventoryCache = cache<Cluster>(20_000);
-const summaryCache = cache<Cluster>(20_000);
 
-export async function inventory(id: string, read: Read) {
-  const c = emptyCluster(id, Math.floor(Date.now() / 1000));
-  const resources: Partial<Record<Source, Resource[]>> = {};
-  const deadline = AbortSignal.timeout(7500);
-  async function load(k: Source) {
-    try {
-      deadline.throwIfAborted();
-      const items: Resource[] = [];
-      const status = await inventoryList(
-        (path) => read(path, { signal: deadline }),
-        k,
-        (rows) => items.push(...rows),
+async function monitoring(
+  identity: string,
+  core: Cluster,
+  complete: Promise<Cluster>,
+  read: Read,
+  view: Tab,
+  range: WindowKey,
+  end: number,
+) {
+  const started = performance.now();
+  let status: Cluster["sources"][string] = "unavailable";
+  try {
+    const client = getClusterPrometheus(core.id);
+    if (!client) status = "unconfigured";
+    else if (core.sources.Pods !== "ok") status = core.sources.Pods;
+    else if (!(await canReadMonitoring(read))) status = "forbidden";
+    else {
+      const c = await loadMetrics(
+        structuredClone(core),
+        { ...client, signal: AbortSignal.timeout(7500) },
+        range,
+        end,
+        { identity, complete, view },
       );
-      c.sources[k] = status;
-      if (status === "ok") resources[k] = items;
-    } catch (e) {
-      c.sources[k] =
-        deadline.aborted || /timed out/i.test(String(e)) ? "timeout" : "unavailable";
+      c.sources.Prometheus = ["cpu", "ram", "raw", "rx", "tx", "Alerts"].some(
+        (k) => c.sources[k] === "ok",
+      )
+        ? "ok"
+        : "unavailable";
+      c.timings.Prometheus = { ms: Math.round(performance.now() - started) };
+      return c;
     }
+  } catch (error) {
+    status = /timed out|timeout/i.test(String(error)) ? "timeout" : "unavailable";
   }
-  await load("Nodes");
-  if (c.sources.Nodes !== "ok") return c;
-  const queue = (Object.keys(paths) as Source[]).filter((k) => k !== "Nodes");
-  async function worker() {
-    while (queue.length) await load(queue.shift()!);
-  }
-  await Promise.all(Array.from({ length: 4 }, worker));
-  project(c, resources);
+  if (status === "forbidden") invalidateMonitoring(identity);
+  const c = structuredClone(await complete);
+  c.sources.Prometheus = status;
+  c.timings.Prometheus = { ms: Math.round(performance.now() - started) };
   return c;
 }
 
-async function cluster(id: string, range: WindowKey, end: number) {
+type Phase = "inventory" | "metrics";
+function unavailable(id: string) {
+  const c = emptyCluster(id, Math.floor(Date.now() / 1000));
+  c.sources.Nodes = "unavailable";
+  return c;
+}
+
+async function cluster(
+  id: string,
+  view: Tab,
+  range: WindowKey,
+  end: number,
+  phase: Phase,
+  preview?: (c: Cluster) => void,
+): Promise<Cluster> {
   const actor = getActor();
   const identity = JSON.stringify([getAuthMode(), actor?.user, actor?.groups, id]);
   try {
-    const { kc } = getClusterClients(id);
+    let reader: Read | undefined;
     const read: Read = (path, init) =>
-      k8sFetch(
-        kc,
-        path,
-        { ...init, signal: init?.signal ?? AbortSignal.timeout(3500) },
-        3500,
+      (reader ??= fleetRead(getClusterClients(id).kc))(path, init);
+    let summary: ReturnType<typeof summaries> | undefined;
+    function start(core: Cluster) {
+      return summaries(
+        [identity, core.observed, view, range, end],
+        (c) => (c.sources.Prometheus === "ok" ? 20_000 : 5000),
+        () => monitoring(identity, core, batch.value, read, view, range, end),
       );
-    const info = await inventoryCache(identity, () => inventory(id, read));
-    if (info.sources.Nodes !== "ok") return info;
-    return await summaryCache(
-      JSON.stringify([identity, info.observed, range, end]),
-      async () => {
-        const c = structuredClone(info);
-        const client = getClusterPrometheus(id);
-        if (!client) {
-          c.sources.Prometheus = "unconfigured";
-          return c;
-        }
-        try {
-          if (c.sources.Pods !== "ok" || !(await canReadMonitoring(read))) {
-            c.sources.Prometheus = "forbidden";
-            return c;
-          }
-          await loadMetrics(
-            c,
-            { ...client, signal: AbortSignal.timeout(7500) },
-            range,
-            end,
-          );
-          c.sources.Prometheus = ["cpu", "ram", "raw", "rx", "tx", "Alerts"].some(
-            (k) => c.sources[k] === "ok",
-          )
-            ? "ok"
-            : "unavailable";
-        } catch {
-          c.sources.Prometheus = "unavailable";
-        }
-        return c;
-      },
+    }
+    const batch = inventories(
+      [identity],
+      (c) => (c.sources.Nodes === "ok" && c.sources.Pods === "ok" ? 20_000 : 3000),
+      () =>
+        inventory(id, read, {
+          identity,
+          onNodes: preview,
+          onCore: (core) => {
+            preview?.(core);
+            summary = start(core);
+          },
+        }).catch(() => unavailable(id)),
     );
+    const info = await batch.value;
+    if (info.sources.Nodes !== "ok") {
+      if (info.sources.Nodes === "forbidden") invalidateMonitoring(identity);
+      return info;
+    }
+    summary ??= start(info);
+    const partial = { ...info, pending: "metrics" as const };
+    if (phase === "inventory" && !summary.ready) return partial;
+    preview?.(partial);
+    return {
+      ...(await summary.value),
+      cached: { inventory: batch.cached, metrics: summary.cached },
+    };
   } catch {
-    const c = emptyCluster(id, Math.floor(Date.now() / 1000));
-    c.sources.Nodes = "unavailable";
-    return c;
+    return unavailable(id);
   }
+}
+
+function windowKey(params: URLSearchParams): WindowKey {
+  const key = params.get("range");
+  return key === "6h" || key === "7d" ? key : "24h";
+}
+
+export async function fleetUpdate(id: string, params: URLSearchParams) {
+  if (!listClusterIds().includes(id))
+    throw new Response("Unknown fleet cluster", { status: 404 });
+  const now = Math.floor(Date.now() / 60000) * 60;
+  const end = Number(params.get("end"));
+  if (end !== now && end !== now - 60)
+    throw new Response("Expired fleet observation", { status: 400 });
+  const view = fleetView(params);
+  const result = await cluster(
+    id,
+    view,
+    windowKey(params),
+    end,
+    params.get("phase") === "inventory" ? "inventory" : "metrics",
+  );
+  return forView(result, view);
 }
 
 export async function fleet(params: URLSearchParams) {
@@ -122,18 +156,40 @@ export async function fleet(params: URLSearchParams) {
   const scope = params.get("cluster") || "";
   if (scope && !ids.includes(scope))
     throw new Response("Unknown fleet cluster", { status: 404 });
-  const window = params.get("range");
-  const range: WindowKey = window === "6h" || window === "7d" ? window : "24h";
+  const range = windowKey(params);
+  const view = fleetView(params);
   const end = Math.floor(Date.now() / 60000) * 60;
   const requested = scope ? [scope] : ids;
-  const clusters: Cluster[] = [];
+  const clusters: Cluster[] = requested.map((id) => ({
+    ...emptyCluster(id, 0),
+    pending: "inventory",
+  }));
   let offset = 0;
   async function next() {
     while (offset < requested.length) {
       const i = offset++;
-      clusters[i] = await cluster(requested[i], range, end);
+      clusters[i] = await cluster(requested[i], view, range, end, "metrics", (c) => {
+        clusters[i] = c;
+      });
     }
   }
-  await Promise.all([next(), next(), next()]);
-  return { clusters, ids, scope, range, end };
+  // Return warm snapshots immediately. A cold dashboard gets a short head
+  // start on SSR, then each unfinished cluster continues independently.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    Promise.all([next(), next(), next()]),
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, 350);
+    }),
+  ]);
+  clearTimeout(timer);
+  return {
+    clusters: clusters.map((c) => forView(c, view)),
+    ids,
+    scope,
+    view,
+    range,
+    end,
+    revision: Date.now(),
+  };
 }

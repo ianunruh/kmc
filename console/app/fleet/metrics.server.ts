@@ -6,8 +6,16 @@ import {
   type PromRangeSample,
   type PromInstantSample,
 } from "~/lib/prometheus/client.server";
+import { cache } from "./cache.server";
 import type { Read } from "./inventory.server";
-import { windows, type Cluster, type Metric, type WindowKey, type Series } from "./model";
+import {
+  windows,
+  type Cluster,
+  type Metric,
+  type WindowKey,
+  type Tab,
+  type Series,
+} from "./model";
 
 // The Prometheus registry token is a platform credential. Verify equivalent
 // monitoring access as the request actor before making ANY platform queries.
@@ -71,7 +79,7 @@ const reason = (err: unknown) =>
       ? "forbidden"
       : "unavailable";
 
-export function metricQueries(c: Cluster) {
+export function metricQueries(c: Cluster, view?: Tab) {
   // Node names are Kubernetes DNS names. Quote dots for RE2 before escaping the
   // PromQL string literal. Other node-exporter targets are outside this fleet.
   const names = label(c.workers.map((n) => n.name.replaceAll(".", "\\.")).join("|"));
@@ -103,6 +111,23 @@ export function metricQueries(c: Cluster) {
     instant.Bonds = `max by (nodename,master,stat,instance) (label_replace({__name__=~"node_bonding_active|node_bonding_slaves"},"stat","$1","__name__","(.*)")${net})`;
     instant.NamespaceCPU = `sum by(namespace) (${cpu})`;
     instant.NamespaceRAM = `sum by(namespace) (${ram}) / 1073741824`;
+  }
+  if (view) {
+    if (view !== "Ownership") {
+      delete instant.NamespaceCPU;
+      delete instant.NamespaceRAM;
+    }
+    const visible: Record<Tab, Metric[]> = {
+      Overview: ["cpu", "ram", "rx", "tx", "raw", "cpuReq", "ramReq"],
+      Compute: ["cpu", "ram", "cpuReq", "ramReq"],
+      Network: ["rx", "tx"],
+      Storage: ["raw"],
+      Ownership: [],
+      Health: [],
+    };
+    for (const metric of Object.keys(range) as Metric[]) {
+      if (!visible[view].includes(metric)) delete range[metric];
+    }
   }
   return { instant, range };
 }
@@ -216,29 +241,53 @@ export function linkAlerts(
   }
 }
 
+// Range results can be reused across inventory refreshes after a successful
+// access check. Never reuse a sample for another evaluation minute.
+const ranges = cache<PromRangeSample[]>(256);
+const instants = cache<PromInstantSample[]>(256);
+
+export function invalidateMetrics(identity: string) {
+  ranges.invalidate(identity);
+  instants.invalidate(identity);
+}
+
 export async function loadMetrics(
   c: Cluster,
   client: PromClient,
   key: WindowKey,
   end: number,
+  options?: { identity: string; complete: Promise<Cluster>; view: Tab },
 ) {
   const { seconds, step } = windows[key];
-  const { instant, range } = metricQueries(c);
+  const { instant, range } = metricQueries(c, options?.view);
   const results: Record<string, PromInstantSample[]> = {};
   const tasks: (() => Promise<void>)[] = [];
   function task(name: string, run: () => Promise<boolean>) {
     tasks.push(async () => {
+      const started = performance.now();
+      c.timings[name] = { ms: 0 };
       try {
         client.signal?.throwIfAborted();
         c.sources[name] = (await run()) ? "ok" : "empty";
       } catch (err) {
-        c.sources[name] = reason(err);
+        c.sources[name] = client.signal?.aborted ? "timeout" : reason(err);
+      } finally {
+        c.timings[name].ms = Math.round(performance.now() - started);
       }
     });
   }
   function trend(metric: Metric, expr: string) {
     task(metric, async () => {
-      const rows = await promQueryRange(client, expr, end - seconds, end, step);
+      const load = () => promQueryRange(client, expr, end - seconds, end, step);
+      const result = options
+        ? ranges(
+            [options.identity, client.url, expr, key, end],
+            (rows) => (rows.length ? 120_000 : 0),
+            load,
+          )
+        : { value: load(), cached: false };
+      c.timings[metric].cached = result.cached;
+      const rows = await result.value;
       const field =
         metric === "cpu"
           ? "cpuUsed"
@@ -273,7 +322,12 @@ export async function loadMetrics(
   for (const [k, q] of Object.entries(range)) trend(k as Metric, q);
   for (const [k, q] of Object.entries(instant)) {
     task(k, async () => {
-      const rows = (await promQuery(client, q, end)).filter(finite);
+      const load = () => promQuery(client, q, end);
+      const result = options
+        ? instants([options.identity, client.url, q, end], () => 30_000, load)
+        : { value: load(), cached: false };
+      c.timings[k].cached = result.cached;
+      const rows = (await result.value).filter(finite);
       results[k] = rows;
       return !!rows.length || k === "Bonds" || k === "Alerts";
     });
@@ -282,6 +336,21 @@ export async function loadMetrics(
     while (tasks.length) await tasks.shift()!();
   }
   await Promise.all([work(), work(), work()]);
+  // Queries can run while controller, network and storage lists finish.
+  // Wait for those lists before joining metrics to namespaces and claims.
+  if (options) {
+    const complete = await options.complete;
+    const { workers, history, timings, sources } = c;
+    c = structuredClone(complete);
+    c.workers = workers;
+    c.history = history;
+    for (const name of Object.keys(timings)) {
+      if (!(name in c.timings)) {
+        c.timings[name] = timings[name];
+        c.sources[name] = sources[name];
+      }
+    }
+  }
   storage(c, results.Ceph ?? []);
   linkAlerts(c, results.Bonds ?? [], results.Alerts ?? []);
   for (const k of ["NamespaceCPU", "NamespaceRAM"]) {
@@ -292,7 +361,7 @@ export async function loadMetrics(
       ns[k === "NamespaceCPU" ? "cpuUsed" : "ramUsed"] = usage.get(ns.name);
   }
   const top = filesystems(c, results.Filesystems ?? []);
-  if (top) {
+  if (top && (!options || options.view === "Storage")) {
     c.volume = top.namespace + "/" + top.name;
     const match = `{namespace=${label(top.namespace)},persistentvolumeclaim=${label(top.name)}}`;
     trend(
@@ -301,4 +370,5 @@ export async function loadMetrics(
     );
     await work();
   }
+  return c;
 }

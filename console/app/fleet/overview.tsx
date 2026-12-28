@@ -201,7 +201,12 @@ export function Usage({
             </span>
             <strong>{value}</strong>
             <small>{detail}</small>
-            <Spark color={color} values={summed(group.online, key)} />
+            {group.online.some((c) => c.pending) &&
+            !group.online.some((c) => c.history[key]) ? (
+              <span className="fl-missing">Loading…</span>
+            ) : (
+              <Spark color={color} values={summed(group.online, key)} />
+            )}
             {group.online.length < scope.clusters.length && (
               <small className="fl-warn">
                 {group.online.length === 1
@@ -227,7 +232,7 @@ export function Usage({
 
 export function Overview({ scope }: { scope: Scope }) {
   const { stats: s, clusters, go } = scope;
-  const owners = s.online.flatMap((c) => c.vms).filter((v) => v.owner).length;
+  const owners = s.count("VMs", "ownedVMs");
   const guests = s.count("Guests", "guests");
   const installed = s.online.filter((c) => c.sources.Guests === "ok");
   return (
@@ -275,7 +280,7 @@ export function Overview({ scope }: { scope: Scope }) {
               return [
                 name,
                 <span key="status" className="fl-warn">
-                  {c.sources.Nodes}
+                  {c.pending ? "Loading…" : c.sources.Nodes}
                 </span>,
                 null,
                 null,
@@ -322,7 +327,9 @@ export function Overview({ scope }: { scope: Scope }) {
                 className={c.problems.length ? "fl-tag fl-warn" : "fl-link"}
                 onClick={() => go("Health", { cluster: c.id })}
               >
-                {c.problems.length} items
+                {c.pending && !c.problems.length
+                  ? "Checking…"
+                  : c.problems.length + " items"}
               </button>,
             ];
           })}
@@ -357,7 +364,9 @@ export function Overview({ scope }: { scope: Scope }) {
                 " paused · " +
                 installed.length +
                 " reporting"
-              : "Cluster API unavailable",
+              : clusters.some((c) => c.pending === "inventory")
+                ? "Checking Cluster API…"
+                : "Cluster API unavailable",
             () => go("Compute"),
           ],
         ]}
@@ -440,7 +449,13 @@ function Queue({ scope, compact = false }: { scope: Scope; compact?: boolean }) 
     >
       {!rows.length && (
         <div className="fl-empty">
-          <IconCircleCheck /> No issues from reporting sources
+          {scope.clusters.some((c) => c.pending) ? (
+            "Checking workloads and alerts…"
+          ) : (
+            <>
+              <IconCircleCheck /> No issues from reporting sources
+            </>
+          )}
         </div>
       )}
       {(compact ? rows.slice(0, 4) : rows).map(([key, problems]) => {
