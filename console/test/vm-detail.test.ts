@@ -4,11 +4,111 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
 import { firstIpv4 } from "~/lib/ipam/cidr";
+import { IPAM_ANNOTATION_POOL } from "~/lib/ipam/constants";
 import { getVmMetrics } from "~/lib/prometheus/vm-metrics.server";
 import { chartTimeTicks } from "~/vms/time-series-chart";
+import { vmConnectionAddresses, vmNetworkAddresses } from "~/vms/vm-addresses";
 import { vmNetworkPlanes } from "~/vms/vm-detail-shared";
 
 const vm = { cluster: "demo", namespace: "dev", name: "atlas" };
+
+const podNic = { name: "pod", pod: true, ipAddresses: ["10.0.0.8"] };
+const externalNic = { name: "default", multusNetworkName: "bridge-external" };
+const dualHome = {
+  networks: [podNic, externalNic],
+  ipv4Address: "10.0.0.8",
+  allocatedIpv4: "192.0.2.3/27",
+  annotations: { [IPAM_ANNOTATION_POOL]: "public" },
+};
+
+void test("a live pod IP does not hide the allocation on an unlabeled Multus bridge", () => {
+  const { networks, unassigned } = vmNetworkAddresses(dualHome);
+  assert.equal(networks[0].allocatedIpv4, undefined);
+  assert.equal(networks[1].allocatedIpv4, "192.0.2.3");
+  assert.deepEqual(unassigned, []);
+  assert.deepEqual(vmConnectionAddresses(dualHome), [
+    { address: "192.0.2.3", label: "bridge-external · Allocated IPv4" },
+    { address: "10.0.0.8", label: "Pod IPv4" },
+  ]);
+});
+
+void test("live Multus IPv4 supersedes the allocation and a Tailscale address appears once", () => {
+  const guest = {
+    ...dualHome,
+    networks: [podNic, { ...externalNic, ipAddresses: ["2001:db8::3", "192.0.2.3"] }],
+  };
+  assert.equal(vmNetworkAddresses(guest).networks[1].allocatedIpv4, undefined);
+  assert.deepEqual(vmConnectionAddresses(guest, "10.0.0.8"), [
+    { address: "192.0.2.3", label: "bridge-external · IPv4" },
+  ]);
+  assert.deepEqual(vmConnectionAddresses(guest, "192.0.2.3"), [
+    { address: "10.0.0.8", label: "Pod IPv4" },
+  ]);
+});
+
+void test("VPC and external allocations follow their pools even when claim order changes", () => {
+  const vpc = { ...vm, name: "private" };
+  const privateNic = { name: "net0", multusNetworkName: vpc.name, vpc };
+  for (const pool of ["private", "vpc:dev/private"]) {
+    const guest = {
+      networks: [podNic, privateNic, { ...externalNic, ipPool: "public" }],
+      allocatedIpv4: "192.0.2.3/27, 10.1.0.2/24",
+      annotations: { [IPAM_ANNOTATION_POOL]: `public,${pool}` },
+    };
+    assert.deepEqual(
+      vmNetworkAddresses(guest).networks.map((net) => net.allocatedIpv4),
+      [undefined, "10.1.0.2", "192.0.2.3"],
+    );
+  }
+});
+
+void test("ambiguous allocations stay visible without guessing a Multus interface", () => {
+  const guest = {
+    networks: [externalNic, { name: "net1", multusNetworkName: "shared" }],
+    allocatedIpv4: "invalid, 192.0.2.3/27",
+    annotations: {},
+  };
+  const result = vmNetworkAddresses(guest);
+  assert.ok(result.networks.every((net) => !net.allocatedIpv4));
+  assert.deepEqual(result.unassigned, ["192.0.2.3"]);
+  assert.deepEqual(vmConnectionAddresses(guest), [
+    { address: "192.0.2.3", label: "Allocated IPv4" },
+  ]);
+});
+
+void test("a live match identifies the remaining allocation on unlabeled networks", () => {
+  const guest = {
+    networks: [
+      { ...externalNic, ipAddresses: ["2001:db8::3"] },
+      { name: "net1", multusNetworkName: "shared", ipAddresses: ["10.1.0.2"] },
+    ],
+    allocatedIpv4: "10.1.0.2/24,192.0.2.3/27",
+    annotations: {},
+  };
+  const { networks, unassigned } = vmNetworkAddresses(guest);
+  assert.equal(networks[0].allocatedIpv4, "192.0.2.3");
+  assert.equal(networks[1].allocatedIpv4, undefined);
+  assert.deepEqual(unassigned, []);
+  assert.deepEqual(
+    vmConnectionAddresses(guest).map((entry) => entry.address),
+    ["192.0.2.3", "10.1.0.2"],
+  );
+});
+
+void test("stopped Multus and implicit pod-only VMs keep their IPv4 endpoints", () => {
+  assert.deepEqual(
+    vmConnectionAddresses({
+      ...dualHome,
+      networks: [externalNic],
+      ipv4Address: undefined,
+    }),
+    [{ address: "192.0.2.3", label: "bridge-external · Allocated IPv4" }],
+  );
+  assert.deepEqual(
+    vmConnectionAddresses({ networks: [], annotations: {}, ipv4Address: "10.0.0.8" }),
+    [{ address: "10.0.0.8", label: "VM IPv4" }],
+  );
+});
 
 void test("VM exposure follows the managed VPC and pod attachments independently", () => {
   const vpc = { ...vm, name: "staging" };

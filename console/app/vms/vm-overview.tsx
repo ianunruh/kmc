@@ -10,9 +10,9 @@ import { useId, type ReactNode } from "react";
 import { Link } from "react-router";
 import { sshConfig } from "~/devboxes/codex";
 import { vmTabPath } from "~/lib/format";
-import { firstIpv4 } from "~/lib/ipam/cidr";
 import type { SeriesPoint, VmMetricsSnapshot } from "~/lib/prometheus/types";
 import { CopyableBlock, CopyableValue, CopyButton, DetailSection } from "~/ui";
+import { vmConnectionAddresses } from "./vm-addresses";
 import { useVmDetail } from "./vm-detail-shared";
 import { usageLabels, useVmMetrics } from "./vm-metrics";
 import "./vm-overview.css";
@@ -157,8 +157,7 @@ function ConnectionDetails({
   tailscaleSetup,
 }: ConnectionProps) {
   const { vm } = useVmDetail();
-  const ipv4 = vm.ipv4Address ?? firstIpv4(vm.allocatedIpv4?.split(","));
-  const sameAddress = address && address === ipv4;
+  const endpoints = vmConnectionAddresses(vm, address);
   const config = !devBox && address && sshConfig(alias, address, user);
   const remote = `vscode-remote/ssh-remote+${user}@${address}${workspace.startsWith("/") ? workspace : "/" + workspace}`;
   return (
@@ -172,15 +171,11 @@ function ConnectionDetails({
               user={user}
             />
           )}
-          {ipv4 && !sameAddress && (
-            <Endpoint
-              label={vm.ipv4Address ? "VM IPv4" : "Allocated IPv4"}
-              address={ipv4}
-              user={user}
-            />
-          )}
+          {endpoints.map((endpoint) => (
+            <Endpoint key={endpoint.address} {...endpoint} user={user} />
+          ))}
         </div>
-        {!ipv4 && !address && !tailscaleSetup && (!devBox || personal) && (
+        {!endpoints.length && !address && !tailscaleSetup && (!devBox || personal) && (
           <Text size="sm" c="dimmed">
             No address reported
           </Text>

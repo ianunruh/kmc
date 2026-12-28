@@ -69,6 +69,7 @@ import { KMC_RESOURCE_DEVBOX } from "~/lib/k8s/constants";
 import { addressFromIpv4Annotation } from "~/lib/ipam/cidr";
 import { useRefresh } from "~/lib/refresh";
 import { useFetcherResult } from "~/lib/use-fetcher-result";
+import { vmNetworkAddresses } from "~/vms/vm-addresses";
 import {
   useVmDetail,
   vmNetworkPlanes,
@@ -244,6 +245,7 @@ function ExposureGuide({
 
 export default function VmNetworkingTab({ loaderData }: Route.ComponentProps) {
   const { vm } = useVmDetail();
+  const { networks, unassigned } = vmNetworkAddresses(vm);
   const {
     floatingIps,
     access,
@@ -289,7 +291,7 @@ export default function VmNetworkingTab({ loaderData }: Route.ComponentProps) {
   return (
     <Stack gap="md">
       <DetailSection title="Networks">
-        {vm.networks.length === 0 ? (
+        {networks.length === 0 ? (
           <Text size="sm" c="dimmed">
             This VM uses the default pod network.
           </Text>
@@ -311,7 +313,7 @@ export default function VmNetworkingTab({ loaderData }: Route.ComponentProps) {
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
-                {vm.networks.map((net) => (
+                {networks.map((net) => (
                   <Table.Tr key={net.name}>
                     <Table.Td>
                       {net.name}
@@ -361,12 +363,20 @@ export default function VmNetworkingTab({ loaderData }: Route.ComponentProps) {
                       )}
                     </Table.Td>
                     <Table.Td>
-                      {net.ipAddresses?.length ? (
-                        <CopyableValue
-                          value={net.ipAddresses.join(", ")}
-                          display={net.ipAddresses.join(", ")}
-                          size="xs"
-                        />
+                      {net.ipAddresses?.length || net.allocatedIpv4 ? (
+                        <Stack gap={2}>
+                          {net.ipAddresses?.map((ip) => (
+                            <CopyableValue key={ip} value={ip} size="xs" />
+                          ))}
+                          {net.allocatedIpv4 && (
+                            <Group gap={4} wrap="nowrap">
+                              <CopyableValue value={net.allocatedIpv4} size="xs" />
+                              <Badge size="xs" variant="light" color="gray">
+                                Allocated
+                              </Badge>
+                            </Group>
+                          )}
+                        </Stack>
                       ) : (
                         <Text size="sm" c="dimmed">
                           —
@@ -378,6 +388,16 @@ export default function VmNetworkingTab({ loaderData }: Route.ComponentProps) {
               </Table.Tbody>
             </Table>
           </Table.ScrollContainer>
+        )}
+        {unassigned.length > 0 && (
+          <Group gap="xs" mt="sm">
+            <Text size="sm" c="dimmed">
+              Allocated IPv4 without a matching interface
+            </Text>
+            {unassigned.map((ip) => (
+              <CopyableValue key={ip} value={ip} />
+            ))}
+          </Group>
         )}
         {access?.sshService && (
           <Stack gap={4} mt="md">

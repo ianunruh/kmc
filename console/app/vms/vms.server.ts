@@ -58,6 +58,7 @@ import {
   GATEWAY_API_VERSION,
   HTTP_ROUTE_PLURAL,
   KMC_HTTP_ROUTE_LABEL_SELECTOR,
+  KMC_LABEL_IP_POOL,
   KMC_LABEL_RESOURCE,
   KMC_LABEL_TEMPLATE,
   KMC_LABEL_RETAINED_FROM_VM,
@@ -591,8 +592,9 @@ function mapNetworks(vm: KubeVm, vmi?: KubeVmi | null): VmNetworkInfo[] {
   return networks.map((net) => {
     const iface = ifaceByName.get(net.name ?? "");
     const st = statusByName.get(net.name ?? "");
-    const raw = st?.ipAddresses ?? (st?.ipAddress ? [st.ipAddress] : undefined);
-    const ips = filterDisplayIps(raw);
+    const raw = new Set(st?.ipAddresses);
+    if (st?.ipAddress) raw.add(st.ipAddress);
+    const ips = filterDisplayIps([...raw]);
     let binding: string | undefined;
     if (iface?.masquerade != null) binding = "masquerade";
     else if (iface?.bridge != null) binding = "bridge";
@@ -619,8 +621,8 @@ function isVpcNadLabels(labels: Record<string, string>): boolean {
   return labels[MANAGED_BY_LABEL] === KMC_MANAGED_BY && labels[KMC_LABEL_VLAN] != null;
 }
 
-/** Attach VPC detail coords for Multus networks that resolve to kmc VPC NADs. */
-async function resolveNetworkVpcs(
+/** Resolve managed VPCs and static IP pools from the Multus attachments. */
+async function resolveVmNetworks(
   cluster: ClusterId,
   vmNamespace: string,
   networks: VmNetworkInfo[],
@@ -639,7 +641,10 @@ async function resolveNetworkVpcs(
           plural: "network-attachment-definitions",
           name: ref.name,
         })) as { metadata?: { labels?: Record<string, string> } };
-        if (!isVpcNadLabels(nad.metadata?.labels ?? {})) return net;
+        const labels = nad.metadata?.labels ?? {};
+        if (!isVpcNadLabels(labels)) {
+          return { ...net, ipPool: labels[KMC_LABEL_IP_POOL] };
+        }
         return {
           ...net,
           vpc: {
@@ -863,7 +868,7 @@ export async function getVm(
     agentConnected ? fetchGuestOsInfo(kc, namespace, name) : Promise.resolve(null),
   ]);
   const detail = mapVmDetail(cluster, vm, vmi, instanceTypes, guestOsInfo, dvIndex);
-  const networks = await resolveNetworkVpcs(cluster, namespace, detail.networks);
+  const networks = await resolveVmNetworks(cluster, namespace, detail.networks);
   return { ...detail, networks };
 }
 

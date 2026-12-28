@@ -106,6 +106,8 @@ export interface VmNetworkInfo {
   /** Interface binding: masquerade, bridge, sriov, … */
   binding?: string;
   multusNetworkName?: string;
+  /** Static IPPool referenced by the Multus network attachment. */
+  ipPool?: string;
   pod?: boolean;
   mac?: string;
   ipAddresses?: string[];
