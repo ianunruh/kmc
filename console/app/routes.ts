@@ -17,6 +17,7 @@ function detail(path: string, file: string, tabs: RouteConfigEntry[]) {
 const pages = [
   // Serve the same VM inventory at / and /vms, including filtered bookmarks.
   route("vms?", "routes/vms._index.tsx"),
+  route("apps", "routes/apps.tsx"),
   route("fleet", "routes/fleet.tsx"),
   route("login", "routes/login.tsx"),
   route("me", "routes/me.tsx"),

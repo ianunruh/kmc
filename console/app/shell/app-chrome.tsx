@@ -15,6 +15,7 @@ import { useDisclosure } from "@mantine/hooks";
 import {
   IconChevronDown,
   IconDatabase,
+  IconHome,
   IconLayoutSidebarLeftCollapse,
   IconLayoutSidebarLeftExpand,
   IconLogin,
@@ -67,6 +68,23 @@ type NavSection = {
 };
 
 const NAV_SECTIONS: NavSection[] = [
+  {
+    label: "",
+    items: [
+      {
+        to: "/apps",
+        label: "App Catalog",
+        icon: IconHome,
+        match: (path) => path === "/apps",
+      },
+      {
+        to: "/fleet",
+        label: "Fleet",
+        icon: IconLayoutDashboard,
+        match: (path) => path === "/fleet",
+      },
+    ],
+  },
   {
     label: "Compute",
     items: [
@@ -355,20 +373,12 @@ export function AppChrome({
           <Box hiddenFrom="sm" mb="md">
             <ClusterHealth clusters={clusters} />
           </Box>
-          <div className="kmc-nav-item">
-            <Link
-              className="kmc-nav-link"
-              to="/fleet"
-              aria-current={pathname === "/fleet" ? "page" : undefined}
-              onClick={close}
-            >
-              <IconLayoutDashboard size={18} stroke={1.7} />
-              Fleet
-            </Link>
-          </div>
           {NAV_SECTIONS.map((section) => (
-            <div key={section.label} className="kmc-nav-section">
-              <h2>{section.label}</h2>
+            <div
+              key={section.label}
+              className={section.label ? "kmc-nav-section" : undefined}
+            >
+              {section.label && <h2>{section.label}</h2>}
               {section.items.map((item) => (
                 <div className="kmc-nav-item" key={item.to}>
                   <Link
