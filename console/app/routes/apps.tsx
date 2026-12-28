@@ -7,6 +7,7 @@ import {
   Text,
   TextInput,
   ThemeIcon,
+  Tooltip,
 } from "@mantine/core";
 import {
   IconActivityHeartbeat,
@@ -38,6 +39,7 @@ import {
   IconTopologyStar3,
   IconWorld,
 } from "@tabler/icons-react";
+import { useState } from "react";
 import { useSearchParams } from "react-router";
 import type { Route } from "./+types/apps";
 import { catalog, type CatalogApp } from "~/apps/catalog.server";
@@ -92,8 +94,22 @@ function AppCard({ app, showCategory }: { app: CatalogApp; showCategory: boolean
   const vpn = app.access === "vpn";
   const NetworkIcon = vpn ? IconLock : IconWorld;
   const ProviderIcon = app.sso === "github" ? IconBrandGithub : IconPlayerPlay;
+  const ssoLabel = app.sso === "github" ? "GitHub SSO" : "Plex SSO";
+  const [showSsoOnFocus, setShowSsoOnFocus] = useState(false);
   return (
-    <a className="app-card" href={app.url} target="_blank" rel="noopener noreferrer">
+    <a
+      className="app-card"
+      href={app.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      onFocus={(event) =>
+        setShowSsoOnFocus(event.currentTarget.matches(":focus-visible"))
+      }
+      onBlur={() => setShowSsoOnFocus(false)}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") setShowSsoOnFocus(false);
+      }}
+    >
       <Group gap={10} wrap="nowrap">
         <ThemeIcon size={32} variant="light" color={color} aria-hidden>
           <Icon size={20} stroke={1.8} />
@@ -114,10 +130,11 @@ function AppCard({ app, showCategory }: { app: CatalogApp; showCategory: boolean
           {vpn ? "VPN" : "Public"}
         </span>
         {app.sso && (
-          <span>
-            <ProviderIcon size={14} aria-hidden />
-            {app.sso === "github" ? "GitHub" : "Plex"} SSO
-          </span>
+          <Tooltip label={ssoLabel} withArrow opened={showSsoOnFocus || undefined}>
+            <span className="app-sso" role="img" aria-label={ssoLabel}>
+              <ProviderIcon size={16} aria-hidden />
+            </span>
+          </Tooltip>
         )}
       </div>
     </a>

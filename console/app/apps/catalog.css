@@ -118,6 +118,15 @@
   color: var(--kmc-success);
 }
 
+.app-sso {
+  margin-inline-start: auto;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-block: -3px;
+  margin-inline-end: -4px;
+}
+
 @container catalog (max-width: 57rem) {
   .app-filters {
     grid-template-columns: repeat(3, 1fr);
