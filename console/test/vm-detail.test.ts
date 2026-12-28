@@ -1,0 +1,99 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test, { type TestContext } from "node:test";
+import { firstIpv4 } from "~/lib/ipam/cidr";
+import { getVmMetrics } from "~/lib/prometheus/vm-metrics.server";
+
+const vm = { cluster: "demo", namespace: "dev", name: "atlas" };
+
+function mockMetrics(t: TestContext, samples: (query: string) => string[] | Error) {
+  const dir = mkdtempSync(join(tmpdir(), "kmc-metrics-"));
+  const env = process.env;
+  const config = join(dir, "clusters.yaml");
+  t.after(() => {
+    process.env = env;
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const url = "https://example.invalid";
+  writeFileSync(
+    config,
+    JSON.stringify({
+      clusters: [{ id: vm.cluster, apiServer: url, prometheusUrl: url }],
+    }),
+  );
+  process.env = { ...env, KMC_CLUSTERS_CONFIG: config };
+
+  const queries: string[] = [];
+  t.mock.method(globalThis, "fetch", (input: URL) => {
+    const query = input.searchParams.get("query")!;
+    queries.push(query);
+    const values = samples(query);
+    if (values instanceof Error) throw values;
+    const result = values.length
+      ? [
+          {
+            metric: { node: "worker" },
+            values: values.map((value, i) => [i * 15, value]),
+          },
+        ]
+      : [];
+    return Response.json({ status: "success", data: { result } });
+  });
+  return queries;
+}
+
+void test("the VM overview only queries CPU and memory and returns the last valid samples", async (t) => {
+  const queries = mockMetrics(t, (query) => {
+    if (query.includes("cpu_usage")) return ["0.5", "0", "NaN"];
+    if (query.includes("memory_resident")) return ["128", "256"];
+    return [];
+  });
+  const snapshot = await getVmMetrics({ ...vm, summaryOnly: true });
+  assert.equal(snapshot.empty, false);
+  assert.equal(snapshot.current.cpuCores, 0);
+  assert.equal(snapshot.current.memoryUsedBytes, undefined);
+  assert.equal(snapshot.current.memoryResidentBytes, 256);
+  assert.deepEqual(snapshot.charts, { cpu: [], memory: [], network: [], disk: [] });
+  assert.equal(queries.length, 3);
+  assert.ok(queries.every((q) => /cpu_usage|memory_used|memory_resident/.test(q)));
+});
+
+void test("VM charts keep available series when other metrics fail or have no samples", async (t) => {
+  mockMetrics(t, (query) => {
+    if (query.includes("cpu_usage")) return new Error("CPU unavailable");
+    if (query.includes("network_receive")) return ["+Inf"];
+    if (query.includes("memory_available")) return ["512"];
+    return [];
+  });
+  const snapshot = await getVmMetrics(vm);
+  assert.equal(snapshot.error, "CPU unavailable");
+  assert.equal(snapshot.empty, false);
+  assert.deepEqual(snapshot.charts.cpu, []);
+  assert.deepEqual(snapshot.charts.network, []);
+  assert.deepEqual(snapshot.charts.disk, []);
+  assert.deepEqual(
+    snapshot.charts.memory.map((s) => s.id),
+    ["available"],
+  );
+});
+
+void test("VM metrics distinguish an empty range from a cluster without monitoring", async (t) => {
+  const queries = mockMetrics(t, () => []);
+  const disabled = await getVmMetrics({ ...vm, cluster: "unmonitored" });
+  assert.equal(disabled.configured, false);
+  assert.equal(queries.length, 0);
+  const snapshot = await getVmMetrics(vm);
+  assert.equal(snapshot.configured, true);
+  assert.equal(snapshot.empty, true);
+  assert.equal(snapshot.error, undefined);
+  assert.deepEqual(snapshot.charts, { cpu: [], memory: [], network: [], disk: [] });
+});
+
+void test("the VM IPv4 card skips IPv6 and copies only the primary address without a prefix", () => {
+  assert.equal(firstIpv4(["2001:db8::1", "192.0.2.4", "192.0.2.5"]), "192.0.2.4");
+  assert.equal(firstIpv4([" 192.0.2.15/24 ", "192.0.2.20/24"]), "192.0.2.15");
+  assert.equal(firstIpv4(["::1", "invalid", ""]), undefined);
+  assert.equal(firstIpv4(), undefined);
+});

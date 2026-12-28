@@ -43,9 +43,14 @@ export default [
     "vms/:cluster/:namespace/:name/terminal",
     "routes/vms.$cluster.$namespace.$name.terminal.tsx",
   ),
+  route(
+    "vms/:cluster/:namespace/:name/access",
+    "routes/vms.$cluster.$namespace.$name.access.ts",
+  ),
   route("vms/:cluster/:namespace/:name", "routes/vms.$cluster.$namespace.$name.tsx", [
     index("routes/vms.$cluster.$namespace.$name._index.tsx"),
-    route("access", "routes/vms.$cluster.$namespace.$name.access.tsx"),
+    route("metrics", "routes/vms.$cluster.$namespace.$name.metrics.tsx"),
+    route("details", "routes/vms.$cluster.$namespace.$name.details.tsx"),
     route("networking", "routes/vms.$cluster.$namespace.$name.networking.tsx"),
     route("storage", "routes/vms.$cluster.$namespace.$name.storage.tsx"),
     route("events", "routes/vms.$cluster.$namespace.$name.events.tsx"),

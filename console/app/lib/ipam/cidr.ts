@@ -83,6 +83,14 @@ export function addressFromIpv4Annotation(value: string): string | null {
   }
 }
 
+/** Select a bare IPv4 address from guest interfaces or static allocations. */
+export function firstIpv4(values: string[] = []): string | undefined {
+  for (const value of values) {
+    const address = addressFromIpv4Annotation(value);
+    if (address) return address;
+  }
+}
+
 export type HostRange = {
   /** Inclusive first usable host (uint32) */
   start: number;

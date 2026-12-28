@@ -24,7 +24,7 @@ import { listKubeClusters } from "~/clusters/clusters.server";
 import { resourceListLoader } from "~/lib/resource-list.server";
 
 export function meta(_args: Route.MetaArgs) {
-  return [{ title: pageTitle("Clusters") }];
+  return [{ title: pageTitle("Kubernetes") }];
 }
 
 export const loader = resourceListLoader(listKubeClusters);
@@ -64,7 +64,7 @@ export default function ClustersPage({ loaderData }: Route.ComponentProps) {
   return (
     <Stack gap="md">
       <PageHeader
-        title="Clusters"
+        title="Kubernetes"
         description={`${filtered.length} shown · ${items.length} total · Cluster API on KubeVirt`}
       />
 

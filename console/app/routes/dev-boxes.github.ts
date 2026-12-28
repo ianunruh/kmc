@@ -17,7 +17,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     "Cache-Control": "no-store",
     "Referrer-Policy": "no-referrer",
   });
-  if (back && !/^\/vms\/[\w.%-]+\/[\w.-]+\/[\w.-]+\/access$/.test(back))
+  if (back && !/^\/vms\/[\w.%-]+\/[\w.-]+\/[\w.-]+\/?$/.test(back))
     throw new Response("Invalid Dev Box", { status: 400 });
   try {
     const result = back

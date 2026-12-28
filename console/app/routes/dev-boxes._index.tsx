@@ -37,7 +37,7 @@ import {
   devBoxCreatePath,
   devBoxesListPath,
   formatAge,
-  vmTabPath,
+  vmPath,
   vmTerminalPath,
 } from "~/lib/format";
 import { matchesQuery, useListFilters } from "~/lib/use-list-filters";
@@ -247,7 +247,7 @@ export default function DevBoxesPage({ loaderData }: Route.ComponentProps) {
           {filtered.map((vm) => (
             <Table.Tr key={`${vm.cluster}/${vm.namespace}/${vm.name}`}>
               <Table.Td>
-                <ResourceLink to={vmTabPath(vm, "access")}>{vm.name}</ResourceLink>
+                <ResourceLink to={vmPath(vm)}>{vm.name}</ResourceLink>
               </Table.Td>
               <Table.Td>
                 <ResourceLink to={devBoxesListPath({ cluster: vm.cluster })} dimmed>

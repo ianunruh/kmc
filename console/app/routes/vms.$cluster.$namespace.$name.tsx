@@ -19,6 +19,7 @@ import {
   IconCamera,
   IconChevronDown,
   IconCloudComputing,
+  IconDeviceDesktop,
   IconDots,
   IconEdit,
   IconPlayerPause,
@@ -290,8 +291,8 @@ export default function VmDetailLayout({ loaderData }: Route.ComponentProps) {
     vm.networks.length === 0 || vm.networks.some((n) => n.pod && !n.multusNetworkName);
 
   return (
-    <Stack gap="md">
-      <Group justify="space-between" align="flex-start">
+    <Stack gap="md" w="100%" maw="64rem" mx="auto">
+      <Stack gap="sm">
         <div>
           <Anchor component={Link} to={backPath} size="sm" c="dimmed">
             <Group gap={4}>
@@ -325,12 +326,12 @@ export default function VmDetailLayout({ loaderData }: Route.ComponentProps) {
             ]}
           />
         </div>
-        <Group gap="xs" wrap="wrap" justify="flex-end">
-          <Menu shadow="md" width={220} position="bottom-end">
+        <Group gap="xs" wrap="wrap">
+          <Menu shadow="md" width={220} position="bottom-start">
             <Menu.Target>
               <Button
-                variant="default"
-                leftSection={<IconTerminal2 size={16} />}
+                variant="filled"
+                leftSection={<IconTerminal2 size={18} />}
                 rightSection={<IconChevronDown size={14} />}
                 disabled={!canOpenConsole(vm)}
                 title={
@@ -354,7 +355,7 @@ export default function VmDetailLayout({ loaderData }: Route.ComponentProps) {
               <Menu.Item
                 component={Link}
                 to={vmConsolePath(vm)}
-                leftSection={<IconTerminal2 size={14} />}
+                leftSection={<IconDeviceDesktop size={14} />}
                 disabled={!canOpenConsole(vm)}
               >
                 Serial console
@@ -362,7 +363,7 @@ export default function VmDetailLayout({ loaderData }: Route.ComponentProps) {
             </Menu.Dropdown>
           </Menu>
 
-          <Menu shadow="md" width={220} position="bottom-end">
+          <Menu shadow="md" width={220} position="bottom-start">
             <Menu.Target>
               <Button
                 variant="default"
@@ -441,7 +442,7 @@ export default function VmDetailLayout({ loaderData }: Route.ComponentProps) {
             </Menu.Dropdown>
           </Menu>
 
-          <Menu shadow="md" width={240} position="bottom-end">
+          <Menu shadow="md" width={240} position="bottom-start">
             <Menu.Target>
               <Button
                 variant="default"
@@ -546,7 +547,7 @@ export default function VmDetailLayout({ loaderData }: Route.ComponentProps) {
             Edit
           </Button>
 
-          <Menu shadow="md" width={180} position="bottom-end">
+          <Menu shadow="md" width={180} position="bottom-start">
             <Menu.Target>
               <Button
                 variant="default"
@@ -579,7 +580,7 @@ export default function VmDetailLayout({ loaderData }: Route.ComponentProps) {
             </Menu.Dropdown>
           </Menu>
         </Group>
-      </Group>
+      </Stack>
 
       {vm.restartRequired && (
         <Alert color="orange" variant="light" title="Restart required">
@@ -599,7 +600,10 @@ export default function VmDetailLayout({ loaderData }: Route.ComponentProps) {
       <DetailTabs
         items={[
           { label: "Overview", to: vmTabPath(vm, "overview"), end: true },
-          { label: "Access", to: vmTabPath(vm, "access") },
+          ...(loaderData.prometheusConfigured
+            ? [{ label: "Metrics", to: vmTabPath(vm, "metrics") }]
+            : []),
+          { label: "Details", to: vmTabPath(vm, "details") },
           { label: "Networking", to: vmTabPath(vm, "networking") },
           { label: "Storage", to: vmTabPath(vm, "storage") },
           { label: "Events", to: vmTabPath(vm, "events") },

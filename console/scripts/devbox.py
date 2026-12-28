@@ -324,7 +324,7 @@ if __name__ == "__main__":
                 fields = dict(line.split("=", 1) for line in sys.stdin.read(8192).splitlines() if "=" in line)
                 git_credential(fields, Path.home() / ".config/kmc")
             except Exception:
-                print("Git access unavailable. Check the Dev Box Access tab in KMC.", file=sys.stderr)
+                print("Git access unavailable. Check the Dev Box Overview tab in KMC.", file=sys.stderr)
                 print("quit=true")
     else:
         main(operation)

@@ -165,7 +165,8 @@ export function detailTabPath(base: string, tab: string = "overview"): string {
 
 export type VmDetailTab =
   | "overview"
-  | "access"
+  | "metrics"
+  | "details"
   | "networking"
   | "storage"
   | "events"

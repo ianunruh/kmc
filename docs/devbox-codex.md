@@ -15,7 +15,7 @@ The console opens to **Virtual Machines** (`/` or `/vms`). Go to **Dev Boxes** (
 3. In **SSH access**, choose a public key from your GitHub account, use a saved key, select a `.pub` file, or pair later.
 4. Open **Customize** if you want to change the template or clone a public Git repository on first boot. Review the launch summary and select **Create Dev Box**.
 
-After creation, open **Access** to resume setup or connect a GitHub App repository.
+After creation, open **Overview** to resume setup or connect a GitHub App repository.
 
 The automated flow covers newly created Codex boxes. Existing Dev Boxes with an SSH address have desktop setup links. Installing the guest tools on an existing disk, automatic Tailscale logout on deletion and sanitizing cloned disks are still pending. Disconnect Tailscale before deletion or remove the device in the Tailscale admin console. Treat snapshots and retained disks as credentials. Keep these boxes in trusted namespaces where other users cannot mount or replace their disks, modify the VM or access the console through Kubernetes directly.
 
@@ -29,7 +29,7 @@ The automated flow covers newly created Codex boxes. Existing Dev Boxes with an 
 
 ## Target experience and remaining checks
 
-Start from **Create Dev Box → Set up for Codex** or **Access → Connect to Codex** on an existing box. Use one resumable setup page.
+Start from **Create Dev Box → Set up for Codex** or **Overview → Connect to Codex** on an existing box. Use one resumable setup page.
 
 | Step | Action | Success |
 | --- | --- | --- |

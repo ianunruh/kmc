@@ -32,7 +32,7 @@ export default function ClusterDetailLayout({ loaderData }: Route.ComponentProps
           <Anchor component={Link} to="/clusters" size="sm" c="dimmed">
             <Group gap={4}>
               <IconArrowLeft size={14} />
-              Clusters
+              Kubernetes
             </Group>
           </Anchor>
           <Group gap="sm" mt={6} align="center">

@@ -71,12 +71,15 @@ export function CopyButton({
 /** Value + optional monospace display with a copy control. */
 export function CopyableValue({
   value,
+  label,
   display,
   code = true,
   dimmed,
   size = "sm",
 }: {
   value: string;
+  /** Accessible label and tooltip for the copy button. */
+  label?: string;
   /** Override displayed text (defaults to value). */
   display?: ReactNode;
   code?: boolean;
@@ -105,7 +108,7 @@ export function CopyableValue({
           {display ?? text}
         </Text>
       )}
-      <CopyButton value={text} size="xs" />
+      <CopyButton value={text} size="xs" label={label} />
     </Group>
   );
 }

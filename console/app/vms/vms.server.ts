@@ -73,7 +73,7 @@ import {
   MANAGED_BY_LABEL,
   REUSABLE_DV_PHASES,
 } from "~/lib/k8s/constants";
-import { addressFromIpv4Annotation } from "~/lib/ipam/cidr";
+import { addressFromIpv4Annotation, firstIpv4 } from "~/lib/ipam/cidr";
 import {
   getNamespacedCustomObject,
   ownerAnnotation,
@@ -768,9 +768,12 @@ function mapVmDetail(
   const conditions = vmDisplayConditions(vm.status);
   const summary = mapVm(cluster, vm, instanceTypes, conditions);
   if (dvIndex) applyRootDiskFromIndex(summary, dvIndex);
-  const liveIpv4 = vmi?.status?.interfaces
-    ?.flatMap((i) => i.ipAddresses ?? (i.ipAddress ? [i.ipAddress] : []))
-    .filter((ip) => ip.trim() && !isLinkLocalIpv6(ip))?.[0];
+  const liveIpv4 = firstIpv4(
+    vmi?.status?.interfaces?.flatMap((i) => [
+      ...(i.ipAddresses ?? []),
+      i.ipAddress ?? "",
+    ]),
+  );
 
   return {
     ...summary,

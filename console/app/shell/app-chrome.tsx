@@ -1,6 +1,7 @@
 import {
   ActionIcon,
   AppShell,
+  Badge,
   Box,
   Burger,
   Button,
@@ -53,6 +54,7 @@ import { TopLoadingBar } from "./top-loading-bar";
 type NavItem = {
   to: string;
   label: string;
+  beta?: boolean;
   createLabel?: string;
   icon: typeof IconServer;
   match: (path: string) => boolean;
@@ -77,13 +79,14 @@ const NAV_SECTIONS: NavSection[] = [
       {
         to: "/dev-boxes",
         label: "Dev Boxes",
+        beta: true,
         createLabel: "Create Dev Box",
         icon: IconTerminal2,
         match: (path: string) => path.startsWith("/dev-boxes"),
       },
       {
         to: "/clusters",
-        label: "Clusters",
+        label: "Kubernetes",
         icon: IconHexagon,
         match: (path: string) => path.startsWith("/clusters"),
       },
@@ -237,7 +240,7 @@ export function AppChrome({
       header={{ height: 60 }}
       footer={{ height: 32 }}
       navbar={{
-        width: 224,
+        width: 256,
         breakpoint: "sm",
         collapsed: { mobile: !opened, desktop: collapsed },
       }}
@@ -371,6 +374,11 @@ export function AppChrome({
                   >
                     <item.icon size={18} stroke={1.7} />
                     {item.label}
+                    {item.beta && (
+                      <Badge component="span" size="xs" radius="sm" variant="light">
+                        BETA
+                      </Badge>
+                    )}
                   </Link>
                   {item.createLabel && (
                     <Tooltip label={item.createLabel} position="right">

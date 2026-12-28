@@ -24,7 +24,7 @@ import { githubAppConfig } from "~/devboxes/github-app.server";
 import { formText } from "~/lib/form";
 import { notifyActionError } from "~/lib/action-feedback";
 import { logServerError } from "~/lib/errors";
-import { validateDns1123Label, vmTabPath } from "~/lib/format";
+import { validateDns1123Label, vmPath } from "~/lib/format";
 import { getClusterDevboxConfig } from "~/lib/k8s/cluster-config.server";
 import { loadLaunchContext, resolveLaunchKey } from "~/launch/launch.server";
 import { LaunchPage, MachineName } from "~/launch/launch-page";
@@ -89,7 +89,7 @@ export async function action({ request }: Route.ActionArgs) {
       sshPublicKey: ssh.key,
       repoUrl,
     });
-    return redirect(vmTabPath(created, "access"));
+    return redirect(vmPath(created));
   } catch (err) {
     return {
       error: logServerError("devbox.create", err, { cluster, namespace, name }),
@@ -168,8 +168,8 @@ export default function CreateDevBoxPage({
       blocker={blocker}
       after={
         codex
-          ? "Finish sign-in and connect desktop Codex from the Access tab."
-          : "Open the Access tab for SSH and editor connection details."
+          ? "Finish sign-in and connect desktop Codex from the Overview tab."
+          : "Open the Overview tab for SSH and editor connection details."
       }
       summary={[
         ["Environment", codex ? "Codex · " + selected.name : selected.name],
@@ -263,7 +263,7 @@ export default function CreateDevBoxPage({
           ]}
           description={
             personal
-              ? "Approve this box on your own tailnet from Access after boot."
+              ? "Approve this box on your own tailnet from Overview after boot."
               : "Use the cluster’s private SSH address on KCloud."
           }
         />

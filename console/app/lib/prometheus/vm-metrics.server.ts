@@ -29,23 +29,14 @@ function vmSelector(namespace: string, name: string): string {
   return `namespace="${promEscapeLabel(namespace)}",name="${promEscapeLabel(name)}"`;
 }
 
-function toPoints(sample: PromRangeSample | undefined): SeriesPoint[] {
-  if (!sample?.values?.length) return [];
-  return sample.values.map(([t, v]) => ({
-    t: Math.floor(t),
-    v: Number(v),
-  }));
-}
-
-function sumSeries(samples: PromRangeSample[]): SeriesPoint[] {
-  if (samples.length === 0) return [];
-  if (samples.length === 1) return toPoints(samples[0]);
-
+function sumSeries(samples: PromRangeSample[] = []): SeriesPoint[] {
   const byT = new Map<number, number>();
   for (const s of samples) {
     for (const [t, v] of s.values) {
+      const value = Number(v);
+      if (!Number.isFinite(value)) continue;
       const key = Math.floor(t);
-      byT.set(key, (byT.get(key) ?? 0) + Number(v));
+      byT.set(key, (byT.get(key) ?? 0) + value);
     }
   }
   return [...byT.entries()].sort((a, b) => a[0] - b[0]).map(([t, v]) => ({ t, v }));
@@ -69,6 +60,7 @@ export async function getVmMetrics(opts: {
   namespace: string;
   name: string;
   range?: MetricsRange;
+  summaryOnly?: boolean;
 }): Promise<VmMetricsSnapshot> {
   const range = opts.range ?? "1h";
   const cfg = RANGE_CONFIG[range];
@@ -95,47 +87,53 @@ export async function getVmMetrics(opts: {
   const sel = vmSelector(opts.namespace, opts.name);
   const rw = cfg.rateWindow;
 
-  const queries = {
+  const summaryQueries = {
     cpu: `sum(rate(kubevirt_vmi_cpu_usage_seconds_total{${sel}}[${rw}]))`,
     memUsed: `kubevirt_vmi_memory_used_bytes{${sel}}`,
     memResident: `kubevirt_vmi_memory_resident_bytes{${sel}}`,
+  };
+  const queries = {
+    ...summaryQueries,
     memAvailable: `kubevirt_vmi_memory_available_bytes{${sel}}`,
     memDomain: `kubevirt_vmi_memory_domain_bytes{${sel}}`,
     netRx: `sum(rate(kubevirt_vmi_network_receive_bytes_total{${sel}}[${rw}]))`,
     netTx: `sum(rate(kubevirt_vmi_network_transmit_bytes_total{${sel}}[${rw}]))`,
     diskRead: `sum(rate(kubevirt_vmi_storage_read_traffic_bytes_total{${sel}}[${rw}]))`,
     diskWrite: `sum(rate(kubevirt_vmi_storage_write_traffic_bytes_total{${sel}}[${rw}]))`,
-    node: `kubevirt_vmi_memory_resident_bytes{${sel}}`,
-  } as const;
+  };
 
   try {
-    const keys = [
-      "cpu",
-      "memUsed",
-      "memResident",
-      "memAvailable",
-      "memDomain",
-      "netRx",
-      "netTx",
-      "diskRead",
-      "diskWrite",
-    ] as const;
-
     const rangeResults = await Promise.all(
-      keys.map(async (key) => {
-        const result = await promQueryRange(prom, queries[key], start, end, cfg.stepSec);
-        return [key, result] as const;
-      }),
+      Object.entries(opts.summaryOnly ? summaryQueries : queries).map(
+        async ([key, query]) => {
+          try {
+            const result = await promQueryRange(prom, query, start, end, cfg.stepSec);
+            return [key, result] as const;
+          } catch (err) {
+            // A failed query shouldn't hide the other series.
+            base.error ??= err instanceof Error ? err.message : String(err);
+            return [key, []] as const;
+          }
+        },
+      ),
     );
 
-    const byKey = Object.fromEntries(rangeResults) as Record<
-      (typeof keys)[number],
-      PromRangeSample[]
-    >;
+    const byKey: Partial<Record<keyof typeof queries, PromRangeSample[]>> =
+      Object.fromEntries(rangeResults);
 
     const cpuPoints = sumSeries(byKey.cpu);
     const memUsed = sumSeries(byKey.memUsed);
     const memResident = sumSeries(byKey.memResident);
+    base.current = {
+      cpuCores: lastValue(cpuPoints),
+      memoryUsedBytes: lastValue(memUsed),
+      memoryResidentBytes: lastValue(memResident),
+    };
+    if (opts.summaryOnly) {
+      base.empty = !cpuPoints.length && !memUsed.length && !memResident.length;
+      return base;
+    }
+
     const memAvailable = sumSeries(byKey.memAvailable);
     const memDomain = sumSeries(byKey.memDomain);
     const netRx = sumSeries(byKey.netRx);
@@ -143,30 +141,18 @@ export async function getVmMetrics(opts: {
     const diskRead = sumSeries(byKey.diskRead);
     const diskWrite = sumSeries(byKey.diskWrite);
 
-    const hasAny =
-      cpuPoints.length > 0 ||
-      memUsed.length > 0 ||
-      memResident.length > 0 ||
-      netRx.length > 0 ||
-      netTx.length > 0 ||
-      diskRead.length > 0 ||
-      diskWrite.length > 0;
-
-    let node: string | undefined = byKey.memResident[0]?.metric?.node;
-    if (!node) {
+    let node: string | undefined = byKey.memResident?.[0]?.metric?.node;
+    if (!node && !base.error) {
       try {
-        const instant = await promQuery(prom, queries.node);
+        const instant = await promQuery(prom, queries.memResident);
         node = instant[0]?.metric?.node;
       } catch {
         // node is optional
       }
     }
 
-    base.empty = !hasAny;
     base.current = {
-      cpuCores: lastValue(cpuPoints),
-      memoryUsedBytes: lastValue(memUsed),
-      memoryResidentBytes: lastValue(memResident),
+      ...base.current,
       memoryAvailableBytes: lastValue(memAvailable),
       memoryDomainBytes: lastValue(memDomain),
       networkReceiveBytesPerSec: lastValue(netRx),
@@ -176,7 +162,7 @@ export async function getVmMetrics(opts: {
       node,
     };
     base.charts = {
-      cpu: [{ id: "cpu", label: "CPU", points: cpuPoints }],
+      cpu: cpuPoints.length ? [{ id: "cpu", label: "CPU", points: cpuPoints }] : [],
       memory: [
         { id: "used", label: "Used", points: memUsed },
         { id: "resident", label: "Resident", points: memResident },
@@ -192,6 +178,7 @@ export async function getVmMetrics(opts: {
         { id: "write", label: "Write", points: diskWrite },
       ].filter((s) => s.points.length > 0),
     };
+    base.empty = Object.values(base.charts).every((series) => series.length === 0);
     return base;
   } catch (err) {
     base.error = err instanceof Error ? err.message : String(err);

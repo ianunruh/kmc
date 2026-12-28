@@ -251,7 +251,7 @@ export function TimeSeriesChart({
             key={`x-${i}`}
             x={xOf(t)}
             y={height - 6}
-            textAnchor="middle"
+            textAnchor={i === xTickVals.length - 1 ? "end" : "middle"}
             fill="var(--mantine-color-dimmed)"
             fontSize={10}
             fontFamily="inherit"

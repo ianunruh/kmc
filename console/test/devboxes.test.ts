@@ -204,7 +204,7 @@ void test("GitHub App callback binds PKCE and account identity to one KMC sessio
     new Request("https://kmc.example.test/dev-boxes/github" + query, {
       headers: { cookie: "kmc_session=" + session + "; " + cookie.split(";")[0] },
     });
-  const auth = beginAuthorization(browser("one"), "client", "/vms/c/dev/fox/access");
+  const auth = beginAuthorization(browser("one"), "client", "/vms/c/dev/fox");
   const url = new URL(auth.url);
   assert.equal(url.searchParams.get("code_challenge_method"), "S256");
   assert.equal(readGrant(browser("two", auth.cookie)), null);
@@ -227,7 +227,7 @@ void test("GitHub App callback binds PKCE and account identity to one KMC sessio
   });
   await assert.rejects(finishAuthorization(cb, 9));
   const result = await finishAuthorization(cb, 7);
-  assert.equal(result.url, "/vms/c/dev/fox/access");
+  assert.equal(result.url, "/vms/c/dev/fox");
   assert.ok(!result.cookie.includes("only-server"));
   assert.equal(readGrant(browser("two", result.cookie)), null);
   const decoded = readGrant(browser("one", result.cookie));

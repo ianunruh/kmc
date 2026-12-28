@@ -308,7 +308,7 @@ Visit `/me` after login to verify `Impersonate-User` / groups match `kubectl aut
 
 See [Connect a Dev Box to Codex](docs/devbox-codex.md) for the web setup, GitHub App configuration and personal Tailscale access. The [agent workspace proposal](docs/agent-workspaces.md) builds on Dev Boxes to give coding agents isolated, time-limited environments.
 
-- **Dev Boxes** (`/dev-boxes`) default to the **Codex** environment. Cloud-init installs the tools on an existing Ubuntu image. Finish setup in **Access**. KCloud uses a private MetalLB address from `devbox.metallb.addressPool`. **My Tailscale** enrolls the guest through a browser approval and skips the LoadBalancer.
+- **Dev Boxes** (`/dev-boxes`) default to the **Codex** environment. Cloud-init installs the tools on an existing Ubuntu image. Finish setup in **Overview**. KCloud uses a private MetalLB address from `devbox.metallb.addressPool`. **My Tailscale** enrolls the guest through a browser approval and skips the LoadBalancer.
   - Select **Standard** for a Dev Box without Codex (`ubuntu`, `ubuntu-docker`, `ubuntu-docker-code`). The browser IDE template also creates an HTTPRoute and Envoy `SecurityPolicy`. Its per-box Dex `OAuth2Client` requires create/delete on `oauth2clients.dex.coreos.com` in the Dex namespace (see `deploy/controller/rbac/user-devbox-oidc-example.yaml`).
 - **Virtual machines** (home page `/` and `/vms`) — list, create, detail, edit (labels always; size / preference / run strategy when stopped), stop/start/restart/pause/unpause/delete, **snapshots / in-place restore** (KubeVirt `VirtualMachineSnapshot` / `VirtualMachineRestore` on the VM detail page), **snapshot schedules** (per-VM CronJob + retention on the Storage tab), **serial console** (boot/debug) and **SSH terminal** (browser shell via platform key + port-forward). Console-created VMs stamp `kmc.ianunruh.com/owner` from the GitHub session (claimable later if missing).
   - Cluster prereqs: CSI external-snapshotter + VolumeSnapshotClass for the VM storage driver; KubeVirt feature gate `Snapshot` enabled; API `snapshot.kubevirt.io/v1beta1`
@@ -559,7 +559,7 @@ kubectl --context=homelab -n vm-images label pvc ubuntu-server-resolute-amd64-20
 
 Both **Create Dev Box** and **Launch VM** show your selections in a live summary. Choose the cluster and namespace under **Basics**, then set the instance type, disk size, and storage class under **Resources**. Open **Customize** to choose a Dev Box template and public Git repository, or to configure VM count, additional disks, networking, and startup options.
 
-Under **SSH access**, choose a saved key, upload or paste a public key, or select a fingerprint from your signed-in GitHub account. Codex boxes also allow pairing later through **Access**.
+Under **SSH access**, choose a saved key, upload or paste a public key, or select a fingerprint from your signed-in GitHub account. Codex boxes also allow pairing later through **Overview**.
 
 The GitHub option reads [public SSH keys](https://docs.github.com/en/rest/users/keys#list-public-keys-for-a-user) and checks your account ID and selection again at launch. It needs no repository permissions or GitHub App configuration. It copies one public key to cloud-init. Removing a key from GitHub later does not remove it from existing machines.
 
