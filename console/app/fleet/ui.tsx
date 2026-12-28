@@ -4,6 +4,7 @@ import type { Cluster, Reading, Tab, WindowKey } from "./model";
 import { summarize } from "./model";
 
 export type Scope = {
+  ids: string[];
   clusters: Cluster[];
   stats: ReturnType<typeof summarize>;
   range: WindowKey;

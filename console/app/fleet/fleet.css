@@ -70,7 +70,7 @@
   outline: 2px solid var(--blue);
   outline-offset: -2px;
 }
-.fleet svg:not(.fl-spark, .fl-plot svg) {
+.fleet svg:not(.fl-spark, .fl-plot svg, .fl-map > svg) {
   width: 16px;
   height: 16px;
   vertical-align: middle;
@@ -300,6 +300,94 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
+}
+.fleet .fl-wan-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(36%, 460px);
+  gap: 14px;
+}
+.fl-wan-summary > :only-child {
+  grid-column: 1 / -1;
+}
+.fl-map-frame {
+  container-type: size;
+  display: grid;
+  place-items: center;
+  flex: 1;
+  min-height: 190px;
+  margin: 0 10px 10px;
+}
+.fl-map {
+  position: relative;
+  width: min(100cqw, calc(100cqh * 1000 / 642.4));
+  container-type: inline-size;
+}
+.fl-map > svg {
+  display: block;
+  width: 100%;
+}
+.fl-map-rtt,
+.fl-map-site span {
+  position: absolute;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--mantine-radius-md);
+  white-space: nowrap;
+}
+.fl-map-rtt {
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 4px;
+  line-height: 1.3;
+  font-size: 12px;
+  font-weight: 650;
+}
+.fleet .fl-map-site {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.fl-map-site::before {
+  content: "";
+  border-radius: 50%;
+  width: 11px;
+  height: 11px;
+  background: currentColor;
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 6px color-mix(in srgb, currentColor 14%, transparent);
+}
+.fleet .fl-map-site:disabled {
+  cursor: default;
+}
+.fl-map-site span {
+  left: calc(100% + 3px);
+  width: max-content;
+  display: grid;
+  padding: 4px 7px;
+}
+.fl-map-site:first-of-type {
+  --stem: calc(5cqw + 6px);
+}
+.fl-map-site:first-of-type span {
+  left: 0;
+  top: calc(100% + var(--stem));
+}
+.fl-map-site:first-of-type::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  height: var(--stem);
+  border-left: 1px solid currentColor;
+}
+.fl-map-site:is(:enabled:hover, :focus-visible, [aria-pressed="true"]) span {
+  border-color: currentColor;
 }
 .fleet .fl-tag {
   color: var(--mint);
@@ -556,9 +644,17 @@
     font-size: 11px;
   }
 }
+@container fleet (810px < width <= 890px) {
+  .fleet .fl-wan-summary :is(td, th) {
+    padding-inline: 6px;
+  }
+}
 @container fleet (max-width:810px) {
-  .fleet :is(.fl-split, .fl-wan) {
+  .fleet :is(.fl-split, .fl-wan, .fl-wan-summary) {
     grid-template-columns: 1fr;
+  }
+  .fl-map-frame {
+    min-height: 230px;
   }
   .fleet .fl-tabs {
     justify-content: space-between;

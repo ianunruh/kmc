@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { WanPath } from "./model";
 import { TrendPanel } from "./trend";
 import { fmt, Grid, Panel, type Scope } from "./ui";
+import { WanMap } from "./wan-map";
 
 function errorRate({ failed, probes }: WanPath) {
   if (failed == null || !probes) return "—";
@@ -54,35 +55,38 @@ export function WAN({ scope }: { scope: Scope }) {
 
   return (
     <>
-      <Panel
-        title="ICMP paths"
-        actions={<small>Blackbox Exporter · {scope.range}</small>}
-        footer="Latency charts average successful replies. Error rates count failed probes out of all recorded probes."
-      >
-        <Grid
-          head={["Path", "Latest probe", "Latest RTT", "Failed / total", "Error rate"]}
-          rows={[...cloudflare, ...remote].map((p) => [
-            <>
-              <b>
-                {p.source} → {p.target}
-              </b>
-              <small>{p.instance}</small>
-            </>,
-            p.success == null ? (
-              <span className="fl-muted">No data</span>
-            ) : (
-              <span className={p.success ? "fl-tag" : "fl-tag fl-critical"}>
-                {p.success ? "Success" : "Failed"}
-              </span>
-            ),
-            p.rtt == null ? "—" : fmt(p.rtt, 2) + " ms",
-            p.failed == null ? "—" : fmt(p.failed, 0) + " / " + fmt(p.probes, 0),
-            <b key="error-rate" className={p.failed ? "fl-warn" : undefined}>
-              {errorRate(p)}
-            </b>,
-          ])}
-        />
-      </Panel>
+      <div className="fl-wan-summary">
+        <Panel
+          title="ICMP paths"
+          actions={<small>Blackbox Exporter · {scope.range}</small>}
+          footer="Latency charts average successful replies. Error rates count failed probes out of all recorded probes."
+        >
+          <Grid
+            head={["Path", "Latest probe", "Latest RTT", "Failed / total", "Error rate"]}
+            rows={[...cloudflare, ...remote].map((p) => [
+              <>
+                <b>
+                  {p.source} → {p.target}
+                </b>
+                <small>{p.instance}</small>
+              </>,
+              p.success == null ? (
+                <span className="fl-muted">No data</span>
+              ) : (
+                <span className={p.success ? "fl-tag" : "fl-tag fl-critical"}>
+                  {p.success ? "Success" : "Failed"}
+                </span>
+              ),
+              p.rtt == null ? "—" : fmt(p.rtt, 2) + " ms",
+              p.failed == null ? "—" : fmt(p.failed, 0) + " / " + fmt(p.probes, 0),
+              <b key="error-rate" className={p.failed ? "fl-warn" : undefined}>
+                {errorRate(p)}
+              </b>,
+            ])}
+          />
+        </Panel>
+        <WanMap scope={scope} paths={remote} />
+      </div>
       <div className="fl-wan">
         {chart(cloudflare, "Cloudflare", "latency")}
         {chart(remote, "Site-to-site", "latency")}

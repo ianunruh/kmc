@@ -236,7 +236,7 @@ export default function Fleet({ loaderData }: Route.ComponentProps) {
         ...patch,
       }),
     );
-  const scope: Scope = { clusters, stats, range, end, go };
+  const scope: Scope = { ids, clusters, stats, range, end, go };
   return (
     <div className="fleet" aria-busy={busy}>
       {clusters
