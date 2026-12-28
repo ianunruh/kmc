@@ -86,7 +86,7 @@ import { useRefresh } from "~/lib/refresh";
 import { useFetcherResult } from "~/lib/use-fetcher-result";
 import { vmActionLabel } from "~/vms/vm-action";
 import { recoveryActive } from "~/vms/recovery";
-import type { VmDetailActionResult } from "~/vms/vm-detail-shared";
+import { vmNetworkPlanes, type VmDetailActionResult } from "~/vms/vm-detail-shared";
 
 export { vmClientAction as clientAction } from "~/vms/vm-action";
 
@@ -287,9 +287,7 @@ export default function VmDetailLayout({ loaderData }: Route.ComponentProps) {
 
   const confirmConfig = confirmIntent ? LIFECYCLE_CONFIRM[confirmIntent] : null;
 
-  const vpcPrefill = vm.networks.find((n) => n.vpc)?.vpc;
-  const hasPodNetwork =
-    vm.networks.length === 0 || vm.networks.some((n) => n.pod && !n.multusNetworkName);
+  const { vpcPrefill, hasPodNetwork } = vmNetworkPlanes(vm.networks);
 
   return (
     <Stack gap="md" w="100%" maw="64rem" mx="auto">
@@ -443,101 +441,79 @@ export default function VmDetailLayout({ loaderData }: Route.ComponentProps) {
             </Menu.Dropdown>
           </Menu>
 
-          <Menu shadow="md" width={240} position="bottom-start">
-            <Menu.Target>
-              <Button
-                variant="default"
-                leftSection={<IconWorldWww size={16} />}
-                rightSection={<IconChevronDown size={14} />}
-              >
-                Expose
-              </Button>
-            </Menu.Target>
-            <Menu.Dropdown>
-              <Menu.Label>VPC plane</Menu.Label>
-              <Menu.Item
-                component={Link}
-                to={
-                  vpcPrefill
-                    ? floatingIpCreatePath({
+          {(vpcPrefill || hasPodNetwork) && (
+            <Menu shadow="md" width={240} position="bottom-start">
+              <Menu.Target>
+                <Button
+                  variant="default"
+                  leftSection={<IconWorldWww size={16} />}
+                  rightSection={<IconChevronDown size={14} />}
+                >
+                  Expose
+                </Button>
+              </Menu.Target>
+              <Menu.Dropdown>
+                {vpcPrefill && (
+                  <>
+                    <Menu.Label>VPC plane</Menu.Label>
+                    <Menu.Item
+                      component={Link}
+                      to={floatingIpCreatePath({
                         cluster: vpcPrefill.cluster,
                         namespace: vpcPrefill.namespace,
                         vpc: vpcPrefill.name,
                         targetVm: vm.name,
                         mode: "associate",
-                      })
-                    : vmTabPath(vm, "networking")
-                }
-                leftSection={<IconWorldWww size={14} />}
-                disabled={!vpcPrefill}
-                title={
-                  vpcPrefill
-                    ? "Associate a floating public IP"
-                    : "Attach a VPC with external gateway first"
-                }
-              >
-                Floating IP
-              </Menu.Item>
-              <Menu.Item
-                component={Link}
-                to={
-                  vpcPrefill
-                    ? portForwardCreatePath({
+                      })}
+                      leftSection={<IconWorldWww size={14} />}
+                    >
+                      Floating IP
+                    </Menu.Item>
+                    <Menu.Item
+                      component={Link}
+                      to={portForwardCreatePath({
                         cluster: vpcPrefill.cluster,
                         namespace: vpcPrefill.namespace,
                         vpc: vpcPrefill.name,
                         targetVm: vm.name,
-                      })
-                    : vmTabPath(vm, "networking")
-                }
-                leftSection={<IconArrowsRightLeft size={14} />}
-                disabled={!vpcPrefill}
-                title={
-                  vpcPrefill
-                    ? "Create a public port forward"
-                    : "Attach a VPC with external gateway first"
-                }
-              >
-                Port forward
-              </Menu.Item>
-              <Menu.Divider />
-              <Menu.Label>Pod plane</Menu.Label>
-              <Menu.Item
-                component={Link}
-                to={httpRouteCreatePath({
-                  cluster: vm.cluster,
-                  namespace: vm.namespace,
-                  vmName: vm.name,
-                })}
-                leftSection={<IconRoute size={14} />}
-                disabled={!hasPodNetwork}
-                title={
-                  hasPodNetwork
-                    ? "HTTPRoute on the pod network"
-                    : "Guest needs a pod/masquerade NIC"
-                }
-              >
-                HTTP Route
-              </Menu.Item>
-              <Menu.Item
-                component={Link}
-                to={loadBalancerCreatePath({
-                  cluster: vm.cluster,
-                  namespace: vm.namespace,
-                  vmName: vm.name,
-                })}
-                leftSection={<IconCloudComputing size={14} />}
-                disabled={!hasPodNetwork}
-                title={
-                  hasPodNetwork
-                    ? "L4 LoadBalancer VIP on the pod network"
-                    : "Guest needs a pod/masquerade NIC"
-                }
-              >
-                Load balancer
-              </Menu.Item>
-            </Menu.Dropdown>
-          </Menu>
+                      })}
+                      leftSection={<IconArrowsRightLeft size={14} />}
+                    >
+                      Port forward
+                    </Menu.Item>
+                  </>
+                )}
+                {vpcPrefill && hasPodNetwork && <Menu.Divider />}
+                {hasPodNetwork && (
+                  <>
+                    <Menu.Label>Pod plane</Menu.Label>
+                    <Menu.Item
+                      component={Link}
+                      to={httpRouteCreatePath({
+                        cluster: vm.cluster,
+                        namespace: vm.namespace,
+                        vmName: vm.name,
+                      })}
+                      leftSection={<IconRoute size={14} />}
+                    >
+                      HTTP Route
+                    </Menu.Item>
+                    <Menu.Item
+                      component={Link}
+                      to={loadBalancerCreatePath({
+                        cluster: vm.cluster,
+                        namespace: vm.namespace,
+                        vmName: vm.name,
+                      })}
+                      leftSection={<IconCloudComputing size={14} />}
+                    >
+                      Load balancer
+                    </Menu.Item>
+                  </>
+                )}
+              </Menu.Dropdown>
+            </Menu>
+          )}
 
           <Button
             component={Link}

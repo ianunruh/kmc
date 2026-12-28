@@ -1,10 +1,10 @@
-import { Alert, Group, SegmentedControl, SimpleGrid, Stack, Text } from "@mantine/core";
+import { Alert, Group, SimpleGrid, Stack, Text } from "@mantine/core";
 import { useEffect, useState } from "react";
 import { useFetcher } from "react-router";
 import type { DatabaseMetricsSnapshot, MetricsRange } from "~/lib/prometheus/types";
 import { useRefresh } from "~/lib/refresh";
 import { ConsolePaper } from "~/ui";
-import { TimeSeriesChart } from "~/vms/time-series-chart";
+import { MetricsRangeControl, TimeSeriesChart } from "~/vms/time-series-chart";
 
 function formatCores(v: number): string {
   if (!Number.isFinite(v)) return "—";
@@ -44,22 +44,6 @@ function formatPercent(v: number): string {
   return `${(v * 100).toFixed(1)}%`;
 }
 
-function formatChartTime(t: number, range: MetricsRange): string {
-  const d = new Date(t * 1000);
-  if (range === "24h") {
-    return d.toLocaleString(undefined, {
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  }
-  return d.toLocaleTimeString(undefined, {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div
@@ -88,7 +72,7 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
 function ChartBlock({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div>
-      <Text size="xs" c="dimmed" tt="uppercase" fw={600} mb={6}>
+      <Text size="sm" fw={600} mb={6}>
         {title}
       </Text>
       {children}
@@ -174,7 +158,7 @@ export function DatabaseMetricsPanel({
     <ConsolePaper>
       <Group justify="space-between" align="center" mb="sm" wrap="wrap" gap="sm">
         <div>
-          <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
+          <Text size="sm" fw={600}>
             Metrics
           </Text>
           {loading && (
@@ -188,16 +172,7 @@ export function DatabaseMetricsPanel({
             </Text>
           )}
         </div>
-        <SegmentedControl
-          size="xs"
-          value={range}
-          onChange={(v) => setRange(v as MetricsRange)}
-          data={[
-            { label: "1h", value: "1h" },
-            { label: "6h", value: "6h" },
-            { label: "24h", value: "24h" },
-          ]}
-        />
+        <MetricsRangeControl value={range} onChange={setRange} />
       </Group>
 
       {data?.error && (
@@ -225,8 +200,8 @@ export function DatabaseMetricsPanel({
           <ChartBlock title="Connections">
             <TimeSeriesChart
               series={data?.charts.connections ?? []}
-              formatValue={(v) => formatRate(v)}
-              formatTime={(t) => formatChartTime(t, range)}
+              formatValue={formatRate}
+              range={data?.range ?? range}
               emptyLabel={loading ? "Loading…" : "No connection series"}
             />
           </ChartBlock>
@@ -234,7 +209,7 @@ export function DatabaseMetricsPanel({
             <TimeSeriesChart
               series={data?.charts.transactions ?? []}
               formatValue={(v) => `${formatRate(v)}/s`}
-              formatTime={(t) => formatChartTime(t, range)}
+              range={data?.range ?? range}
               emptyLabel={loading ? "Loading…" : "No transaction series"}
             />
           </ChartBlock>
@@ -242,7 +217,7 @@ export function DatabaseMetricsPanel({
             <TimeSeriesChart
               series={data?.charts.tuples ?? []}
               formatValue={(v) => `${formatRate(v)}/s`}
-              formatTime={(t) => formatChartTime(t, range)}
+              range={data?.range ?? range}
               emptyLabel={loading ? "Loading…" : "No tuple series"}
             />
           </ChartBlock>
@@ -253,7 +228,7 @@ export function DatabaseMetricsPanel({
                 // Mixed units (cores + GiB) — keep compact numeric.
                 formatRate(v)
               }
-              formatTime={(t) => formatChartTime(t, range)}
+              range={data?.range ?? range}
               emptyLabel={loading ? "Loading…" : "No resource series"}
             />
           </ChartBlock>

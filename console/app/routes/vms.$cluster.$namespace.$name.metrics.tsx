@@ -1,12 +1,11 @@
-import { Alert, Group, SegmentedControl, SimpleGrid, Stack, Text } from "@mantine/core";
+import { Alert, Group, SimpleGrid, Stack, Text } from "@mantine/core";
 import { useState } from "react";
-import {
-  METRICS_RANGES,
-  type MetricSeries,
-  type MetricsRange,
-  type VmMetricsSnapshot,
+import type {
+  MetricSeries,
+  MetricsRange,
+  VmMetricsSnapshot,
 } from "~/lib/prometheus/types";
-import { TimeSeriesChart } from "~/vms/time-series-chart";
+import { MetricsRangeControl, TimeSeriesChart } from "~/vms/time-series-chart";
 import {
   formatBytes,
   formatCores,
@@ -17,22 +16,6 @@ import {
 
 function formatBytesPerSec(v: number): string {
   return `${formatBytes(v)}/s`;
-}
-
-function formatChartTime(t: number, range: MetricsRange): string {
-  const d = new Date(t * 1000);
-  if (range === "24h") {
-    return d.toLocaleString(undefined, {
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  }
-  return d.toLocaleTimeString(undefined, {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
 }
 
 function MetricChart({
@@ -55,22 +38,18 @@ function MetricChart({
     <Stack gap="xs">
       <Group justify="space-between" align="flex-end" gap="xs">
         <div>
-          <Text size="xs" c="dimmed" tt="uppercase" fw={600} mb={4}>
+          <Text size="sm" fw={600} mb={4}>
             {label}
           </Text>
           {value && <MetricValue value={value} />}
         </div>
         {hint && (
-          <Text size="xs" c="dimmed">
+          <Text size="sm" c="dark.1">
             {hint}
           </Text>
         )}
       </Group>
-      <TimeSeriesChart
-        series={series}
-        formatValue={formatValue}
-        formatTime={(t) => formatChartTime(t, range)}
-      />
+      <TimeSeriesChart series={series} formatValue={formatValue} range={range} />
     </Stack>
   );
 }
@@ -157,13 +136,7 @@ export default function VmMetricsTab() {
               ? `Node ${data.current.node}`
               : null}
         </Text>
-        <SegmentedControl
-          size="xs"
-          aria-label="Time range"
-          value={range}
-          onChange={(v) => setRange(v as MetricsRange)}
-          data={METRICS_RANGES}
-        />
+        <MetricsRangeControl value={range} onChange={setRange} />
       </Group>
 
       {data?.error && (

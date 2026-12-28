@@ -1,9 +1,9 @@
 import {
-  Alert,
   Anchor,
   Button,
   Code,
   Group,
+  SimpleGrid,
   Stack,
   Table,
   Text,
@@ -17,7 +17,7 @@ import {
   IconWorldWww,
 } from "@tabler/icons-react";
 import { useState } from "react";
-import { Link, useFetcher } from "react-router";
+import { Link, useFetcher, type FetcherWithComponents } from "react-router";
 import type { Route } from "./+types/vms.$cluster.$namespace.$name.networking";
 import { formText } from "~/lib/form";
 import {
@@ -53,6 +53,7 @@ import type {
   FloatingIpSummary,
   HttpRouteSummary,
   PortForwardSummary,
+  VmNetworkInfo,
 } from "~/lib/types";
 import { deleteLoadBalancer, listLoadBalancersForVm } from "~/backends/backends.server";
 import { deleteHttpRoute, listHttpRoutesForVm } from "~/httproutes/httproutes.server";
@@ -68,7 +69,11 @@ import { KMC_RESOURCE_DEVBOX } from "~/lib/k8s/constants";
 import { addressFromIpv4Annotation } from "~/lib/ipam/cidr";
 import { useRefresh } from "~/lib/refresh";
 import { useFetcherResult } from "~/lib/use-fetcher-result";
-import { useVmDetail, type VmDetailActionResult } from "~/vms/vm-detail-shared";
+import {
+  useVmDetail,
+  vmNetworkPlanes,
+  type VmDetailActionResult,
+} from "~/vms/vm-detail-shared";
 
 export async function loader({ params }: Route.LoaderArgs) {
   const { cluster, namespace, name } = params;
@@ -89,37 +94,17 @@ export async function loader({ params }: Route.LoaderArgs) {
     .map((p) => addressFromIpv4Annotation(p.trim()) ?? p.trim())
     .filter(Boolean);
 
-  let floatingIps: FloatingIpSummary[] = [];
-  try {
-    floatingIps = await listFloatingIpsForVm(cluster, namespace, name, privateAddrs);
-  } catch {
-    floatingIps = [];
-  }
-
-  let portForwards: PortForwardSummary[] = [];
-  try {
-    portForwards = await listPortForwardsForVm(cluster, namespace, name, privateAddrs);
-  } catch {
-    portForwards = [];
-  }
-
-  let httpRoutes: HttpRouteSummary[] = [];
-  try {
-    httpRoutes = await listHttpRoutesForVm(cluster, namespace, name);
-  } catch {
-    httpRoutes = [];
-  }
-
-  let loadBalancers: BackendSummary[] = [];
-  try {
-    loadBalancers = await listLoadBalancersForVm(cluster, namespace, name);
-  } catch {
-    loadBalancers = [];
-  }
-
-  const vpcPrefill = vm.networks.find((n) => n.vpc)?.vpc;
-  const hasPodNetwork =
-    vm.networks.length === 0 || vm.networks.some((n) => n.pod && !n.multusNetworkName);
+  const { vpcPrefill, hasPodNetwork } = vmNetworkPlanes(vm.networks);
+  const [floatingIps, portForwards, httpRoutes, loadBalancers] = await Promise.all([
+    vpcPrefill
+      ? listFloatingIpsForVm(cluster, namespace, name, privateAddrs).catch(() => [])
+      : [],
+    vpcPrefill
+      ? listPortForwardsForVm(cluster, namespace, name, privateAddrs).catch(() => [])
+      : [],
+    hasPodNetwork ? listHttpRoutesForVm(cluster, namespace, name).catch(() => []) : [],
+    hasPodNetwork ? listLoadBalancersForVm(cluster, namespace, name).catch(() => []) : [],
+  ]);
 
   return {
     floatingIps,
@@ -128,13 +113,7 @@ export async function loader({ params }: Route.LoaderArgs) {
     httpRoutes,
     loadBalancers,
     hasPodNetwork,
-    vpcPrefill: vpcPrefill
-      ? {
-          cluster,
-          namespace: vpcPrefill.namespace,
-          name: vpcPrefill.name,
-        }
-      : null,
+    vpcPrefill,
   };
 }
 
@@ -203,6 +182,66 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 }
 
+function ExposureGuide({
+  vpcPrefill,
+  hasPodNetwork,
+}: ReturnType<typeof vmNetworkPlanes>) {
+  const both = vpcPrefill && hasPodNetwork;
+  return (
+    <DetailSection
+      title="How to expose this VM"
+      actions={
+        (vpcPrefill || hasPodNetwork) && (
+          <Badge size="lg" variant="light" color="teal">
+            {both ? "Both planes" : vpcPrefill ? "VPC plane only" : "Pod plane only"}
+          </Badge>
+        )
+      }
+    >
+      <SimpleGrid cols={{ base: 1, sm: both ? 2 : 1 }} spacing="lg">
+        {vpcPrefill && (
+          <Stack gap={4}>
+            {both && (
+              <Text size="sm" fw={600}>
+                VPC plane
+              </Text>
+            )}
+            <Text size="sm">
+              Associate a <strong>floating IP</strong> for a dedicated public address, or
+              create a <strong>port forward</strong> to expose a single port.
+            </Text>
+            <Text size="sm" c="dimmed">
+              The VPC router needs an external gateway.
+            </Text>
+          </Stack>
+        )}
+        {hasPodNetwork && (
+          <Stack gap={4}>
+            {both && (
+              <Text size="sm" fw={600}>
+                Pod plane
+              </Text>
+            )}
+            <Text size="sm">
+              Create an <strong>HTTP route</strong> to direct HTTP(S) traffic by host or
+              path, or use a <strong>load balancer</strong> for TCP or UDP ports.
+            </Text>
+            <Text size="sm" c="dimmed">
+              The application must listen on the guest’s pod network interface.
+            </Text>
+          </Stack>
+        )}
+        {!vpcPrefill && !hasPodNetwork && (
+          <Text size="sm">
+            No managed VPC or pod network was detected. Attach a VPC or include the pod
+            network to expose this VM through the console.
+          </Text>
+        )}
+      </SimpleGrid>
+    </DetailSection>
+  );
+}
+
 export default function VmNetworkingTab({ loaderData }: Route.ComponentProps) {
   const { vm } = useVmDetail();
   const {
@@ -216,16 +255,6 @@ export default function VmNetworkingTab({ loaderData }: Route.ComponentProps) {
   } = loaderData;
   const fetcher = useFetcher<VmDetailActionResult>();
   const { refreshNow } = useRefresh();
-  const [disassociateTarget, setDisassociateTarget] = useState<FloatingIpSummary | null>(
-    null,
-  );
-  const [deletePfTarget, setDeletePfTarget] = useState<PortForwardSummary | null>(null);
-  const [deleteRouteTarget, setDeleteRouteTarget] = useState<HttpRouteSummary | null>(
-    null,
-  );
-  const [deleteLbTarget, setDeleteLbTarget] = useState<BackendSummary | null>(null);
-  const busy = fetcher.state !== "idle";
-
   useFetcherResult(fetcher, (data) => {
     if (data.error) {
       notifyActionError("Action failed", data.error, {
@@ -262,7 +291,7 @@ export default function VmNetworkingTab({ loaderData }: Route.ComponentProps) {
       <DetailSection title="Networks">
         {vm.networks.length === 0 ? (
           <Text size="sm" c="dimmed">
-            No networks configured
+            This VM uses the default pod network.
           </Text>
         ) : (
           <Table.ScrollContainer
@@ -302,7 +331,7 @@ export default function VmNetworkingTab({ loaderData }: Route.ComponentProps) {
                         net.vpc ? (
                           <Group gap={4} wrap="nowrap">
                             <Text size="sm" component="span">
-                              multus:
+                              VPC ·
                             </Text>
                             <ResourceLink to={vpcPath(net.vpc)}>
                               {net.multusNetworkName}
@@ -312,7 +341,7 @@ export default function VmNetworkingTab({ loaderData }: Route.ComponentProps) {
                           `multus:${net.multusNetworkName}`
                         )
                       ) : net.pod ? (
-                        "pod"
+                        "Pod network"
                       ) : (
                         "—"
                       )}
@@ -373,21 +402,47 @@ export default function VmNetworkingTab({ loaderData }: Route.ComponentProps) {
         )}
       </DetailSection>
 
-      <Alert color="gray" variant="light" title="How to expose this VM">
-        <Stack gap={4}>
-          <Text size="sm">
-            <strong>VPC plane</strong> (Multus + shared router): Floating IP = full public
-            address; Port forward = single public port. Needs a VPC with an external
-            gateway on the router.
-          </Text>
-          <Text size="sm">
-            <strong>Pod plane</strong> (masquerade NIC): HTTP Route = HTTP(S) host/path
-            via Gateway API; Load balancer = L4 VIP (TCP/UDP). The guest must listen on
-            the pod interface.
-          </Text>
-        </Stack>
-      </Alert>
+      <ExposureGuide vpcPrefill={vpcPrefill} hasPodNetwork={hasPodNetwork} />
 
+      {vpcPrefill && (
+        <VpcExposureSections
+          vpcPrefill={vpcPrefill}
+          floatingIps={floatingIps}
+          portForwards={portForwards}
+          fetcher={fetcher}
+        />
+      )}
+      {hasPodNetwork && (
+        <PodExposureSections
+          httpRoutes={httpRoutes}
+          loadBalancers={loadBalancers}
+          fetcher={fetcher}
+        />
+      )}
+    </Stack>
+  );
+}
+
+function VpcExposureSections({
+  vpcPrefill,
+  floatingIps,
+  portForwards,
+  fetcher,
+}: {
+  vpcPrefill: NonNullable<VmNetworkInfo["vpc"]>;
+  floatingIps: FloatingIpSummary[];
+  portForwards: PortForwardSummary[];
+  fetcher: FetcherWithComponents<VmDetailActionResult>;
+}) {
+  const { vm } = useVmDetail();
+  const [disassociateTarget, setDisassociateTarget] = useState<FloatingIpSummary | null>(
+    null,
+  );
+  const [deletePfTarget, setDeletePfTarget] = useState<PortForwardSummary | null>(null);
+  const busy = fetcher.state !== "idle";
+
+  return (
+    <>
       <DetailSection
         title="Floating IPs"
         actions={
@@ -404,52 +459,44 @@ export default function VmNetworkingTab({ loaderData }: Route.ComponentProps) {
             >
               All floating IPs
             </Button>
-            {vpcPrefill && (
-              <Group gap="xs">
-                <Button
-                  component={Link}
-                  to={floatingIpCreatePath({
-                    cluster: vpcPrefill.cluster,
-                    namespace: vpcPrefill.namespace,
-                    vpc: vpcPrefill.name,
-                    mode: "reserve",
-                  })}
-                  size="xs"
-                  variant="default"
-                  leftSection={<IconPlus size={14} />}
-                >
-                  Reserve
-                </Button>
-                <Button
-                  component={Link}
-                  to={floatingIpCreatePath({
-                    cluster: vpcPrefill.cluster,
-                    namespace: vpcPrefill.namespace,
-                    vpc: vpcPrefill.name,
-                    targetVm: vm.name,
-                    mode: "associate",
-                  })}
-                  size="xs"
-                  variant="light"
-                  color="teal"
-                  leftSection={<IconPlus size={14} />}
-                >
-                  Associate
-                </Button>
-              </Group>
-            )}
+            <Group gap="xs">
+              <Button
+                component={Link}
+                to={floatingIpCreatePath({
+                  cluster: vpcPrefill.cluster,
+                  namespace: vpcPrefill.namespace,
+                  vpc: vpcPrefill.name,
+                  mode: "reserve",
+                })}
+                size="xs"
+                variant="default"
+                leftSection={<IconPlus size={14} />}
+              >
+                Reserve
+              </Button>
+              <Button
+                component={Link}
+                to={floatingIpCreatePath({
+                  cluster: vpcPrefill.cluster,
+                  namespace: vpcPrefill.namespace,
+                  vpc: vpcPrefill.name,
+                  targetVm: vm.name,
+                  mode: "associate",
+                })}
+                size="xs"
+                variant="light"
+                color="teal"
+                leftSection={<IconPlus size={14} />}
+              >
+                Associate
+              </Button>
+            </Group>
           </Group>
         }
       >
-        <Text size="sm" c="dimmed" mb="sm">
-          VPC plane · public address mapped through the router external gateway to this VM
-          (any protocol).
-        </Text>
         {floatingIps.length === 0 ? (
           <Text size="sm" c="dimmed">
-            {vpcPrefill
-              ? "No floating IPs associated with this VM."
-              : "Attach this VM to a VPC whose shared router has an external gateway to use floating IPs."}
+            No floating IPs associated with this VM.
           </Text>
         ) : (
           <Table.ScrollContainer
@@ -538,34 +585,27 @@ export default function VmNetworkingTab({ loaderData }: Route.ComponentProps) {
             >
               All port forwards
             </Button>
-            {vpcPrefill && (
-              <Button
-                component={Link}
-                to={portForwardCreatePath({
-                  cluster: vpcPrefill.cluster,
-                  namespace: vpcPrefill.namespace,
-                  vpc: vpcPrefill.name,
-                  targetVm: vm.name,
-                })}
-                size="xs"
-                variant="light"
-                color="teal"
-                leftSection={<IconPlus size={14} />}
-              >
-                Create
-              </Button>
-            )}
+            <Button
+              component={Link}
+              to={portForwardCreatePath({
+                cluster: vpcPrefill.cluster,
+                namespace: vpcPrefill.namespace,
+                vpc: vpcPrefill.name,
+                targetVm: vm.name,
+              })}
+              size="xs"
+              variant="light"
+              color="teal"
+              leftSection={<IconPlus size={14} />}
+            >
+              Create
+            </Button>
           </Group>
         }
       >
-        <Text size="sm" c="dimmed" mb="sm">
-          VPC plane · public port mapping through the router (without a full floating IP).
-        </Text>
         {portForwards.length === 0 ? (
           <Text size="sm" c="dimmed">
-            {vpcPrefill
-              ? "No port forwards targeting this VM."
-              : "Attach this VM to a VPC whose shared router has an external gateway to use port forwards."}
+            No port forwards targeting this VM.
           </Text>
         ) : (
           <Table.ScrollContainer
@@ -641,6 +681,98 @@ export default function VmNetworkingTab({ loaderData }: Route.ComponentProps) {
         )}
       </DetailSection>
 
+      <ConfirmActionModal
+        opened={disassociateTarget != null}
+        onClose={() => setDisassociateTarget(null)}
+        title="Disassociate floating IP"
+        confirmLabel="Disassociate"
+        confirmColor="orange"
+        loading={busy}
+        onConfirm={() => {
+          if (!disassociateTarget) return;
+          void fetcher.submit(
+            {
+              intent: "disassociate-fip",
+              vpcName: disassociateTarget.vpcName,
+              idOrPublic: disassociateTarget.id,
+            },
+            { method: "post" },
+          );
+          setDisassociateTarget(null);
+        }}
+        message={
+          disassociateTarget ? (
+            <>
+              Unmap{" "}
+              <Code>
+                {disassociateTarget.public} → {disassociateTarget.private}
+              </Code>{" "}
+              on VPC <Code>{disassociateTarget.vpcName}</Code>? The public address stays
+              reserved (held) until released from the floating IPs list or VPC page.
+            </>
+          ) : (
+            ""
+          )
+        }
+      />
+
+      <ConfirmActionModal
+        opened={deletePfTarget != null}
+        onClose={() => setDeletePfTarget(null)}
+        title="Delete port forward"
+        confirmLabel="Delete"
+        confirmColor="red"
+        loading={busy}
+        onConfirm={() => {
+          if (!deletePfTarget) return;
+          void fetcher.submit(
+            {
+              intent: "delete-port-forward",
+              vpcName: deletePfTarget.vpcName,
+              id: deletePfTarget.id,
+            },
+            { method: "post" },
+          );
+          setDeletePfTarget(null);
+        }}
+        message={
+          deletePfTarget ? (
+            <>
+              Remove{" "}
+              <Code>
+                {deletePfTarget.protocol.toUpperCase()} {deletePfTarget.public}:
+                {deletePfTarget.publicPort} → {deletePfTarget.private}:
+                {deletePfTarget.privatePort}
+              </Code>
+              ?
+            </>
+          ) : (
+            ""
+          )
+        }
+      />
+    </>
+  );
+}
+
+function PodExposureSections({
+  httpRoutes,
+  loadBalancers,
+  fetcher,
+}: {
+  httpRoutes: HttpRouteSummary[];
+  loadBalancers: BackendSummary[];
+  fetcher: FetcherWithComponents<VmDetailActionResult>;
+}) {
+  const { vm } = useVmDetail();
+  const [deleteRouteTarget, setDeleteRouteTarget] = useState<HttpRouteSummary | null>(
+    null,
+  );
+  const [deleteLbTarget, setDeleteLbTarget] = useState<BackendSummary | null>(null);
+  const busy = fetcher.state !== "idle";
+
+  return (
+    <>
       <DetailSection
         title="HTTP Routes"
         actions={
@@ -668,30 +800,15 @@ export default function VmNetworkingTab({ loaderData }: Route.ComponentProps) {
               variant="light"
               color="teal"
               leftSection={<IconPlus size={14} />}
-              disabled={!hasPodNetwork}
-              title={
-                hasPodNetwork
-                  ? undefined
-                  : "Guest needs a pod/masquerade NIC for HTTPRoute"
-              }
             >
               Create
             </Button>
           </Group>
         }
       >
-        <Text size="sm" c="dimmed" mb="sm">
-          Pod plane · HTTP(S) routes via ClusterIP Service + HTTPRoute (Gateway API).
-        </Text>
-        {!hasPodNetwork ? (
-          <Alert color="yellow" variant="light" title="No pod network" mb="sm">
-            This VM is Multus-only. HTTPRoute selects the virt-launcher pod IP — enable
-            “Include pod network” on the VM (or recreate dual-home) before exposing.
-          </Alert>
-        ) : null}
         {httpRoutes.length === 0 ? (
           <Text size="sm" c="dimmed">
-            No HTTPRoutes bound to this VM.
+            No HTTP routes point to this VM.
           </Text>
         ) : (
           <Table.ScrollContainer
@@ -816,27 +933,12 @@ export default function VmNetworkingTab({ loaderData }: Route.ComponentProps) {
               variant="light"
               color="teal"
               leftSection={<IconPlus size={14} />}
-              disabled={!hasPodNetwork}
-              title={
-                hasPodNetwork
-                  ? undefined
-                  : "Guest needs a pod/masquerade NIC for LoadBalancer"
-              }
             >
               Create
             </Button>
           </Group>
         }
       >
-        <Text size="sm" c="dimmed" mb="sm">
-          Pod plane · L4 Service type LoadBalancer (MetalLB / cloud VIP).
-        </Text>
-        {!hasPodNetwork ? (
-          <Alert color="yellow" variant="light" title="No pod network" mb="sm">
-            Load balancers select virt-launcher pod IPs. Dual-home this VM before creating
-            a VIP.
-          </Alert>
-        ) : null}
         {loadBalancers.length === 0 ? (
           <Text size="sm" c="dimmed">
             No user-managed load balancers select this VM.
@@ -922,77 +1024,6 @@ export default function VmNetworkingTab({ loaderData }: Route.ComponentProps) {
         )}
       </DetailSection>
 
-      <ConfirmActionModal
-        opened={disassociateTarget != null}
-        onClose={() => setDisassociateTarget(null)}
-        title="Disassociate floating IP"
-        confirmLabel="Disassociate"
-        confirmColor="orange"
-        loading={busy}
-        onConfirm={() => {
-          if (!disassociateTarget) return;
-          void fetcher.submit(
-            {
-              intent: "disassociate-fip",
-              vpcName: disassociateTarget.vpcName,
-              idOrPublic: disassociateTarget.id,
-            },
-            { method: "post" },
-          );
-          setDisassociateTarget(null);
-        }}
-        message={
-          disassociateTarget ? (
-            <>
-              Unmap{" "}
-              <Code>
-                {disassociateTarget.public} → {disassociateTarget.private}
-              </Code>{" "}
-              on VPC <Code>{disassociateTarget.vpcName}</Code>? The public address stays
-              reserved (held) until released from the floating IPs list or VPC page.
-            </>
-          ) : (
-            ""
-          )
-        }
-      />
-
-      <ConfirmActionModal
-        opened={deletePfTarget != null}
-        onClose={() => setDeletePfTarget(null)}
-        title="Delete port forward"
-        confirmLabel="Delete"
-        confirmColor="red"
-        loading={busy}
-        onConfirm={() => {
-          if (!deletePfTarget) return;
-          void fetcher.submit(
-            {
-              intent: "delete-port-forward",
-              vpcName: deletePfTarget.vpcName,
-              id: deletePfTarget.id,
-            },
-            { method: "post" },
-          );
-          setDeletePfTarget(null);
-        }}
-        message={
-          deletePfTarget ? (
-            <>
-              Remove{" "}
-              <Code>
-                {deletePfTarget.protocol.toUpperCase()} {deletePfTarget.public}:
-                {deletePfTarget.publicPort} → {deletePfTarget.private}:
-                {deletePfTarget.privatePort}
-              </Code>
-              ?
-            </>
-          ) : (
-            ""
-          )
-        }
-      />
-
       <ConfirmDeleteModal
         opened={deleteRouteTarget != null}
         resourceName={deleteRouteTarget?.name ?? null}
@@ -1044,6 +1075,6 @@ export default function VmNetworkingTab({ loaderData }: Route.ComponentProps) {
           setDeleteLbTarget(null);
         }}
       />
-    </Stack>
+    </>
   );
 }

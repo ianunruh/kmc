@@ -1,5 +1,5 @@
 import { useRouteLoaderData } from "react-router";
-import type { VmDetail, VmVolumeInfo } from "~/lib/types";
+import type { VmDetail, VmNetworkInfo, VmVolumeInfo } from "~/lib/types";
 import { dataVolumePath } from "~/lib/format";
 
 /** Route id for the VM detail layout (parent of tab subpages). */
@@ -16,6 +16,15 @@ export function useVmDetail(): VmDetailLoaderData {
     throw new Error("useVmDetail must be used under the VM detail layout route");
   }
   return data;
+}
+
+export function vmNetworkPlanes(networks: VmNetworkInfo[]) {
+  // Only resolved, managed Multus attachments support VPC exposure.
+  const vpcPrefill = networks.find((net) => net.vpc)?.vpc;
+  // KubeVirt defaults to the pod network when networks are omitted.
+  const hasPodNetwork =
+    networks.length === 0 || networks.some((net) => net.pod && !net.multusNetworkName);
+  return { vpcPrefill, hasPodNetwork };
 }
 
 export function volumeHref(

@@ -5,8 +5,42 @@ import { join } from "node:path";
 import test, { type TestContext } from "node:test";
 import { firstIpv4 } from "~/lib/ipam/cidr";
 import { getVmMetrics } from "~/lib/prometheus/vm-metrics.server";
+import { chartTimeTicks } from "~/vms/time-series-chart";
+import { vmNetworkPlanes } from "~/vms/vm-detail-shared";
 
 const vm = { cluster: "demo", namespace: "dev", name: "atlas" };
+
+void test("VM exposure follows the managed VPC and pod attachments independently", () => {
+  const vpc = { ...vm, name: "staging" };
+  const managed = { name: "net0", multusNetworkName: vpc.name, vpc };
+  const other = { name: "net1", multusNetworkName: "external" };
+  const pod = { name: "pod", pod: true };
+  const podOnly = { vpcPrefill: undefined, hasPodNetwork: true };
+
+  assert.deepEqual(vmNetworkPlanes([]), podOnly);
+  assert.deepEqual(vmNetworkPlanes([pod]), podOnly);
+  assert.deepEqual(vmNetworkPlanes([pod, other]), podOnly);
+  assert.deepEqual(vmNetworkPlanes([other]), {
+    vpcPrefill: undefined,
+    hasPodNetwork: false,
+  });
+  assert.deepEqual(vmNetworkPlanes([managed]), {
+    vpcPrefill: vpc,
+    hasPodNetwork: false,
+  });
+  assert.deepEqual(vmNetworkPlanes([pod, other, managed]), {
+    vpcPrefill: vpc,
+    hasPodNetwork: true,
+  });
+});
+
+void test("time labels fit the plot and keep both ends of the visible range", () => {
+  assert.deepEqual(chartTimeTicks(0, 3600, 480, "1h"), [0, 900, 1800, 2700, 3600]);
+  assert.deepEqual(chartTimeTicks(0, 3600, 140, "1h"), [0, 1800, 3600]);
+  assert.deepEqual(chartTimeTicks(0, 86400, 140, "24h"), [0, 86400]);
+  assert.deepEqual(chartTimeTicks(120, 120, 480, "6h"), [120]);
+  assert.deepEqual(chartTimeTicks(120, 150, 480, "1h"), [150]);
+});
 
 function mockMetrics(t: TestContext, samples: (query: string) => string[] | Error) {
   const dir = mkdtempSync(join(tmpdir(), "kmc-metrics-"));

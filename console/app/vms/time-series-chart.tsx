@@ -1,6 +1,11 @@
 import { useId, useMemo, useState } from "react";
-import { Group, Text } from "@mantine/core";
-import type { MetricSeries } from "~/lib/prometheus/types";
+import { Group, SegmentedControl, Text } from "@mantine/core";
+import { useElementSize } from "@mantine/hooks";
+import {
+  METRICS_RANGES,
+  type MetricsRange,
+  type MetricSeries,
+} from "~/lib/prometheus/types";
 
 const COLORS = ["#20c997", "#4dabf7", "#fab005", "#e599f7", "#ff6b6b", "#868e96"];
 
@@ -9,23 +14,63 @@ export type TimeSeriesChartProps = {
   height?: number;
   /** Format a raw y value for axis / tooltip. */
   formatValue: (v: number) => string;
-  /** Format unix seconds for x axis. */
-  formatTime?: (t: number) => string;
+  range: MetricsRange;
   emptyLabel?: string;
 };
 
 type HoverState = {
-  index: number;
   t: number;
   values: Array<{ label: string; color: string; v: number }>;
 };
 
-function defaultFormatTime(t: number): string {
-  const d = new Date(t * 1000);
-  return d.toLocaleTimeString(undefined, {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+export function MetricsRangeControl({
+  value,
+  onChange,
+}: {
+  value: MetricsRange;
+  onChange: (value: MetricsRange) => void;
+}) {
+  return (
+    <SegmentedControl<MetricsRange>
+      aria-label="Time range"
+      data={METRICS_RANGES}
+      value={value}
+      onChange={onChange}
+      size="sm"
+      color="accent.4"
+      styles={{
+        root: { border: "1px solid var(--mantine-color-dark-4)" },
+        label: { minWidth: 52, padding: "6px 12px", fontWeight: 600 },
+      }}
+    />
+  );
+}
+
+const clock = new Intl.DateTimeFormat(undefined, {
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+const date = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
+
+export function chartTimeTicks(
+  start: number,
+  end: number,
+  width: number,
+  range: MetricsRange,
+) {
+  // Timestamps show whole minutes. Leave room for the second line on day views.
+  const spacing = range === "24h" ? 80 : 64;
+  const intervals = Math.min(
+    4,
+    Math.floor(width / spacing),
+    Math.floor((end - start) / 60),
+  );
+  if (intervals < 1) return [end];
+  return Array.from(
+    { length: intervals + 1 },
+    (_, i) => start + ((end - start) * i) / intervals,
+  );
 }
 
 function niceMax(max: number): number {
@@ -42,25 +87,21 @@ function niceMax(max: number): number {
  */
 export function TimeSeriesChart({
   series,
-  height = 160,
+  height = 188,
   formatValue,
-  formatTime = defaultFormatTime,
+  range,
   emptyLabel = "No data",
 }: TimeSeriesChartProps) {
   const gradId = useId().replace(/:/g, "");
   const [hover, setHover] = useState<HoverState | null>(null);
 
-  const layout = useMemo(() => {
-    const pad = { top: 12, right: 12, bottom: 22, left: 52 };
-    const width = 640; // viewBox width; scales via CSS
-    const innerW = width - pad.left - pad.right;
-    const innerH = height - pad.top - pad.bottom;
+  const { ref, width } = useElementSize();
+  const showDate = range === "24h";
 
+  const layout = useMemo(() => {
     const active = series.filter((s) => s.points.length > 0);
     const allPoints = active.flatMap((s) => s.points);
-    if (allPoints.length === 0) {
-      return { pad, width, innerW, innerH, active, empty: true as const };
-    }
+    if (allPoints.length === 0) return null;
 
     const tMin = Math.min(...allPoints.map((p) => p.t));
     const tMax = Math.max(...allPoints.map((p) => p.t));
@@ -68,6 +109,21 @@ export function TimeSeriesChart({
     const vMax = niceMax(vMaxRaw * 1.08);
     const tSpan = Math.max(tMax - tMin, 1);
 
+    const yTicks = Array.from({ length: 4 }, (_, i) => {
+      const v = (vMax * i) / 3;
+      return { v, label: formatValue(v) };
+    });
+    // Lay out in CSS pixels. Reserve space for units and center the end timestamps.
+    const longest = Math.max(...yTicks.map((tick) => tick.label.length));
+    const edge = showDate ? 38 : 26;
+    const pad = {
+      top: 14,
+      right: edge,
+      bottom: showDate ? 50 : 32,
+      left: Math.max(edge, longest * 9 + 14),
+    };
+    const innerW = Math.max(1, width - pad.left - pad.right);
+    const innerH = height - pad.top - pad.bottom;
     const xOf = (t: number) => pad.left + ((t - tMin) / tSpan) * innerW;
     const yOf = (v: number) => pad.top + innerH - (Math.max(v, 0) / vMax) * innerH;
 
@@ -88,39 +144,14 @@ export function TimeSeriesChart({
       return { ...s, color, line, area };
     });
 
-    // Shared time grid from first series with the densest points
-    const ref = active.reduce((a, b) => (a.points.length >= b.points.length ? a : b));
-    const xTicks = 5;
-    const yTicks = 4;
-    const xTickVals = Array.from({ length: xTicks }, (_, i) =>
-      Math.round(tMin + (tSpan * i) / (xTicks - 1)),
-    );
-    const yTickVals = Array.from({ length: yTicks }, (_, i) => (vMax * i) / (yTicks - 1));
+    const densest = active.reduce((a, b) => (a.points.length >= b.points.length ? a : b));
+    const times = densest.points.map((p) => p.t);
+    const xTicks = chartTimeTicks(tMin, tMax, innerW, range);
 
-    // Build time-aligned index for hover (use union of timestamps from densest series)
-    const times = ref.points.map((p) => p.t);
+    return { pad, innerW, innerH, xOf, yOf, paths, xTicks, yTicks, times };
+  }, [series, height, width, formatValue, showDate, range]);
 
-    return {
-      pad,
-      width,
-      innerW,
-      innerH,
-      active,
-      empty: false as const,
-      tMin,
-      tMax,
-      vMax,
-      xOf,
-      yOf,
-      paths,
-      xTickVals,
-      yTickVals,
-      times,
-      ref,
-    };
-  }, [series, height]);
-
-  if (layout.empty) {
+  if (!layout) {
     return (
       <div
         style={{
@@ -133,18 +164,17 @@ export function TimeSeriesChart({
           background: "var(--kmc-bg)",
         }}
       >
-        <Text size="xs" c="dimmed">
+        <Text size="sm" c="dark.1">
           {emptyLabel}
         </Text>
       </div>
     );
   }
 
-  const { pad, width, innerW, innerH, paths, xTickVals, yTickVals, times, xOf, yOf } =
-    layout;
+  const { pad, innerW, innerH, paths, xTicks, yTicks, times, xOf, yOf } = layout;
 
   function onMove(clientX: number, rect: DOMRect) {
-    const svgX = ((clientX - rect.left) / rect.width) * width;
+    const svgX = clientX - rect.left;
     const plotX = svgX - pad.left;
     if (plotX < 0 || plotX > innerW) {
       setHover(null);
@@ -174,24 +204,24 @@ export function TimeSeriesChart({
       }
       return { label: p.label, color: p.color, v: nearest.v };
     });
-    setHover({ index: best, t, values });
+    setHover({ t, values });
   }
 
   return (
-    <div style={{ position: "relative", width: "100%" }}>
+    <div ref={ref} style={{ position: "relative", width: "100%" }}>
       <Group gap="md" mb={6} wrap="wrap">
         {paths.map((p) => (
           <Group key={p.id} gap={6}>
             <span
               style={{
-                width: 8,
-                height: 8,
+                width: 10,
+                height: 10,
                 borderRadius: 2,
                 background: p.color,
                 display: "inline-block",
               }}
             />
-            <Text size="xs" c="dimmed">
+            <Text size="sm" c="dark.1">
               {p.label}
             </Text>
           </Group>
@@ -199,17 +229,21 @@ export function TimeSeriesChart({
       </Group>
 
       <svg
-        viewBox={`0 0 ${width} ${height}`}
         width="100%"
         height={height}
         style={{
           display: "block",
+          fontSize: 14,
+          fontWeight: 500,
+          fontVariantNumeric: "tabular-nums",
+          fill: "var(--mantine-color-dark-1)",
           background: "var(--kmc-bg)",
           borderRadius: "var(--mantine-radius-md)",
         }}
         onMouseLeave={() => setHover(null)}
         onMouseMove={(e) => onMove(e.clientX, e.currentTarget.getBoundingClientRect())}
         role="img"
+        aria-label={`${paths.map((p) => p.label).join(", ")} · ${range}`}
       >
         <defs>
           {paths.map((p, i) => (
@@ -221,7 +255,7 @@ export function TimeSeriesChart({
         </defs>
 
         {/* grid */}
-        {yTickVals.map((v, i) => {
+        {yTicks.map(({ v, label }, i) => {
           const y = yOf(v);
           return (
             <g key={`y-${i}`}>
@@ -233,30 +267,20 @@ export function TimeSeriesChart({
                 stroke="var(--kmc-border)"
                 strokeWidth={1}
               />
-              <text
-                x={pad.left - 6}
-                y={y + 3}
-                textAnchor="end"
-                fill="var(--mantine-color-dimmed)"
-                fontSize={10}
-                fontFamily="inherit"
-              >
-                {formatValue(v)}
+              <text x={pad.left - 8} y={y + 5} textAnchor="end">
+                {label}
               </text>
             </g>
           );
         })}
-        {xTickVals.map((t, i) => (
-          <text
-            key={`x-${i}`}
-            x={xOf(t)}
-            y={height - 6}
-            textAnchor={i === xTickVals.length - 1 ? "end" : "middle"}
-            fill="var(--mantine-color-dimmed)"
-            fontSize={10}
-            fontFamily="inherit"
-          >
-            {formatTime(t)}
+        {xTicks.map((t) => (
+          <text key={t} x={xOf(t)} y={pad.top + innerH + 22} textAnchor="middle">
+            {clock.format(t * 1000)}
+            {showDate && (
+              <tspan x={xOf(t)} dy={18}>
+                {date.format(t * 1000)}
+              </tspan>
+            )}
           </text>
         ))}
 
@@ -286,7 +310,7 @@ export function TimeSeriesChart({
               x2={xOf(hover.t)}
               y1={pad.top}
               y2={pad.top + innerH}
-              stroke="#495057"
+              stroke="var(--mantine-color-dark-1)"
               strokeWidth={1}
               strokeDasharray="3 3"
             />
@@ -298,7 +322,7 @@ export function TimeSeriesChart({
                   key={val.label}
                   cx={xOf(hover.t)}
                   cy={yOf(val.v)}
-                  r={3}
+                  r={4}
                   fill={val.color}
                   stroke="var(--kmc-bg)"
                   strokeWidth={1}
@@ -323,34 +347,36 @@ export function TimeSeriesChart({
           style={{
             position: "absolute",
             top: 28,
-            right: 12,
+            right: xOf(hover.t) < width / 2 ? 8 : undefined,
+            left: xOf(hover.t) >= width / 2 ? 8 : undefined,
             background: "var(--kmc-panel)",
             border: "1px solid var(--kmc-border)",
             borderRadius: "var(--mantine-radius-md)",
-            padding: "6px 8px",
+            padding: "8px 10px",
             pointerEvents: "none",
             minWidth: 120,
             boxShadow: "0 4px 16px rgba(0,0,0,0.4)",
           }}
         >
-          <Text size="xs" c="dimmed" mb={4}>
-            {formatTime(hover.t)}
+          <Text size="sm" c="dark.1" mb={4}>
+            {showDate && `${date.format(hover.t * 1000)} · `}
+            {clock.format(hover.t * 1000)}
           </Text>
           {hover.values.map((v) => (
             <Group key={v.label} gap={6} justify="space-between" wrap="nowrap">
               <Group gap={6} wrap="nowrap">
                 <span
                   style={{
-                    width: 6,
-                    height: 6,
+                    width: 9,
+                    height: 9,
                     borderRadius: 1,
                     background: v.color,
                     display: "inline-block",
                   }}
                 />
-                <Text size="xs">{v.label}</Text>
+                <Text size="sm">{v.label}</Text>
               </Group>
-              <Text size="xs" ff="monospace">
+              <Text size="sm" ff="monospace">
                 {formatValue(v.v)}
               </Text>
             </Group>
