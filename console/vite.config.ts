@@ -1,12 +1,12 @@
 import { reactRouter } from "@react-router/dev/vite";
 import { defineConfig, isRunnableDevEnvironment, type Plugin } from "vite";
 
-// A request between registering a route and creating its file can leave the
+// A request between adding an import and creating its file can leave the
 // SSR runner holding a rejected import. Vite also remembers the unresolved
 // URL, so clearing the runner cache alone leaves every page returning 500.
-function retryMissingRoute(): Plugin {
+function retryMissingModule(): Plugin {
   return {
-    name: "kmc-retry-missing-route",
+    name: "kmc-retry-missing-module",
     apply: "serve",
     hotUpdate({ type, file, server }) {
       const env = this.environment;
@@ -20,19 +20,28 @@ function retryMissingRoute(): Plugin {
       const modules = env.runner.evaluatedModules;
       const build = modules.getModuleById("\0virtual:react-router/server-build");
       const pending = build?.promise;
-      void pending?.catch((error: unknown) => {
-        const url = file.slice(server.config.root.length);
-        if (
-          build?.promise !== pending ||
-          !(error instanceof Error) ||
-          !error.message.startsWith("Failed to load url " + url + " ")
-        )
-          return;
-        server.config.logger.info("[kmc] Missing module created. Restarting Vite.");
-        void server
-          .restart()
-          .catch((err: unknown) => server.config.logger.error(String(err)));
-      });
+      void pending
+        ?.catch(async (error: unknown) => {
+          if (build?.promise !== pending || !(error instanceof Error)) return;
+          const url = file.slice(server.config.root.length);
+          if (!error.message.startsWith("Failed to load url " + url + " ")) {
+            // For unresolved imports the runner reports the original specifier.
+            // Ask Vite to resolve it again, including aliases and extensions.
+            const match =
+              /^Cannot find module '(~\/[^']+)' imported from '([^']+)'/.exec(
+                error.message,
+              ) ??
+              /^Failed to load url (\.\.?\/.+?) \(resolved id: .+?\) in (.+?)\. Does the file exist\?/.exec(
+                error.message,
+              );
+            if (!match) return;
+            const resolved = await env.pluginContainer.resolveId(match[1], match[2]);
+            if (resolved?.id !== file || build?.promise !== pending) return;
+          }
+          server.config.logger.info("[kmc] Missing module created. Restarting Vite.");
+          await server.restart();
+        })
+        .catch((err: unknown) => server.config.logger.error(String(err)));
     },
   };
 }
@@ -92,7 +101,7 @@ function consoleWsPlugin(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [reactRouter(), retryMissingRoute(), consoleWsPlugin()],
+  plugins: [reactRouter(), retryMissingModule(), consoleWsPlugin()],
   resolve: {
     tsconfigPaths: true,
   },

@@ -603,7 +603,7 @@ pnpm check         # typecheck + lint + format:check
 pnpm test          # run console tests
 ```
 
-When adding a route, create the route module and its imports before registering it in `app/routes.ts`. If a request hits the gap, the dev server automatically restarts when the missing module appears. Ordinary edits still use hot reload.
+Create new modules before importing them or registering routes in `app/routes.ts`. If a request hits that gap and Vite caches the failed import, the dev server restarts when the missing route, `~/` import or relative import appears. Ordinary edits still use hot reload.
 
 ### Offline VM recovery
 
