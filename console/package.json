@@ -25,6 +25,7 @@
     "@mantine/notifications": "^9.9.1",
     "@react-router/node": "8.5.5",
     "@react-router/serve": "8.5.5",
+    "@remix-run/node-fetch-server": "^1.2.0",
     "@tabler/icons-react": "^3.59.0",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0",

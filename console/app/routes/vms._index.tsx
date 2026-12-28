@@ -27,6 +27,8 @@ import {
 } from "~/vms/vms.server";
 import { resourceListLoader } from "~/lib/resource-list.server";
 
+export { vmClientAction as clientAction } from "~/vms/vm-action";
+
 export function meta(_args: Route.MetaArgs) {
   return [
     { title: pageTitle("Virtual Machines") },

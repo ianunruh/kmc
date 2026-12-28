@@ -7,7 +7,8 @@ import { tmpdir } from "node:os";
 import { CoreV1Api, CustomObjectsApi, type V1Secret } from "@kubernetes/client-node";
 import { KMC_ANN_CODEX, KMC_LABEL_RESOURCE } from "~/lib/k8s/constants";
 import test from "node:test";
-import { matchRoutes } from "react-router";
+import { matchRoutes, type RouteObject } from "react-router";
+import type { RouteConfigEntry } from "@react-router/dev/routes";
 import { parse } from "yaml";
 import ssh2 from "ssh2";
 import routes from "~/routes";
@@ -42,12 +43,29 @@ const key = pair.publicKeyOpenSsh.split(" ")[1]!;
 const encode = (value: string) => Buffer.from(value).toString("base64");
 
 void test("home and /vms list VMs while Dev Box links stay under /dev-boxes", () => {
-  const top = routes.map(({ path, file }) => ({ path, id: file }));
-  const match = (path: string) => matchRoutes(top, path)?.at(-1)?.route.id;
+  function toRoute({ path, index, file, children }: RouteConfigEntry): RouteObject {
+    return index
+      ? { index, id: file }
+      : { path, id: file, children: children?.map(toRoute) };
+  }
+  const tree = routes.map(toRoute);
+  const match = (path: string) => matchRoutes(tree, path)?.at(-1)?.route.id;
   assert.equal(match("/"), "routes/vms._index.tsx");
   assert.equal(match("/vms?cluster=c"), match("/"));
   assert.equal(match(vmsListPath({ cluster: "c" })), match("/"));
   assert.equal(match("/vms/create"), "routes/vms.create.tsx");
+  assert.equal(
+    match("/vms/c/dev/box"),
+    "routes/vms.$cluster.$namespace.$name._index.tsx",
+  );
+  assert.equal(
+    match("/vms/c/dev/box/events"),
+    "routes/vms.$cluster.$namespace.$name.events.tsx",
+  );
+  assert.equal(
+    match("/vms/c/dev/box/access"),
+    "routes/vms.$cluster.$namespace.$name.access.ts",
+  );
   assert.equal(devBoxesListPath(), "/dev-boxes");
   assert.equal(match(devBoxesListPath({ cluster: "c" })), "routes/dev-boxes._index.tsx");
   assert.equal(match("/dev-boxes/create"), "routes/dev-boxes.create.tsx");

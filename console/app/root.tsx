@@ -1,5 +1,4 @@
 import {
-  isRouteErrorResponse,
   Links,
   Meta,
   Outlet,
@@ -12,6 +11,7 @@ import { Notifications } from "@mantine/notifications";
 
 import type { Route } from "./+types/root";
 import { consoleVariables, theme } from "./theme";
+import { RouteError } from "~/ui/route-error";
 import { AppChrome } from "./shell/app-chrome";
 import { listClusters } from "./lib/k8s/cluster-health.server";
 import { RefreshProvider } from "./lib/refresh";
@@ -124,30 +124,9 @@ export default function App() {
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  let message = "Oops!";
-  let details = "An unexpected error occurred.";
-  let stack: string | undefined;
-
-  if (isRouteErrorResponse(error)) {
-    message = error.status === 404 ? "404" : "Error";
-    details =
-      error.status === 404
-        ? "The requested page could not be found."
-        : error.statusText || details;
-  } else if (import.meta.env.DEV && error && error instanceof Error) {
-    details = error.message;
-    stack = error.stack;
-  }
-
   return (
     <main style={{ padding: 24 }}>
-      <h1>{message}</h1>
-      <p>{details}</p>
-      {stack && (
-        <pre style={{ overflow: "auto", padding: 16 }}>
-          <code>{stack}</code>
-        </pre>
-      )}
+      <RouteError error={error} />
     </main>
   );
 }

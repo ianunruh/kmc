@@ -297,12 +297,14 @@ Visit `/me` after login to verify `Impersonate-User` / groups match `kubectl aut
 | `KMC_GITHUB_CLIENT_ID`     | —                       | GitHub OAuth App client id                                                    |
 | `KMC_GITHUB_CLIENT_SECRET` | —                       | GitHub OAuth App client secret                                                |
 | `KMC_GITHUB_ORGS`          | —                       | Comma-separated GitHub orgs allowed to sign in; their teams become k8s groups |
-| `KMC_PUBLIC_URL`           | `http://localhost:5173` | Public origin (OAuth redirect)                                                |
+| `KMC_PUBLIC_URL`           | `http://localhost:5173` | Public origin for OAuth, WebSockets and production action requests             |
 | `KMC_USERNAME_PREFIX`      | `oidc:`                 | Match apiserver username prefix                                               |
 | `KMC_GROUPS_PREFIX`        | `oidc:`                 | Match apiserver groups prefix                                                 |
 | `KMC_CONSOLE_SSH_USER`     | `ubuntu`                | Guest username for browser SSH terminal                                       |
 | `KMC_DEVBOX_IMAGE`         | (prefers general-purpose Ubuntu) | Ubuntu cloud image for Dev Boxes (`name` or `namespace/name`) |
 | `KMC_SNAPSHOT_JOB_IMAGE`   | `ghcr.io/ianunruh/kmc:latest` | Container image for per-VM snapshot CronJobs (`scripts/snapshot-run.ts`) |
+
+When a gateway terminates TLS, set `KMC_PUBLIC_URL` to the HTTPS origin that users open in their browsers. React Router checks form submissions against this origin. When unset, the production server derives request URLs from the incoming connection and Host header.
 
 ## Features (MVP)
 

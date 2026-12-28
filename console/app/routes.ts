@@ -1,23 +1,32 @@
-import { type RouteConfig, index, route } from "@react-router/dev/routes";
+import {
+  type RouteConfig,
+  type RouteConfigEntry,
+  index,
+  layout,
+  route,
+} from "@react-router/dev/routes";
 
-export default [
+// A failed tab leaves the resource header and sibling tabs available. These
+// pathless layouts preserve the resource route IDs used by useRouteLoaderData.
+function detail(path: string, file: string, tabs: RouteConfigEntry[]) {
+  return route(path, file, [
+    layout("routes/content.tsx", { id: `${path.split("/")[0]}-tabs` }, tabs),
+  ]);
+}
+
+const pages = [
   // Serve the same VM inventory at / and /vms, including filtered bookmarks.
   route("vms?", "routes/vms._index.tsx"),
   route("fleet", "routes/fleet.tsx"),
   route("login", "routes/login.tsx"),
-  route("auth/devbox-git", "routes/auth.devbox-git.ts"),
-  route("auth/github", "routes/auth.github.ts"),
-  route("auth/callback", "routes/auth.callback.ts"),
-  route("auth/logout", "routes/auth.logout.ts"),
   route("me", "routes/me.tsx"),
   route("ssh-keys", "routes/ssh-keys.tsx"),
 
   route("dev-boxes", "routes/dev-boxes._index.tsx"),
-  route("dev-boxes/github", "routes/dev-boxes.github.ts"),
   route("dev-boxes/create", "routes/dev-boxes.create.tsx"),
 
   route("clusters", "routes/clusters._index.tsx"),
-  route(
+  detail(
     "clusters/:cluster/:namespace/:name",
     "routes/clusters.$cluster.$namespace.$name.tsx",
     [
@@ -43,11 +52,7 @@ export default [
     "vms/:cluster/:namespace/:name/terminal",
     "routes/vms.$cluster.$namespace.$name.terminal.tsx",
   ),
-  route(
-    "vms/:cluster/:namespace/:name/access",
-    "routes/vms.$cluster.$namespace.$name.access.ts",
-  ),
-  route("vms/:cluster/:namespace/:name", "routes/vms.$cluster.$namespace.$name.tsx", [
+  detail("vms/:cluster/:namespace/:name", "routes/vms.$cluster.$namespace.$name.tsx", [
     index("routes/vms.$cluster.$namespace.$name._index.tsx"),
     route("metrics", "routes/vms.$cluster.$namespace.$name.metrics.tsx"),
     route("details", "routes/vms.$cluster.$namespace.$name.details.tsx"),
@@ -59,7 +64,7 @@ export default [
 
   route("datavolumes", "routes/datavolumes._index.tsx"),
   route("datavolumes/create", "routes/datavolumes.create.tsx"),
-  route(
+  detail(
     "datavolumes/:cluster/:namespace/:name",
     "routes/datavolumes.$cluster.$namespace.$name.tsx",
     [
@@ -75,7 +80,7 @@ export default [
     "databases/:cluster/:namespace/:name/terminal",
     "routes/databases.$cluster.$namespace.$name.terminal.tsx",
   ),
-  route(
+  detail(
     "databases/:cluster/:namespace/:name",
     "routes/databases.$cluster.$namespace.$name.tsx",
     [
@@ -88,7 +93,7 @@ export default [
 
   route("object-storage", "routes/object-storage._index.tsx"),
   route("object-storage/create", "routes/object-storage.create.tsx"),
-  route(
+  detail(
     "object-storage/:cluster/:namespace/:name",
     "routes/object-storage.$cluster.$namespace.$name.tsx",
     [
@@ -102,7 +107,7 @@ export default [
   route("images", "routes/images._index.tsx"),
   route("images/create", "routes/images.create.tsx"),
   route("images/:cluster/:name/edit", "routes/images.$cluster.$name.edit.tsx"),
-  route("images/:cluster/:name", "routes/images.$cluster.$name.tsx", [
+  detail("images/:cluster/:name", "routes/images.$cluster.$name.tsx", [
     index("routes/images.$cluster.$name._index.tsx"),
     route("events", "routes/images.$cluster.$name.events.tsx"),
     route("yaml", "routes/images.$cluster.$name.yaml.tsx"),
@@ -114,7 +119,7 @@ export default [
     "http-routes/:cluster/:namespace/:name/edit",
     "routes/http-routes.$cluster.$namespace.$name.edit.tsx",
   ),
-  route(
+  detail(
     "http-routes/:cluster/:namespace/:name",
     "routes/http-routes.$cluster.$namespace.$name.tsx",
     [
@@ -130,7 +135,7 @@ export default [
     "load-balancers/:cluster/:namespace/:name/edit",
     "routes/load-balancers.$cluster.$namespace.$name.edit.tsx",
   ),
-  route(
+  detail(
     "load-balancers/:cluster/:namespace/:name",
     "routes/load-balancers.$cluster.$namespace.$name.tsx",
     [
@@ -146,7 +151,7 @@ export default [
     "vpcs/:cluster/:namespace/:name/edit",
     "routes/vpcs.$cluster.$namespace.$name.edit.tsx",
   ),
-  route("vpcs/:cluster/:namespace/:name", "routes/vpcs.$cluster.$namespace.$name.tsx", [
+  detail("vpcs/:cluster/:namespace/:name", "routes/vpcs.$cluster.$namespace.$name.tsx", [
     index("routes/vpcs.$cluster.$namespace.$name._index.tsx"),
     route("addresses", "routes/vpcs.$cluster.$namespace.$name.addresses.tsx"),
     route("vms", "routes/vpcs.$cluster.$namespace.$name.vms.tsx"),
@@ -156,7 +161,7 @@ export default [
 
   route("routers", "routes/routers._index.tsx"),
   route("routers/create", "routes/routers.create.tsx"),
-  route(
+  detail(
     "routers/:cluster/:namespace/:name",
     "routes/routers.$cluster.$namespace.$name.tsx",
     [
@@ -171,16 +176,20 @@ export default [
   ),
 
   route("transit-gateways", "routes/transit-gateways._index.tsx"),
-  route("transit-gateways/:cluster/:name", "routes/transit-gateways.$cluster.$name.tsx", [
-    index("routes/transit-gateways.$cluster.$name._index.tsx"),
-    route("bgp", "routes/transit-gateways.$cluster.$name.bgp.tsx"),
-    route("events", "routes/transit-gateways.$cluster.$name.events.tsx"),
-    route("yaml", "routes/transit-gateways.$cluster.$name.yaml.tsx"),
-  ]),
+  detail(
+    "transit-gateways/:cluster/:name",
+    "routes/transit-gateways.$cluster.$name.tsx",
+    [
+      index("routes/transit-gateways.$cluster.$name._index.tsx"),
+      route("bgp", "routes/transit-gateways.$cluster.$name.bgp.tsx"),
+      route("events", "routes/transit-gateways.$cluster.$name.events.tsx"),
+      route("yaml", "routes/transit-gateways.$cluster.$name.yaml.tsx"),
+    ],
+  ),
 
   route("floating-ips", "routes/floating-ips._index.tsx"),
   route("floating-ips/create", "routes/floating-ips.create.tsx"),
-  route(
+  detail(
     "floating-ips/:cluster/:namespace/:name",
     "routes/floating-ips.$cluster.$namespace.$name.tsx",
     [
@@ -192,7 +201,7 @@ export default [
 
   route("port-forwards", "routes/port-forwards._index.tsx"),
   route("port-forwards/create", "routes/port-forwards.create.tsx"),
-  route(
+  detail(
     "port-forwards/:cluster/:namespace/:name",
     "routes/port-forwards.$cluster.$namespace.$name.tsx",
     [
@@ -205,7 +214,7 @@ export default [
   route("namespaces", "routes/namespaces._index.tsx"),
   route("namespaces/create", "routes/namespaces.create.tsx"),
   route("namespaces/:cluster/:name/edit", "routes/namespaces.$cluster.$name.edit.tsx"),
-  route("namespaces/:cluster/:name", "routes/namespaces.$cluster.$name.tsx", [
+  detail("namespaces/:cluster/:name", "routes/namespaces.$cluster.$name.tsx", [
     index("routes/namespaces.$cluster.$name._index.tsx"),
     route("yaml", "routes/namespaces.$cluster.$name.yaml.tsx"),
   ]),
@@ -214,7 +223,7 @@ export default [
 
   route("instancetypes", "routes/instancetypes._index.tsx"),
   route("instancetypes/create", "routes/instancetypes.create.tsx"),
-  route("instancetypes/:cluster/:name", "routes/instancetypes.$cluster.$name.tsx", [
+  detail("instancetypes/:cluster/:name", "routes/instancetypes.$cluster.$name.tsx", [
     index("routes/instancetypes.$cluster.$name._index.tsx"),
     route("yaml", "routes/instancetypes.$cluster.$name.yaml.tsx"),
   ]),
@@ -222,7 +231,19 @@ export default [
     "instancetypes/:cluster/:name/edit",
     "routes/instancetypes.$cluster.$name.edit.tsx",
   ),
+] satisfies RouteConfig;
 
+export default [
+  layout("routes/content.tsx", pages),
+  route("auth/devbox-git", "routes/auth.devbox-git.ts"),
+  route("auth/github", "routes/auth.github.ts"),
+  route("auth/callback", "routes/auth.callback.ts"),
+  route("auth/logout", "routes/auth.logout.ts"),
+  route("dev-boxes/github", "routes/dev-boxes.github.ts"),
+  route(
+    "vms/:cluster/:namespace/:name/access",
+    "routes/vms.$cluster.$namespace.$name.access.ts",
+  ),
   route("api/ssh-keys/github", "routes/api.ssh-keys.github.ts"),
   route("api/catalog/:cluster", "routes/api.catalog.$cluster.ts"),
   route("api/networks/:cluster", "routes/api.networks.$cluster.ts"),

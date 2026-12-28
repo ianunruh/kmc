@@ -5,12 +5,13 @@
  * Dev uses Vite's server via the kmc-console-ws plugin (see vite.config.ts).
  */
 import { createServer } from "node:http";
-import { createRequestListener } from "@react-router/node";
+import { createRequestHandler, type ServerBuild } from "react-router";
 import compression from "compression";
 import express from "express";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { attachPsqlConsoleWs } from "./app/databases/psql-console-ws.server";
+import { createConsoleListener } from "./app/lib/console-http.server";
 import { attachSerialConsoleWs } from "./app/vms/serial-console-ws.server";
 import { attachSshConsoleWs } from "./app/vms/ssh-console-ws.server";
 
@@ -21,7 +22,7 @@ const clientDir = path.resolve(__dirname, "build/client");
 
 process.env.NODE_ENV = process.env.NODE_ENV ?? "production";
 
-const build = await import(buildPath);
+const build: ServerBuild = await import(buildPath);
 
 const app = express();
 app.disable("x-powered-by");
@@ -36,14 +37,12 @@ app.use(
 app.use(express.static(clientDir));
 app.use(express.static(path.resolve(__dirname, "public"), { maxAge: "1h" }));
 
-const rrListener = createRequestListener({
-  build: build as never,
-  mode: process.env.NODE_ENV,
-});
-
-app.use((req, res) => {
-  rrListener(req, res);
-});
+app.use(
+  createConsoleListener(
+    createRequestHandler(build, process.env.NODE_ENV),
+    process.env.KMC_PUBLIC_URL,
+  ),
+);
 
 const server = createServer(app);
 server.on("clientError", (err, socket) => {

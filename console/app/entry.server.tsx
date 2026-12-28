@@ -2,7 +2,8 @@ import { PassThrough } from "node:stream";
 import { createReadableStreamFromReadable } from "@react-router/node";
 import { isbot } from "isbot";
 import { renderToPipeableStream } from "react-dom/server";
-import { ServerRouter, type EntryContext } from "react-router";
+import { ServerRouter, type EntryContext, type HandleErrorFunction } from "react-router";
+import { logServerError } from "./lib/errors";
 import {
   getServerPerformanceTrace,
   serverPerformanceInstrumentation,
@@ -10,6 +11,18 @@ import {
 
 export const streamTimeout = 5_000;
 export const instrumentations = [serverPerformanceInstrumentation];
+
+export const handleError: HandleErrorFunction = (error, { request }) => {
+  if (request.signal.aborted) return;
+  const url = new URL(request.url);
+  const origin = request.headers.get("Origin");
+  logServerError("route", error, {
+    method: request.method,
+    path: url.pathname,
+    requestOrigin: url.origin,
+    browserOrigin: origin ? (URL.parse(origin)?.origin ?? "invalid") : undefined,
+  });
+};
 
 export default function handleRequest(
   request: Request,

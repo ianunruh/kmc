@@ -11,6 +11,7 @@ import {
   Text,
   Tooltip,
 } from "@mantine/core";
+import { notifications } from "@mantine/notifications";
 import {
   IconBox,
   IconDotsVertical,
@@ -66,6 +67,7 @@ import {
   ResourceLink,
 } from "~/ui";
 import { StatusBadge } from "~/ui/status-badge";
+import { vmActionLabel } from "./vm-action";
 import "./vm-table.css";
 
 type VmActionResult =
@@ -104,6 +106,7 @@ function mergeClientSkipped(
 
 export function VmTable({ vms }: { vms: VmSummary[] }) {
   const fetcher = useFetcher<VmActionResult>();
+  const actionTarget = useRef<{ name: string; errorId: string } | null>(null);
   const { refreshNow } = useRefresh();
   const [deleteTarget, setDeleteTarget] = useState<VmSummary | null>(null);
   const [retainDisks, setRetainDisks] = useState(false);
@@ -144,9 +147,9 @@ export function VmTable({ vms }: { vms: VmSummary[] }) {
       }
       const verb =
         data.intent === "bulk-start"
-          ? "started"
+          ? "start requested"
           : data.intent === "bulk-stop"
-            ? "stopped"
+            ? "stop requested"
             : data.retainDisks
               ? "deleted (disks retained)"
               : "deleted";
@@ -159,8 +162,14 @@ export function VmTable({ vms }: { vms: VmSummary[] }) {
       return;
     }
 
+    const target = actionTarget.current;
     if (data.error) {
-      notifyActionError("Action failed", data.error, { intent: data.intent });
+      notifyActionError(
+        `${vmActionLabel(data.intent)} failed${target ? ` for ${target.name}` : ""}`,
+        data.error,
+        { intent: data.intent },
+        target?.errorId,
+      );
     } else if (data.ok) {
       if (data.intent === "delete" && data.retainDisks) {
         const disks = data.retainedDisks ?? [];
@@ -171,13 +180,10 @@ export function VmTable({ vms }: { vms: VmSummary[] }) {
             : "VM deleted; no owned disks were retained",
         );
       } else {
-        const label =
-          data.intent === "softreboot"
-            ? "soft reboot"
-            : data.intent === "restart"
-              ? "hard restart"
-              : (data.intent ?? "action");
-        notifyActionSuccess("Done", `VM ${label} requested`);
+        notifyActionSuccess(
+          `${vmActionLabel(data.intent)} requested`,
+          target?.name ?? "Virtual machine",
+        );
       }
       refreshNow();
     }
@@ -200,6 +206,9 @@ export function VmTable({ vms }: { vms: VmSummary[] }) {
     vm: VmSummary,
     options?: { retainDisks?: boolean },
   ) {
+    const errorId = `vm-error:${resourceKey(vm)}`;
+    notifications.hide(errorId);
+    actionTarget.current = { name: vm.name, errorId };
     const payload: Record<string, string> = {
       intent,
       cluster: vm.cluster,
@@ -209,7 +218,8 @@ export function VmTable({ vms }: { vms: VmSummary[] }) {
     if (intent === "delete") {
       payload.retainDisks = options?.retainDisks ? "true" : "false";
     }
-    void fetcher.submit(payload, { method: "post" });
+    // Successful requests refresh once in useFetcherResult. Keep the list on failure.
+    void fetcher.submit(payload, { method: "post", defaultShouldRevalidate: false });
   }
 
   function submitBulk(
@@ -220,7 +230,7 @@ export function VmTable({ vms }: { vms: VmSummary[] }) {
     const clientSkipped = options?.clientSkipped ?? 0;
     if (targets.length === 0) {
       if (clientSkipped > 0) {
-        notifyBulkResult(intent === "bulk-start" ? "started" : "stopped", {
+        notifyBulkResult(intent === "bulk-start" ? "start requested" : "stop requested", {
           total: clientSkipped,
           succeeded: 0,
           skipped: clientSkipped,
@@ -231,6 +241,7 @@ export function VmTable({ vms }: { vms: VmSummary[] }) {
       return;
     }
     clientSkippedRef.current = clientSkipped;
+    actionTarget.current = null;
     const payload: Record<string, string> = {
       intent,
       targets: bulkTargetsJson(
@@ -244,7 +255,7 @@ export function VmTable({ vms }: { vms: VmSummary[] }) {
     if (intent === "bulk-delete") {
       payload.retainDisks = options?.retainDisks ? "true" : "false";
     }
-    void fetcher.submit(payload, { method: "post" });
+    void fetcher.submit(payload, { method: "post", defaultShouldRevalidate: false });
   }
 
   if (vms.length === 0) {

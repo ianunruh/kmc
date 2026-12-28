@@ -45,7 +45,7 @@ import {
   ResourceIdentity,
   ResourceLink,
 } from "~/ui";
-import { notifyActionError, notifyActionSuccess } from "~/lib/action-feedback";
+import { notifyActionSuccess } from "~/lib/action-feedback";
 import { actionFailure } from "~/lib/errors";
 import {
   devBoxesListPath,
@@ -83,7 +83,10 @@ import {
 import { createVmSnapshot } from "~/snapshots/snapshots.server";
 import { useRefresh } from "~/lib/refresh";
 import { useFetcherResult } from "~/lib/use-fetcher-result";
-import { intentSuccessLabel, type VmDetailActionResult } from "~/vms/vm-detail-shared";
+import { vmActionLabel } from "~/vms/vm-action";
+import type { VmDetailActionResult } from "~/vms/vm-detail-shared";
+
+export { vmClientAction as clientAction } from "~/vms/vm-action";
 
 export function meta({ params }: Route.MetaArgs) {
   return [{ title: pageTitle(params.name ?? "VM") }];
@@ -211,7 +214,9 @@ export default function VmDetailLayout({ loaderData }: Route.ComponentProps) {
   const { vm } = loaderData;
   const isDevBox = vm.resource === "devbox";
   const backPath = isDevBox ? devBoxesListPath() : vmsListPath();
-  const fetcher = useFetcher<VmDetailActionResult>();
+  const fetcher = useFetcher<VmDetailActionResult>({
+    key: `vm-action:${vm.cluster}/${vm.namespace}/${vm.name}`,
+  });
   const navigate = useNavigate();
   const { refreshNow } = useRefresh();
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -224,15 +229,6 @@ export default function VmDetailLayout({ loaderData }: Route.ComponentProps) {
   const busy = fetcher.state !== "idle";
 
   useFetcherResult(fetcher, (data) => {
-    if (data.error) {
-      notifyActionError("Action failed", data.error, {
-        intent: data.intent,
-        cluster: vm.cluster,
-        namespace: vm.namespace,
-        name: vm.name,
-      });
-      return;
-    }
     if (data.ok) {
       if (data.intent === "delete") {
         if (data.retainDisks) {
@@ -257,7 +253,7 @@ export default function VmDetailLayout({ loaderData }: Route.ComponentProps) {
             : "Snapshot created",
         );
       } else {
-        notifyActionSuccess("Done", `VM ${intentSuccessLabel(data.intent)} requested`);
+        notifyActionSuccess(`${vmActionLabel(data.intent)} requested`, vm.name);
       }
       refreshNow();
     }
@@ -278,7 +274,8 @@ export default function VmDetailLayout({ loaderData }: Route.ComponentProps) {
     if (intent === "delete") {
       payload.retainDisks = options?.retainDisks ? "true" : "false";
     }
-    void fetcher.submit(payload, { method: "post" });
+    // Refresh only after success so a failed reload cannot hide the action error.
+    void fetcher.submit(payload, { method: "post", defaultShouldRevalidate: false });
   }
 
   const intentBusy = (intent: string) =>
@@ -582,6 +579,19 @@ export default function VmDetailLayout({ loaderData }: Route.ComponentProps) {
         </Group>
       </Stack>
 
+      {!busy && fetcher.data?.error && (
+        <Alert
+          color="red"
+          title={`${vmActionLabel(fetcher.data.intent)} failed for ${vm.name}`}
+          withCloseButton
+          closeButtonLabel="Dismiss action error"
+          onClose={() => fetcher.reset()}
+          style={{ overflowWrap: "anywhere" }}
+        >
+          {fetcher.data.error}
+        </Alert>
+      )}
+
       {vm.restartRequired && (
         <Alert color="orange" variant="light" title="Restart required">
           {vm.restartRequiredMessage?.trim() ||
@@ -717,7 +727,10 @@ export default function VmDetailLayout({ loaderData }: Route.ComponentProps) {
                 const payload: Record<string, string> = { intent: "create-snapshot" };
                 const n = snapshotNameInput.trim();
                 if (n) payload.snapshotName = n;
-                void fetcher.submit(payload, { method: "post" });
+                void fetcher.submit(payload, {
+                  method: "post",
+                  defaultShouldRevalidate: false,
+                });
               }}
             >
               Create snapshot

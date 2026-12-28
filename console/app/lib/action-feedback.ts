@@ -9,9 +9,11 @@ export function notifyActionError(
   title: string,
   error: string,
   context?: Record<string, unknown>,
+  id?: string,
 ): void {
   console.error(`[kmc:error] ${title}`, error, context ?? "");
   notifications.show({
+    id,
     color: "red",
     title,
     message: error,
