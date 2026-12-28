@@ -52,6 +52,7 @@ async function monitoring(
       );
       c.sources.Prometheus =
         c.wan?.length ||
+        c.backbone?.length ||
         ["cpu", "ram", "raw", "rx", "tx", "Alerts"].some((k) => c.sources[k] === "ok")
           ? "ok"
           : "unavailable";

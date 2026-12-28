@@ -8,6 +8,7 @@
   --violet: var(--mantine-color-violet-text);
   --cyan: var(--mantine-color-cyan-text);
   --amber: var(--mantine-color-yellow-text);
+  --pink: var(--mantine-color-pink-text);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 14px;
@@ -310,16 +311,16 @@
   grid-column: 1 / -1;
 }
 .fl-map-frame {
-  container-type: size;
   display: grid;
   place-items: center;
-  flex: 1;
+  flex: 1 0 auto;
   min-height: 190px;
   margin: 0 10px 10px;
 }
 .fl-map {
   position: relative;
-  width: min(100cqw, calc(100cqh * 1000 / 642.4));
+  /* Keep the map scale independent of the number of probe rows. */
+  width: 100%;
   container-type: inline-size;
 }
 .fl-map > svg {
@@ -388,6 +389,60 @@
 }
 .fl-map-site:is(:enabled:hover, :focus-visible, [aria-pressed="true"]) span {
   border-color: currentColor;
+}
+.fl-pop {
+  --stem: 8cqw;
+  position: absolute;
+  width: max-content;
+  padding: 2px 6px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--mantine-radius-md);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.fl-pop > div {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.fl-pop i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.fl-pop b {
+  margin-left: auto;
+}
+.fl-pop-below {
+  transform: translate(-10px, calc(var(--stem) + 9px));
+}
+.fl-pop-above {
+  transform: translate(-50%, calc(-100% - var(--stem) - 9px));
+}
+.fl-pop-below::before,
+.fl-pop-above::before {
+  content: "";
+  position: absolute;
+  height: var(--stem);
+  border-left: 1px solid var(--kmc-control-border);
+}
+.fl-pop-below::before {
+  left: 9px;
+  bottom: 100%;
+}
+.fl-pop-above::before {
+  left: 50%;
+  top: 100%;
+}
+.fl-pop-right {
+  transform: translate(9px, -50%);
+}
+@container (max-width: 295px) {
+  .fl-pop {
+    font-size: 11px;
+    padding-inline: 4px;
+  }
 }
 .fleet .fl-tag {
   color: var(--mint);
@@ -655,6 +710,9 @@
   }
   .fl-map-frame {
     min-height: 230px;
+  }
+  .fl-map {
+    max-width: calc(230px * 1000 / 642.4);
   }
   .fleet .fl-tabs {
     justify-content: space-between;

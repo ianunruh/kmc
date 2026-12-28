@@ -29,7 +29,8 @@ const units: Record<Metric, string> = {
   raw: "GiB",
   volume: "%",
 };
-const colors = ["mint", "blue", "violet", "cyan", "amber"];
+const colors = ["mint", "blue", "violet", "cyan", "amber", "pink"];
+export const seriesColor = (index: number) => colors[index % colors.length];
 export function summed(clusters: Cluster[], key: Metric) {
   const a = clusters.map((c) => c.history[key]);
   const length = Math.max(...a.map((row) => row?.length ?? 0), 0);
@@ -265,7 +266,7 @@ export function TrendPanel({
               <span key={line.name}>
                 <i
                   style={{
-                    background: `var(--${colors[i % colors.length]})`,
+                    background: `var(--${seriesColor(i)})`,
                     borderRadius: i % 2 ? "1px" : "50%",
                   }}
                 />
@@ -296,7 +297,7 @@ export function TrendPanel({
                   key={l.name}
                   values={l.a}
                   {...scale}
-                  color={colors[i % colors.length]}
+                  color={seriesColor(i)}
                   index={i}
                 />
               ))}
@@ -311,7 +312,7 @@ export function TrendPanel({
                         top:
                           (100 * (scale.high - l.a[index])) / (scale.high - scale.low) +
                           "%",
-                        background: `var(--${colors[i % colors.length]})`,
+                        background: `var(--${seriesColor(i)})`,
                       }}
                     />
                   ),

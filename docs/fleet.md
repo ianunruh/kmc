@@ -8,7 +8,7 @@ Use the cluster selector to narrow all views. Select a resource card to
 change the chart and use the arrow keys or a pointer to inspect samples. The
 6-hour, 24-hour and 7-day windows use 5-minute, 15-minute and hourly samples,
 respectively. Timestamps are UTC. The window sets the chart range and the
-period for WAN error totals.
+period for WAN and Backbone error totals.
 Inventory and Health show the latest observation. Use the console refresh
 control to update both.
 
@@ -16,7 +16,7 @@ Fleet shows available node and capacity data first. The Fleet loader waits
 up to 350 ms for the initial snapshot. Each unfinished cluster then updates
 independently as inventory and metrics arrive. **Updating** identifies these
 clusters. The chart window and selected tab determine which Prometheus
-queries run. Blackbox Exporter probes load on WAN, namespace usage loads
+queries run. Blackbox Exporter probes load on WAN and Backbone, namespace usage loads
 on Ownership and the fullest claim's history loads on Storage.
 
 ## Reading the numbers
@@ -46,6 +46,14 @@ on Ownership and the fullest claim's history loads on Storage.
   recorded probes that failed. Missing scrapes contribute to neither count.
   Move the pointer or use the arrow keys in any chart to inspect all four
   charts at the same time.
+- **Backbone** (`/fleet?view=backbone`) shows ICMP from `prod-sjc1` to
+  Hurricane Electric in San Jose (SJC2), Denver (DEN1) and Kansas City (MCI3).
+  The Xfinity handoffs at SJC2 and DEN1 and the IdeaTek handoff at MCI3 share their
+  city's map pin with HE. Each interface has its own table row and latency
+  and error-rate series. Select **All clusters** or **prod-sjc1** to see
+  these probes. The map shows latest RTTs. Its arcs connect probe endpoints
+  and don't trace the physical route. A router can rate-limit ICMP replies
+  even when it forwards traffic normally.
 - **Ownership** keeps namespaces distinct by cluster and reads
   `kmc.ianunruh.com/owner` from namespaces and VMs. Controller references
   group pod symptoms under workloads. They do not identify a person.
@@ -102,5 +110,11 @@ Only summaries and the rows needed for the view reach the browser.
 
 See [inventory sources](../console/app/fleet/inventory.server.ts),
 [PromQL templates](../console/app/fleet/metrics.server.ts) and
-[WAN queries](../console/app/fleet/wan.server.ts) for the exact API paths,
+[ICMP queries](../console/app/fleet/icmp.server.ts) for the exact API paths,
 recording rules and matching labels.
+
+The prod Blackbox Exporter overlay in `kcloud-ops` sets `path="backbone"`,
+`instance` (IP), `pop` and `provider` on each backbone probe. Use a distinct
+provider and PoP pair for each chart line. Add new PoP coordinates to the
+[Backbone map](../console/app/fleet/backbone.tsx). Unmapped destinations
+still appear in the table and charts.

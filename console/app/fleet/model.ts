@@ -10,6 +10,7 @@ export const tabs = [
   "Storage",
   "Network",
   "WAN",
+  "Backbone",
   "Ownership",
   "Health",
 ] as const;
@@ -17,9 +18,8 @@ export type Tab = (typeof tabs)[number];
 export type Metric = "cpu" | "ram" | "cpuReq" | "ramReq" | "raw" | "rx" | "tx" | "volume";
 export type Series = (number | null)[];
 export type Reading = number | null;
-export type WanPath = {
-  path: "wan" | "remote";
-  target: string;
+export const backboneSource = "prod-sjc1";
+export type Probe = {
   instance: string;
   success: boolean | null;
   rtt: Reading;
@@ -28,6 +28,8 @@ export type WanPath = {
   failed: Reading;
   probes: Reading;
 };
+export type WanPath = Probe & { path: "wan" | "remote"; target: string };
+export type BackbonePath = Probe & { pop: string; provider: string };
 export type Problem = {
   level: "warning" | "critical" | "review";
   title: string;
@@ -115,6 +117,7 @@ export type Cluster = {
   counts: Record<string, number>;
   history: Partial<Record<Metric, Series>>;
   wan?: WanPath[];
+  backbone?: BackbonePath[];
   ceph: { name: string; used: number; capacity: number }[];
   volume?: string;
 };

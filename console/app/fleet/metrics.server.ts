@@ -7,9 +7,10 @@ import {
   type PromInstantSample,
 } from "~/lib/prometheus/client.server";
 import { cache } from "./cache.server";
-import { wanPaths, wanQueries, type WanHistory } from "./wan.server";
+import { backbonePaths, probeQueries, wanPaths, type ProbeHistory } from "./icmp.server";
 import type { Read } from "./inventory.server";
 import {
+  backboneSource,
   windows,
   type Cluster,
   type Metric,
@@ -130,6 +131,7 @@ export function metricQueries(c: Cluster, view?: Tab) {
       Compute: ["cpu", "ram", "cpuReq", "ramReq"],
       Network: ["rx", "tx"],
       WAN: [],
+      Backbone: [],
       Storage: ["raw"],
       Ownership: [],
       Health: [],
@@ -338,18 +340,22 @@ export async function loadMetrics(
     });
   }
   for (const [k, q] of Object.entries(range)) trend(k as Metric, q);
-  const wan: WanHistory = {};
-  if (options?.view === "WAN") {
-    const queries = wanQueries(step);
-    instant.WAN = queries.current;
-    for (const name of Object.keys(queries.range) as (keyof WanHistory)[]) {
-      // Each WAN point summarizes the preceding interval. The first one
+  const probes: ProbeHistory = {};
+  const probeView =
+    options?.view === "WAN" || (options?.view === "Backbone" && c.id === backboneSource)
+      ? options.view
+      : null;
+  if (probeView) {
+    const queries = probeQueries(probeView, step);
+    instant[probeView] = queries.current;
+    for (const name of Object.keys(queries.range) as (keyof ProbeHistory)[]) {
+      // Each ICMP point summarizes the preceding interval. The first one
       // ends one step into the window, not at the left boundary.
       rangeQuery(
-        name,
+        probeView + " " + name,
         queries.range[name],
         (rows) => {
-          wan[name] = rows.map((row) => ({
+          probes[name] = rows.map((row) => ({
             metric: row.metric,
             values: combine([row], end, key, 1).slice(1),
           }));
@@ -390,7 +396,9 @@ export async function loadMetrics(
       }
     }
   }
-  if (options?.view === "WAN") c.wan = wanPaths(results.WAN ?? [], wan);
+  if (probeView === "WAN") c.wan = wanPaths(results.WAN ?? [], probes);
+  if (probeView === "Backbone")
+    c.backbone = backbonePaths(results.Backbone ?? [], probes);
   storage(c, results.Ceph ?? []);
   linkAlerts(c, results.Bonds ?? [], results.Alerts ?? []);
   for (const k of ["NamespaceCPU", "NamespaceRAM"]) {
