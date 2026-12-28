@@ -87,6 +87,7 @@ const NAV_SECTIONS: NavSection[] = [
       {
         to: "/clusters",
         label: "Kubernetes",
+        beta: true,
         icon: IconHexagon,
         match: (path: string) => path.startsWith("/clusters"),
       },
@@ -168,6 +169,7 @@ const NAV_SECTIONS: NavSection[] = [
       {
         to: "/transit-gateways",
         label: "Transit Gateways",
+        beta: true,
         icon: IconAffiliate,
         match: (path: string) => path.startsWith("/transit-gateways"),
       },
