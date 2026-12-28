@@ -50,11 +50,11 @@ async function monitoring(
         end,
         { identity, complete, view },
       );
-      c.sources.Prometheus = ["cpu", "ram", "raw", "rx", "tx", "Alerts"].some(
-        (k) => c.sources[k] === "ok",
-      )
-        ? "ok"
-        : "unavailable";
+      c.sources.Prometheus =
+        c.wan?.length ||
+        ["cpu", "ram", "raw", "rx", "tx", "Alerts"].some((k) => c.sources[k] === "ok")
+          ? "ok"
+          : "unavailable";
       c.timings.Prometheus = { ms: Math.round(performance.now() - started) };
       return c;
     }

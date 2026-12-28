@@ -7,6 +7,7 @@ import {
   type PromInstantSample,
 } from "~/lib/prometheus/client.server";
 import { cache } from "./cache.server";
+import { wanPaths, wanQueries, type WanHistory } from "./wan.server";
 import type { Read } from "./inventory.server";
 import {
   windows,
@@ -128,6 +129,7 @@ export function metricQueries(c: Cluster, view?: Tab) {
       Overview: ["cpu", "ram", "rx", "tx", "raw", "cpuReq", "ramReq"],
       Compute: ["cpu", "ram", "cpuReq", "ramReq"],
       Network: ["rx", "tx"],
+      WAN: [],
       Storage: ["raw"],
       Ownership: [],
       Health: [],
@@ -283,9 +285,14 @@ export async function loadMetrics(
       }
     });
   }
-  function trend(metric: Metric, expr: string) {
-    task(metric, async () => {
-      const load = () => promQueryRange(client, expr, end - seconds, end, step);
+  function rangeQuery(
+    name: string,
+    expr: string,
+    accept: (rows: PromRangeSample[]) => boolean,
+    start = end - seconds,
+  ) {
+    task(name, async () => {
+      const load = () => promQueryRange(client, expr, start, end, step);
       const result = options
         ? ranges(
             [options.identity, client.url, expr, key, end],
@@ -293,8 +300,12 @@ export async function loadMetrics(
             load,
           )
         : { value: load(), cached: false };
-      c.timings[metric].cached = result.cached;
-      const rows = await result.value;
+      c.timings[name].cached = result.cached;
+      return accept(await result.value);
+    });
+  }
+  function trend(metric: Metric, expr: string) {
+    rangeQuery(metric, expr, (rows) => {
       const field =
         metric === "cpu"
           ? "cpuUsed"
@@ -327,6 +338,27 @@ export async function loadMetrics(
     });
   }
   for (const [k, q] of Object.entries(range)) trend(k as Metric, q);
+  const wan: WanHistory = {};
+  if (options?.view === "WAN") {
+    const queries = wanQueries(step);
+    instant.WAN = queries.current;
+    for (const name of Object.keys(queries.range) as (keyof WanHistory)[]) {
+      // Each WAN point summarizes the preceding interval. The first one
+      // ends one step into the window, not at the left boundary.
+      rangeQuery(
+        name,
+        queries.range[name],
+        (rows) => {
+          wan[name] = rows.map((row) => ({
+            metric: row.metric,
+            values: combine([row], end, key, 1).slice(1),
+          }));
+          return rows.length > 0;
+        },
+        end - seconds + step,
+      );
+    }
+  }
   for (const [k, q] of Object.entries(instant)) {
     task(k, async () => {
       const load = () => promQuery(client, q, end);
@@ -358,6 +390,7 @@ export async function loadMetrics(
       }
     }
   }
+  if (options?.view === "WAN") c.wan = wanPaths(results.WAN ?? [], wan);
   storage(c, results.Ceph ?? []);
   linkAlerts(c, results.Bonds ?? [], results.Alerts ?? []);
   for (const k of ["NamespaceCPU", "NamespaceRAM"]) {

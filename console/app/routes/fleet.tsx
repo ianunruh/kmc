@@ -4,6 +4,7 @@ import {
   IconCpu,
   IconDatabase,
   IconNetwork,
+  IconWorld,
   IconUsers,
   IconHeartRateMonitor,
 } from "@tabler/icons-react";
@@ -27,6 +28,7 @@ import {
 } from "~/fleet/model";
 import { Overview, Health } from "~/fleet/overview";
 import { Compute, Storage, Network, Ownership } from "~/fleet/resources";
+import { WAN } from "~/fleet/wan";
 import { Segment, timestamp, type Scope } from "~/fleet/ui";
 import { patchSearchParams } from "~/lib/search-params";
 import "~/fleet/fleet.css";
@@ -63,10 +65,11 @@ const icons = [
   IconCpu,
   IconDatabase,
   IconNetwork,
+  IconWorld,
   IconUsers,
   IconHeartRateMonitor,
 ];
-const views = { Overview, Compute, Storage, Network, Ownership, Health };
+const views = { Overview, Compute, Storage, Network, WAN, Ownership, Health };
 
 function SourceDetails({ cluster: c }: { cluster: Cluster }) {
   const totals = Object.values(c.timings).reduce(

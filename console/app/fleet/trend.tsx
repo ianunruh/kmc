@@ -133,11 +133,10 @@ export function Trend({
   actions?: ReactNode;
   footer?: ReactNode;
 }) {
-  const { stats, range, end } = scope;
+  const { stats, range } = scope;
   const { step, seconds } = windows[range];
   const last = seconds / step;
-  const [cursor, setCursor] = useState<number | null>(null);
-  const index = Math.min(last, cursor ?? last);
+  const cursor = useState<number | null>(null);
   const network = metric === "rx" || metric === "tx";
   const traffic = network ? reportingScope(stats, "rx") : stats;
   const lines = network
@@ -156,16 +155,6 @@ export function Trend({
               : series,
         };
       });
-  const scale = domain(
-    lines.flatMap((l) => l.a),
-    network || metric === "raw",
-  );
-  const time = (i: number) => new Date((end + (i - last) * step) * 1000).toISOString();
-  const precision = network ? 0 : metric === "raw" ? 2 : 1;
-  const unit = units[metric];
-  const reading = lines
-    .map((l) => l.name + " " + fmt(l.a[index] ?? null, precision) + " " + unit)
-    .join(", ");
   const samples =
     network || metric === "volume"
       ? lines.flatMap((l) => l.a)
@@ -178,13 +167,82 @@ export function Trend({
     (!network || stats.reporting === stats.workers.length) &&
     lines.every((l) => l.a.length > 0 && l.a.every((v) => v != null));
   return (
+    <TrendPanel
+      scope={scope}
+      title={names[metric]}
+      unit={units[metric]}
+      lines={lines}
+      cursor={cursor}
+      zero={network || metric === "raw"}
+      precision={network ? 0 : metric === "raw" ? 2 : 1}
+      complete={complete}
+      peak={peak}
+      peakLabel={
+        network
+          ? "Peak rate"
+          : metric === "volume"
+            ? "Highest"
+            : metric === "raw"
+              ? "Peak change"
+              : stats.online.length < scope.clusters.length
+                ? "Observed peak"
+                : "Fleet peak"
+      }
+      actions={actions}
+      footer={footer}
+    />
+  );
+}
+
+export function TrendPanel({
+  scope,
+  title,
+  unit,
+  lines,
+  cursor: [cursor, setCursor],
+  zero,
+  precision,
+  complete,
+  peak,
+  peakLabel,
+  actions,
+  footer,
+}: {
+  scope: Scope;
+  title: string;
+  unit: string;
+  lines: { name: string; a: Series }[];
+  cursor: [number | null, (index: number | null) => void];
+  zero: boolean;
+  precision: number;
+  complete: boolean;
+  peak: number;
+  peakLabel: string;
+  actions?: ReactNode;
+  footer?: ReactNode;
+}) {
+  const { range, end } = scope;
+  const { step } = windows[range];
+  const last = Math.max(1, ...lines.map((l) => l.a.length - 1));
+  const index = Math.min(last, cursor ?? last);
+  const scale = domain(
+    lines.flatMap((l) => l.a),
+    zero,
+  );
+  if (scale && unit === "%" && zero) scale.high = Math.min(100, Math.max(1, scale.high));
+  const time = (i: number) => new Date((end + (i - last) * step) * 1000).toISOString();
+  const timestamp = <time>{time(index).slice(5, 16).replace("T", " ")} UTC</time>;
+  const reading = lines
+    .map((l) => l.name + " " + fmt(l.a[index] ?? null, precision) + " " + unit)
+    .join(", ");
+  return (
     <Panel
       title={
         <>
-          {names[metric]} <small>{unit}</small>
+          {title} <small>{unit}</small>
         </>
       }
-      actions={actions}
+      actions={actions ?? <small>{timestamp}</small>}
       footer={
         <>
           <span>
@@ -193,16 +251,7 @@ export function Trend({
           </span>
           {Number.isFinite(peak) && (
             <span>
-              {network
-                ? "Peak rate"
-                : metric === "volume"
-                  ? "Highest"
-                  : metric === "raw"
-                    ? "Peak change"
-                    : stats.online.length < scope.clusters.length
-                      ? "Observed peak"
-                      : "Fleet peak"}{" "}
-              {fmt(peak, precision)} {unit}
+              {peakLabel} {fmt(peak, precision)} {unit}
             </span>
           )}
           {footer}
@@ -223,7 +272,7 @@ export function Trend({
                 {line.name} <b>{fmt(line.a[index] ?? null, precision)}</b>
               </span>
             ))}
-            <time>{time(index).slice(5, 16).replace("T", " ")} UTC</time>
+            {actions && timestamp}
           </div>
           <div className="fl-plot">
             {[0, 1, 2, 3, 4].map((i) => (
@@ -240,7 +289,7 @@ export function Trend({
               viewBox="0 0 100 100"
               preserveAspectRatio="none"
               role="img"
-              aria-label={names[metric] + " · " + range}
+              aria-label={title + " · " + range}
             >
               {lines.map((l, i) => (
                 <Curve
@@ -269,7 +318,7 @@ export function Trend({
               )}
             </div>
             <input
-              aria-label="Inspect trend sample"
+              aria-label={"Inspect " + title + " sample"}
               aria-valuetext={reading + " at " + time(index)}
               type="range"
               min={0}

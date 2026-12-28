@@ -4,10 +4,11 @@ Open **Fleet** in the KMC sidebar or visit `/fleet`. The VM list remains at `/`.
 The dashboard reads the host clusters in KMC's existing registry. Cluster API
 guests appear in inventory and contribute no extra host capacity.
 
-Use the cluster selector to narrow all six views. Select a resource card to
+Use the cluster selector to narrow all views. Select a resource card to
 change the chart and use the arrow keys or a pointer to inspect samples. The
 6-hour, 24-hour and 7-day windows use 5-minute, 15-minute and hourly samples,
-respectively. Timestamps are UTC. The window changes the charts only.
+respectively. Timestamps are UTC. The window sets the chart range and the
+period for WAN error totals.
 Inventory and Health show the latest observation. Use the console refresh
 control to update both.
 
@@ -15,8 +16,8 @@ Fleet shows available node and capacity data first. The Fleet loader waits
 up to 350 ms for the initial snapshot. Each unfinished cluster then updates
 independently as inventory and metrics arrive. **Updating** identifies these
 clusters. The chart window and selected tab determine which Prometheus
-queries run. Namespace usage loads on Ownership and the fullest claim's
-history loads on Storage.
+queries run. Blackbox Exporter probes load on WAN, namespace usage loads
+on Ownership and the fullest claim's history loads on Storage.
 
 ## Reading the numbers
 
@@ -36,6 +37,15 @@ history loads on Storage.
   members, bridges, VLANs and pod interfaces, are excluded. Workers without
   either uplink show missing coverage. Internal traffic such as Ceph can
   appear as transmit on one worker and receive on another.
+- **WAN** (`/fleet?view=wan`) shows ICMP from each selected source cluster to
+  Cloudflare (`1.1.1.1`) and to each remote site's Kubernetes API address.
+  The cluster filter selects the origin, so both directions appear under
+  **All clusters**. The table shows the latest probe result and round-trip
+  time (RTT) in milliseconds, plus failures and error rate over the window.
+  Each chart interval averages successful RTTs or shows the percentage of
+  recorded probes that failed. Missing scrapes contribute to neither count.
+  Move the pointer or use the arrow keys in any chart to inspect all four
+  charts at the same time.
 - **Ownership** keeps namespaces distinct by cluster and reads
   `kmc.ianunruh.com/owner` from namespaces and VMs. Controller references
   group pod symptoms under workloads. They do not identify a person.
@@ -90,6 +100,7 @@ that the browser kept a snapshot at most 30 seconds old for up to 10 more
 seconds. A new result, including an access denial, replaces those readings.
 Only summaries and the rows needed for the view reach the browser.
 
-See [inventory sources](../console/app/fleet/inventory.server.ts) and
-[PromQL templates](../console/app/fleet/metrics.server.ts) for the exact
-API paths, recording rules and matching labels.
+See [inventory sources](../console/app/fleet/inventory.server.ts),
+[PromQL templates](../console/app/fleet/metrics.server.ts) and
+[WAN queries](../console/app/fleet/wan.server.ts) for the exact API paths,
+recording rules and matching labels.

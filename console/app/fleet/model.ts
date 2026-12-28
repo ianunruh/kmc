@@ -9,6 +9,7 @@ export const tabs = [
   "Compute",
   "Storage",
   "Network",
+  "WAN",
   "Ownership",
   "Health",
 ] as const;
@@ -16,6 +17,17 @@ export type Tab = (typeof tabs)[number];
 export type Metric = "cpu" | "ram" | "cpuReq" | "ramReq" | "raw" | "rx" | "tx" | "volume";
 export type Series = (number | null)[];
 export type Reading = number | null;
+export type WanPath = {
+  path: "wan" | "remote";
+  target: string;
+  instance: string;
+  success: boolean | null;
+  rtt: Reading;
+  latency: Series;
+  errors: Series;
+  failed: Reading;
+  probes: Reading;
+};
 export type Problem = {
   level: "warning" | "critical" | "review";
   title: string;
@@ -102,6 +114,7 @@ export type Cluster = {
   problems: Problem[];
   counts: Record<string, number>;
   history: Partial<Record<Metric, Series>>;
+  wan?: WanPath[];
   ceph: { name: string; used: number; capacity: number }[];
   volume?: string;
 };
