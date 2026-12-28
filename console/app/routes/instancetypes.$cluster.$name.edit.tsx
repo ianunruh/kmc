@@ -3,6 +3,7 @@ import { useForm } from "@mantine/form";
 import { useEffect } from "react";
 import { Link, redirect, useNavigation, useSubmit } from "react-router";
 import type { Route } from "./+types/instancetypes.$cluster.$name.edit";
+import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
 import { FormActions, FormSection, PageHeader } from "~/ui";
 import { notifyActionError } from "~/lib/action-feedback";
@@ -15,7 +16,7 @@ import {
 import { tracedLoader } from "~/lib/request-traces.server";
 
 export function meta({ params }: Route.MetaArgs) {
-  return [{ title: `Edit ${params.name ?? "instance type"} · kmc` }];
+  return [{ title: pageTitle(`Edit ${params.name ?? "instance type"}`) }];
 }
 
 export const loader = tracedLoader(async ({ params }: Route.LoaderArgs) => {

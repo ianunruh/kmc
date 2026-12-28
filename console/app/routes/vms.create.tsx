@@ -18,6 +18,7 @@ import { IconPlus, IconTrash } from "@tabler/icons-react";
 import { useEffect, useMemo } from "react";
 import { redirect, useFetcher, useSearchParams, useSubmit } from "react-router";
 import type { Route } from "./+types/vms.create";
+import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
 import { notifyActionError } from "~/lib/action-feedback";
 
@@ -48,7 +49,7 @@ import { tracedLoader } from "~/lib/request-traces.server";
 const MAX_NETWORK_ATTACHMENTS = 8;
 
 export function meta(_args: Route.MetaArgs) {
-  return [{ title: "Launch VM · kmc" }];
+  return [{ title: pageTitle("Launch VM") }];
 }
 
 export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
@@ -147,7 +148,7 @@ export async function action({ request }: Route.ActionArgs) {
   }
 
   if (sizeMode === "instancetype" && !instanceType)
-    return { error: "Choose an instance type in Customize." };
+    return { error: "Choose an instance type in Resources." };
   if (sizeMode === "instancetype" && instanceType) {
     basePayload.instanceType = instanceType;
   } else {
@@ -334,7 +335,7 @@ export default function CreateVmPage({ loaderData, actionData }: Route.Component
   });
 
   const existing = form.values.diskSource === "existingDataVolume";
-  const manual = !catalog?.hasInstanceTypes || form.values.sizeMode === "manual";
+  const manual = catalog?.hasInstanceTypes === false || form.values.sizeMode === "manual";
   const networkData = networksFetcher.data;
   const volumeData = dataVolumesFetcher.data;
   const availableNetworks =
@@ -374,9 +375,9 @@ export default function CreateVmPage({ loaderData, actionData }: Route.Component
           : !existing && !image
             ? "Choose a boot image or an existing disk."
             : !existing && !diskSize.trim()
-              ? "Enter a disk size in Customize."
+              ? "Enter a disk size in Resources."
               : manual && (!form.values.memory.trim() || !form.values.cpuCores)
-                ? "Check CPU and memory in Customize."
+                ? "Check CPU and memory in Resources."
                 : form.values.extraDisks.some((d) => !d.size.trim())
                   ? "Set a size for each additional disk in Customize."
                   : undefined);
@@ -548,6 +549,7 @@ export default function CreateVmPage({ loaderData, actionData }: Route.Component
   const extraCount = form.values.extraDisks.length;
   return (
     <LaunchPage
+      maxWidth="78rem"
       title={plural ? "Launch virtual machines" : "Launch virtual machine"}
       description="Start with an image or reuse a disk from another VM."
       onSubmit={onSubmit}
@@ -592,23 +594,46 @@ export default function CreateVmPage({ loaderData, actionData }: Route.Component
         ],
         ["Startup", form.values.start ? "Start automatically" : "Leave stopped"],
       ]}
+      resources={
+        <>
+          {manual ? (
+            <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+              <NumberInput
+                label="CPU cores"
+                required
+                min={1}
+                max={64}
+                allowDecimal={false}
+                {...form.getInputProps("cpuCores")}
+              />
+              <TextInput
+                label="Memory"
+                required
+                placeholder="4Gi"
+                {...form.getInputProps("memory")}
+              />
+            </SimpleGrid>
+          ) : (
+            <MachineSize settings={settings} />
+          )}
+          {!existing && <RootDisk settings={settings} />}
+          {catalog?.hasInstanceTypes && (
+            <Switch
+              label="Specify CPU and memory manually"
+              checked={manual}
+              onChange={(e) =>
+                form.setFieldValue(
+                  "sizeMode",
+                  e.currentTarget.checked ? "manual" : "instancetype",
+                )
+              }
+            />
+          )}
+        </>
+      }
+      customizeDescription="VM count, additional disks, networking, and startup"
       customize={
         <>
-          <Placement
-            settings={settings}
-            onChange={(changed) => {
-              form.setFieldValue("networks", null);
-              form.setFieldValue("existingDataVolume", "");
-              if (changed) {
-                form.setFieldValue("image", "");
-                form.setFieldValue("sizeMode", "instancetype");
-                form.setFieldValue(
-                  "extraDisks",
-                  form.values.extraDisks.map((d) => ({ ...d, storageClass: "" })),
-                );
-              }
-            }}
-          />
           <NumberInput
             label="Number of VMs"
             disabled={existing}
@@ -640,40 +665,6 @@ export default function CreateVmPage({ loaderData, actionData }: Route.Component
             </Text>
           ) : null}
 
-          <Divider />
-          {catalog?.hasInstanceTypes && (
-            <Switch
-              label="Specify CPU and memory manually"
-              checked={manual}
-              onChange={(e) =>
-                form.setFieldValue(
-                  "sizeMode",
-                  e.currentTarget.checked ? "manual" : "instancetype",
-                )
-              }
-            />
-          )}
-          {manual ? (
-            <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
-              <NumberInput
-                label="CPU cores"
-                required
-                min={1}
-                max={64}
-                allowDecimal={false}
-                {...form.getInputProps("cpuCores")}
-              />
-              <TextInput
-                label="Memory"
-                required
-                placeholder="4Gi"
-                {...form.getInputProps("memory")}
-              />
-            </SimpleGrid>
-          ) : (
-            <MachineSize settings={settings} />
-          )}
-          {!existing && <RootDisk settings={settings} />}
           <Divider />
           <Stack gap="sm">
             <Text fw={600} size="sm">
@@ -921,6 +912,21 @@ export default function CreateVmPage({ loaderData, actionData }: Route.Component
         onChange={(v) => form.setFieldValue("name", v)}
         error={form.errors.name}
         plural={plural}
+      />
+      <Placement
+        settings={settings}
+        onChange={(changed) => {
+          form.setFieldValue("networks", null);
+          form.setFieldValue("existingDataVolume", "");
+          if (changed) {
+            form.setFieldValue("image", "");
+            form.setFieldValue("sizeMode", "instancetype");
+            form.setFieldValue(
+              "extraDisks",
+              form.values.extraDisks.map((d) => ({ ...d, storageClass: "" })),
+            );
+          }
+        }}
       />
       <div>
         <Text size="sm" fw={500} mb={6}>

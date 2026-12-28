@@ -18,11 +18,13 @@ import {
 import { useMemo, useState } from "react";
 import { Link, useFetcher, useRouteLoaderData } from "react-router";
 import type { Route } from "./+types/dev-boxes._index";
+import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
 import { StatusBadge } from "~/ui/status-badge";
 import {
   ConfirmDeleteModal,
   ConsolePaper,
+  ClusterFilter,
   FilterBar,
   PageHeader,
   ResourceLink,
@@ -38,23 +40,20 @@ import {
   vmTabPath,
   vmTerminalPath,
 } from "~/lib/format";
-import { clusterFromRequest } from "~/lib/search-params";
 import { matchesQuery, useListFilters } from "~/lib/use-list-filters";
 import { deleteDevBox, listDevBoxes } from "~/devboxes/devboxes.server";
 import { DEVBOX_TEMPLATES, type DevBoxTemplateId } from "~/devboxes/options";
 import { useRefresh } from "~/lib/refresh";
 import { useFetcherResult } from "~/lib/use-fetcher-result";
-import { tracedLoader } from "~/lib/request-traces.server";
+import { resourceListLoader } from "~/lib/resource-list.server";
 import type { RootLoaderData } from "~/root";
 import type { VmSummary } from "~/lib/types";
 
 export function meta(_args: Route.MetaArgs) {
-  return [{ title: "Dev Boxes · kmc" }];
+  return [{ title: pageTitle("Dev Boxes") }];
 }
 
-export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
-  return listDevBoxes(clusterFromRequest(request));
-});
+export const loader = resourceListLoader(listDevBoxes);
 
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
@@ -124,7 +123,6 @@ export default function DevBoxesPage({ loaderData }: Route.ComponentProps) {
 
   const filtered = useMemo(() => {
     return items.filter((vm) => {
-      if (filters.cluster && vm.cluster !== filters.cluster) return false;
       if (filters.namespace && vm.namespace !== filters.namespace) return false;
       if (filters.status && vm.status !== filters.status) return false;
       if (filters.template && vm.template !== filters.template) return false;
@@ -141,15 +139,7 @@ export default function DevBoxesPage({ loaderData }: Route.ComponentProps) {
         vm.codexNetwork && "codex",
       ]);
     });
-  }, [
-    items,
-    filters.cluster,
-    filters.namespace,
-    filters.status,
-    filters.template,
-    ownerFilter,
-    qDraft,
-  ]);
+  }, [items, filters.namespace, filters.status, filters.template, ownerFilter, qDraft]);
 
   useFetcherResult(fetcher, (data) => {
     if (data.error) {
@@ -194,14 +184,7 @@ export default function DevBoxesPage({ loaderData }: Route.ComponentProps) {
             onChange={(e) => setQ(e.currentTarget.value)}
             style={{ flex: 1, minWidth: 200 }}
           />
-          <Select
-            placeholder="Cluster"
-            clearable
-            data={clusters.map((c) => c.id)}
-            value={filters.cluster}
-            onChange={(v) => setFilter("cluster", v)}
-            w={180}
-          />
+          <ClusterFilter {...loaderData.clusterFilter} />
           <Select
             placeholder="Namespace"
             clearable

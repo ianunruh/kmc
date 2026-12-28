@@ -16,6 +16,7 @@ import { IconDotsVertical, IconPlus, IconSearch, IconTrash } from "@tabler/icons
 import { useMemo, useState } from "react";
 import { Link, useFetcher } from "react-router";
 import type { Route } from "./+types/http-routes._index";
+import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
 import {
   BulkActionBar,
@@ -23,6 +24,7 @@ import {
   ConfirmDeleteModal,
   ConsolePaper,
   CopyButton,
+  ClusterFilter,
   FilterBar,
   PageHeader,
   ResourceLink,
@@ -50,22 +52,19 @@ import {
   httpRoutesListPath,
   vmPath,
 } from "~/lib/format";
-import { clusterFromRequest } from "~/lib/search-params";
 import { matchesQuery, useListFilters } from "~/lib/use-list-filters";
 import { deleteHttpRoute, listHttpRoutes } from "~/httproutes/httproutes.server";
 import { useRefresh } from "~/lib/refresh";
 import type { BulkActionResult, HttpRouteSummary } from "~/lib/types";
 import { resourceKey, useRowSelection } from "~/lib/use-row-selection";
 import { useFetcherResult } from "~/lib/use-fetcher-result";
-import { tracedLoader } from "~/lib/request-traces.server";
+import { resourceListLoader } from "~/lib/resource-list.server";
 
 export function meta(_args: Route.MetaArgs) {
-  return [{ title: "HTTP Routes · kmc" }];
+  return [{ title: pageTitle("HTTP Routes") }];
 }
 
-export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
-  return listHttpRoutes(clusterFromRequest(request));
-});
+export const loader = resourceListLoader(listHttpRoutes);
 
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
@@ -137,7 +136,6 @@ export default function HttpRoutesPage({ loaderData }: Route.ComponentProps) {
 
   const filtered = useMemo(() => {
     return items.filter((route) => {
-      if (filters.cluster && route.cluster !== filters.cluster) return false;
       if (filters.namespace && route.namespace !== filters.namespace) return false;
       return matchesQuery(qDraft, [
         route.name,
@@ -150,7 +148,7 @@ export default function HttpRoutesPage({ loaderData }: Route.ComponentProps) {
         route.address,
       ]);
     });
-  }, [items, filters.cluster, filters.namespace, qDraft]);
+  }, [items, filters.namespace, qDraft]);
 
   const visibleKeys = useMemo(() => filtered.map(resourceKey), [filtered]);
   const {
@@ -223,14 +221,7 @@ export default function HttpRoutesPage({ loaderData }: Route.ComponentProps) {
             onChange={(e) => setQ(e.currentTarget.value)}
             style={{ flex: 1, minWidth: 200 }}
           />
-          <Select
-            placeholder="Cluster"
-            clearable
-            data={clusters.map((c) => c.id)}
-            value={filters.cluster}
-            onChange={(v) => setFilter("cluster", v)}
-            w={180}
-          />
+          <ClusterFilter {...loaderData.clusterFilter} />
           <Select
             placeholder="Namespace"
             clearable

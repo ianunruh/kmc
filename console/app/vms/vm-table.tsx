@@ -45,7 +45,6 @@ import {
   canStart,
   canStop,
   canUnpause,
-  dataVolumePath,
   formatAge,
   instanceTypePath,
   sizeLabel,
@@ -353,13 +352,12 @@ export function VmTable({ vms }: { vms: VmSummary[] }) {
                     Select all
                   </label>
                 </Table.Th>
+                <Table.Th>Status</Table.Th>
                 <Table.Th>Cluster</Table.Th>
                 <Table.Th>Namespace</Table.Th>
                 <Table.Th>Owner</Table.Th>
-                <Table.Th>Status</Table.Th>
                 <Table.Th>IPv4</Table.Th>
                 <Table.Th>Instance type</Table.Th>
-                <Table.Th>Disk</Table.Th>
                 <Table.Th>Age</Table.Th>
                 <Table.Th w={48} />
               </Table.Tr>
@@ -388,6 +386,31 @@ export function VmTable({ vms }: { vms: VmSummary[] }) {
                           {vm.message}
                         </ClampedText>
                       )}
+                    </Table.Td>
+                    <Table.Td className="kmc-vm-state">
+                      <Group gap={6} wrap="nowrap">
+                        <ResourceLink
+                          to={vmsListPath({
+                            cluster: vm.cluster,
+                            status: vm.status,
+                          })}
+                          underline="never"
+                        >
+                          <StatusBadge status={vm.status} />
+                        </ResourceLink>
+                        {vm.restartRequired && (
+                          <Tooltip
+                            label={
+                              vm.restartRequiredMessage?.trim() ||
+                              "LiveUpdate change needs a guest reboot"
+                            }
+                          >
+                            <Badge size="xs" variant="light" color="orange">
+                              restart
+                            </Badge>
+                          </Tooltip>
+                        )}
+                      </Group>
                     </Table.Td>
                     <Table.Td data-label="Cluster">
                       <ResourceLink to={vmsListPath({ cluster: vm.cluster })} dimmed>
@@ -421,31 +444,6 @@ export function VmTable({ vms }: { vms: VmSummary[] }) {
                           —
                         </Text>
                       )}
-                    </Table.Td>
-                    <Table.Td className="kmc-vm-state">
-                      <Group gap={6} wrap="nowrap">
-                        <ResourceLink
-                          to={vmsListPath({
-                            cluster: vm.cluster,
-                            status: vm.status,
-                          })}
-                          underline="never"
-                        >
-                          <StatusBadge status={vm.status} />
-                        </ResourceLink>
-                        {vm.restartRequired && (
-                          <Tooltip
-                            label={
-                              vm.restartRequiredMessage?.trim() ||
-                              "LiveUpdate change needs a guest reboot"
-                            }
-                          >
-                            <Badge size="xs" variant="light" color="orange">
-                              restart
-                            </Badge>
-                          </Tooltip>
-                        )}
-                      </Group>
                     </Table.Td>
                     <Table.Td data-label="IPv4">
                       <Stack gap={2}>
@@ -502,24 +500,6 @@ export function VmTable({ vms }: { vms: VmSummary[] }) {
                           {sizeLabel(vm)}
                         </Text>
                       </Stack>
-                    </Table.Td>
-                    <Table.Td data-label="Disk">
-                      {vm.disk && vm.diskDataVolume ? (
-                        <ResourceLink
-                          to={dataVolumePath({
-                            cluster: vm.cluster,
-                            namespace: vm.namespace,
-                            name: vm.diskDataVolume,
-                          })}
-                          dimmed
-                        >
-                          {vm.disk}
-                        </ResourceLink>
-                      ) : (
-                        <Text size="sm" c="dimmed">
-                          {vm.disk ?? "—"}
-                        </Text>
-                      )}
                     </Table.Td>
                     <Table.Td data-label="Age">
                       <Tooltip label={vm.age || "unknown"}>

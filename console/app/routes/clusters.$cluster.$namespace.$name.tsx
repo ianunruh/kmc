@@ -2,6 +2,7 @@ import { Alert, Anchor, Group, Stack, Title } from "@mantine/core";
 import { IconArrowLeft } from "@tabler/icons-react";
 import { Link, Outlet } from "react-router";
 import type { Route } from "./+types/clusters.$cluster.$namespace.$name";
+import { pageTitle } from "~/lib/brand";
 import { StatusBadge } from "~/ui/status-badge";
 import { DetailTabs, ResourceIdentity, ResourceLink } from "~/ui";
 import { detailTabPath, kubeClusterPath, kubeClustersListPath } from "~/lib/format";
@@ -9,7 +10,7 @@ import { getKubeCluster } from "~/clusters/clusters.server";
 import { tracedLoader } from "~/lib/request-traces.server";
 
 export function meta({ params }: Route.MetaArgs) {
-  return [{ title: `${params.name ?? "Cluster"} · kmc` }];
+  return [{ title: pageTitle(params.name ?? "Cluster") }];
 }
 
 export const loader = tracedLoader(async ({ params }: Route.LoaderArgs) => {

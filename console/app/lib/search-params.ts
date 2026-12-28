@@ -41,6 +41,9 @@ export function patchSearchParams(
   return next;
 }
 
+/** Explicit opt-out of the resource list default, including in shared links. */
+export const ALL_CLUSTERS = "*";
+
 /** Read cluster filter from a request URL (loaders). */
 export function clusterFromRequest(request: Request): string | undefined {
   const url = new URL(request.url);

@@ -13,6 +13,7 @@ import { useForm } from "@mantine/form";
 import { useEffect, useMemo } from "react";
 import { Link, redirect, useFetcher, useNavigation, useSubmit } from "react-router";
 import type { Route } from "./+types/vpcs.create";
+import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
 import { notifyActionError } from "~/lib/action-feedback";
 import { FormActions, FormSection, PageHeader } from "~/ui";
@@ -26,7 +27,7 @@ import type { ClusterCatalog, CreateVpcRequest } from "~/lib/types";
 import { tracedLoader } from "~/lib/request-traces.server";
 
 export function meta(_args: Route.MetaArgs) {
-  return [{ title: "Create VPC · kmc" }];
+  return [{ title: pageTitle("Create VPC") }];
 }
 
 export const loader = tracedLoader(async () => {

@@ -12,6 +12,7 @@ import { useForm } from "@mantine/form";
 import { useEffect, useMemo } from "react";
 import { Link, redirect, useFetcher, useNavigation, useSubmit } from "react-router";
 import type { Route } from "./+types/http-routes.create";
+import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
 import { notifyActionError } from "~/lib/action-feedback";
 import { FormActions, FormSection, PageHeader } from "~/ui";
@@ -55,7 +56,7 @@ type GatewaysFetcherData = { gateways: GatewayOption[] };
 const PATH_TYPES: HttpRoutePathType[] = ["PathPrefix", "Exact", "RegularExpression"];
 
 export function meta(_args: Route.MetaArgs) {
-  return [{ title: "Create HTTP Route · kmc" }];
+  return [{ title: pageTitle("Create HTTP Route") }];
 }
 
 export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {

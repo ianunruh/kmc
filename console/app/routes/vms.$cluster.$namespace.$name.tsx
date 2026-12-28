@@ -34,6 +34,7 @@ import {
 import { useState } from "react";
 import { Link, Outlet, useFetcher, useNavigate } from "react-router";
 import type { Route } from "./+types/vms.$cluster.$namespace.$name";
+import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
 import { StatusBadge } from "~/ui/status-badge";
 import {
@@ -85,7 +86,7 @@ import { intentSuccessLabel, type VmDetailActionResult } from "~/vms/vm-detail-s
 import { tracedLoader } from "~/lib/request-traces.server";
 
 export function meta({ params }: Route.MetaArgs) {
-  return [{ title: `${params.name ?? "VM"} · kmc` }];
+  return [{ title: pageTitle(params.name ?? "VM") }];
 }
 
 export const loader = tracedLoader(async ({ params }: Route.LoaderArgs) => {

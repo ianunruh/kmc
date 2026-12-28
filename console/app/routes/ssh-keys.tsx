@@ -17,6 +17,7 @@ import { IconKey, IconPlus, IconTrash } from "@tabler/icons-react";
 import { useMemo, useState } from "react";
 import { Link, useFetcher, useRevalidator } from "react-router";
 import type { Route } from "./+types/ssh-keys";
+import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
 import {
   notifyActionError,
@@ -53,7 +54,7 @@ import {
 import { tracedLoader } from "~/lib/request-traces.server";
 
 export function meta(_args: Route.MetaArgs) {
-  return [{ title: "SSH Keys · kmc" }];
+  return [{ title: pageTitle("SSH Keys") }];
 }
 
 export const loader = tracedLoader(async (_args: Route.LoaderArgs) => {

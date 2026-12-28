@@ -3,6 +3,7 @@ import { IconArrowLeft, IconPlugConnected, IconRefresh } from "@tabler/icons-rea
 import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
 import { Link } from "react-router";
 import type { Route } from "./+types/vms.$cluster.$namespace.$name.terminal";
+import { pageTitle } from "~/lib/brand";
 import { canOpenConsole, vmConsolePath, vmPath } from "~/lib/format";
 import { StatusBadge } from "~/ui/status-badge";
 import { getVm } from "~/vms/vms.server";
@@ -24,7 +25,7 @@ type SshConsoleModule = {
 };
 
 export function meta({ params }: Route.MetaArgs) {
-  return [{ title: `Terminal · ${params.name ?? "VM"} · kmc` }];
+  return [{ title: pageTitle(`Terminal · ${params.name ?? "VM"}`) }];
 }
 
 export const loader = tracedLoader(async ({ params }: Route.LoaderArgs) => {

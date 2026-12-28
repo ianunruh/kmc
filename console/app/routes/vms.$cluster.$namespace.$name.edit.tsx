@@ -14,6 +14,7 @@ import { useForm } from "@mantine/form";
 import { useEffect, useMemo, type ReactNode } from "react";
 import { Link, redirect, useNavigation, useSubmit } from "react-router";
 import type { Route } from "./+types/vms.$cluster.$namespace.$name.edit";
+import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
 import { FormActions, FormSection, PageHeader, StatusBadge } from "~/ui";
 import { notifyActionError } from "~/lib/action-feedback";
@@ -34,7 +35,7 @@ import { getVm, updateVm } from "~/vms/vms.server";
 import { tracedLoader } from "~/lib/request-traces.server";
 
 export function meta({ params }: Route.MetaArgs) {
-  return [{ title: `Edit ${params.name ?? "VM"} · kmc` }];
+  return [{ title: pageTitle(`Edit ${params.name ?? "VM"}`) }];
 }
 
 export const loader = tracedLoader(async ({ params }: Route.LoaderArgs) => {

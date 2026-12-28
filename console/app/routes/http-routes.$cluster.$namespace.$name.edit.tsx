@@ -3,6 +3,7 @@ import { useForm } from "@mantine/form";
 import { useEffect, useMemo } from "react";
 import { Link, redirect, useFetcher, useNavigation, useSubmit } from "react-router";
 import type { Route } from "./+types/http-routes.$cluster.$namespace.$name.edit";
+import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
 import { notifyActionError } from "~/lib/action-feedback";
 import { FormActions, FormSection, PageHeader } from "~/ui";
@@ -40,7 +41,7 @@ type VmsFetcherData = { vms: VmOption[] };
 const PATH_TYPES: HttpRoutePathType[] = ["PathPrefix", "Exact", "RegularExpression"];
 
 export function meta({ params }: Route.MetaArgs) {
-  return [{ title: `Edit ${params.name ?? "HTTP Route"} · kmc` }];
+  return [{ title: pageTitle(`Edit ${params.name ?? "HTTP Route"}`) }];
 }
 
 export const loader = tracedLoader(async ({ params }: Route.LoaderArgs) => {

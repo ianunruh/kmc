@@ -2,6 +2,7 @@ import { Alert, Anchor, Badge, Group, Stack, Title } from "@mantine/core";
 import { IconArrowLeft } from "@tabler/icons-react";
 import { Link, Outlet } from "react-router";
 import type { Route } from "./+types/transit-gateways.$cluster.$name";
+import { pageTitle } from "~/lib/brand";
 import { StatusBadge } from "~/ui/status-badge";
 import { DetailTabs, ResourceIdentity, ResourceLink } from "~/ui";
 import { detailTabPath, transitGatewayPath, transitGatewaysListPath } from "~/lib/format";
@@ -9,7 +10,7 @@ import { getTransitGateway } from "~/transitgateways/transitgateways.server";
 import { tracedLoader } from "~/lib/request-traces.server";
 
 export function meta({ params }: Route.MetaArgs) {
-  return [{ title: `${params.name ?? "Transit gateway"} · kmc` }];
+  return [{ title: pageTitle(params.name ?? "Transit gateway") }];
 }
 
 export const loader = tracedLoader(async ({ params }: Route.LoaderArgs) => {

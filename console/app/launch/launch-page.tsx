@@ -8,9 +8,11 @@ import {
   TextInput,
   Tooltip,
 } from "@mantine/core";
+import { useReducedMotion } from "@mantine/hooks";
 import {
   IconAdjustmentsHorizontal,
   IconChevronDown,
+  IconCpu,
   IconDice,
   IconKey,
   IconPlus,
@@ -59,13 +61,40 @@ export function MachineName({
   );
 }
 
+function LaunchSection({
+  title,
+  icon: Icon,
+  children,
+}: {
+  title: string;
+  icon: typeof IconServer;
+  children: ReactNode;
+}) {
+  return (
+    <ConsolePaper>
+      <Stack gap="sm">
+        <Group gap="xs">
+          <Icon size={18} className="launch-icon" />
+          <Text component="h3" className="kmc-section-title">
+            {title}
+          </Text>
+        </Group>
+        {children}
+      </Stack>
+    </ConsolePaper>
+  );
+}
+
 export function LaunchPage({
   title,
   description,
+  maxWidth = "70rem",
   submitLabel,
   access,
   children,
+  resources,
   customize,
+  customizeDescription = "Placement, compute, storage and more",
   summary,
   after,
   blocker,
@@ -74,10 +103,13 @@ export function LaunchPage({
 }: {
   title: string;
   description: string;
+  maxWidth?: string;
   submitLabel: string;
   access: LaunchKey;
   children: ReactNode;
+  resources?: ReactNode;
   customize: ReactNode;
+  customizeDescription?: string;
   summary: Array<[string, string]>;
   after: string;
   blocker?: string;
@@ -85,12 +117,13 @@ export function LaunchPage({
   onSubmit: FormEventHandler<HTMLFormElement>;
 }) {
   const submitting = useNavigation().state === "submitting";
+  const reducedMotion = useReducedMotion();
   const missing =
     blocker || (!access.label ? "Choose a public key to continue." : undefined);
   const rows = [...summary, ["SSH", access.label || "Choose a key"]];
   if (access.account.login) rows.push(["Owner", "@" + access.account.login]);
   return (
-    <Stack gap="md" className="launch-page">
+    <Stack gap="md" className="launch-page" w="100%" maw={maxWidth}>
       <PageHeader title={title} description={description} />
       {error && (
         <Alert color="red" role="alert">
@@ -109,36 +142,34 @@ export function LaunchPage({
         }}
       >
         <Stack gap="md" miw={0}>
-          <ConsolePaper>
-            <Stack gap="sm">
-              <Group gap="xs">
-                <IconServer size={18} className="launch-icon" />
-                <Text component="h3" className="kmc-section-title">
-                  Basics
-                </Text>
-              </Group>
-              {children}
-            </Stack>
-          </ConsolePaper>
-          <ConsolePaper>
-            <Stack gap="sm">
-              <Group gap="xs">
-                <IconKey size={18} className="launch-icon" />
-                <Text component="h3" className="kmc-section-title">
-                  SSH access
-                </Text>
-              </Group>
-              <SshAccess access={access} />
-            </Stack>
-          </ConsolePaper>
+          <LaunchSection title="Basics" icon={IconServer}>
+            {children}
+          </LaunchSection>
+          {resources && (
+            <LaunchSection title="Resources" icon={IconCpu}>
+              {resources}
+            </LaunchSection>
+          )}
+          <LaunchSection title="SSH access" icon={IconKey}>
+            <SshAccess access={access} />
+          </LaunchSection>
           <ConsolePaper p={0}>
-            <details className="launch-custom">
+            <details
+              className="launch-custom"
+              onToggle={({ currentTarget }) => {
+                if (!currentTarget.open) return;
+                currentTarget.scrollIntoView({
+                  block: "start",
+                  behavior: reducedMotion ? "instant" : "smooth",
+                });
+              }}
+            >
               <summary>
                 <IconAdjustmentsHorizontal size={18} className="launch-icon" />
                 <div>
                   <Text className="kmc-section-title">Customize</Text>
                   <Text size="xs" c="dimmed">
-                    Placement, compute, storage and more
+                    {customizeDescription}
                   </Text>
                 </div>
                 <IconChevronDown size={18} className="launch-chevron" />

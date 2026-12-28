@@ -12,6 +12,7 @@ import { useForm } from "@mantine/form";
 import { useEffect } from "react";
 import { redirect, useSubmit } from "react-router";
 import type { Route } from "./+types/dev-boxes.create";
+import { pageTitle } from "~/lib/brand";
 import { createDevBox } from "~/devboxes/devboxes.server";
 import {
   DEVBOX_TEMPLATES,
@@ -33,7 +34,7 @@ import { Placement, MachineSize, RootDisk, useMachineSettings } from "~/launch/s
 import { GithubSignIn, useLaunchKey } from "~/launch/ssh-access";
 
 export function meta(_args: Route.MetaArgs) {
-  return [{ title: "Create Dev Box · kmc" }];
+  return [{ title: pageTitle("Create Dev Box") }];
 }
 
 export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
@@ -121,7 +122,7 @@ export default function CreateDevBoxPage({
   const { name, template, codex, network, repoUrl } = form.values;
   const access = useLaunchKey(loaderData.access, codex);
   const { cluster, namespace, instanceType, diskSize, storageClass } = settings;
-  const canKcloud = loaderData.kcloud.includes(cluster);
+  const canKCloud = loaderData.kcloud.includes(cluster);
   const personal = codex && network === "personal";
   const needsLogin = codex && !loaderData.access.verified;
   const selected =
@@ -130,7 +131,7 @@ export default function CreateDevBoxPage({
     settings.issue ??
     (needsLogin
       ? "Sign in or choose Standard to continue."
-      : codex && !personal && !canKcloud
+      : codex && !personal && !canKCloud
         ? "Choose My Tailscale or a cluster with a KCloud SSH pool."
         : !instanceType
           ? "This cluster has no instance types. Choose another cluster in Customize."

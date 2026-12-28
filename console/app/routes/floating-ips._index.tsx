@@ -24,12 +24,14 @@ import {
 import { useMemo, useRef, useState } from "react";
 import { Link, useFetcher, useSearchParams } from "react-router";
 import type { Route } from "./+types/floating-ips._index";
+import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
 import {
   BulkActionBar,
   ConfirmActionModal,
   ConsolePaper,
   CopyButton,
+  ClusterFilter,
   FilterBar,
   PageHeader,
   ResourceLink,
@@ -56,11 +58,7 @@ import {
   vmPath,
   vpcPath,
 } from "~/lib/format";
-import {
-  clusterFromRequest,
-  getSearchParam,
-  patchSearchParams,
-} from "~/lib/search-params";
+import { getSearchParam, patchSearchParams } from "~/lib/search-params";
 import { matchesQuery, useListFilters } from "~/lib/use-list-filters";
 import { useRowSelection } from "~/lib/use-row-selection";
 import {
@@ -71,10 +69,10 @@ import {
 import { useRefresh } from "~/lib/refresh";
 import type { BulkActionResult, BulkActionSummary, FloatingIpSummary } from "~/lib/types";
 import { useFetcherResult } from "~/lib/use-fetcher-result";
-import { tracedLoader } from "~/lib/request-traces.server";
+import { resourceListLoader } from "~/lib/resource-list.server";
 
 export function meta(_args: Route.MetaArgs) {
-  return [{ title: "Floating IPs · kmc" }];
+  return [{ title: pageTitle("Floating IPs") }];
 }
 
 function floatingIpKey(f: {
@@ -99,9 +97,7 @@ function mergeClientSkipped(
   };
 }
 
-export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
-  return listFloatingIps(clusterFromRequest(request));
-});
+export const loader = resourceListLoader(listFloatingIps);
 
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
@@ -211,7 +207,6 @@ export default function FloatingIpsPage({ loaderData }: Route.ComponentProps) {
 
   const filtered = useMemo(() => {
     return items.filter((f) => {
-      if (filters.cluster && f.cluster !== filters.cluster) return false;
       if (filters.namespace && f.namespace !== filters.namespace) return false;
       if (vpcFilter && f.vpcName !== vpcFilter) return false;
       if (stateFilter === "associated" || stateFilter === "held") {
@@ -229,7 +224,7 @@ export default function FloatingIpsPage({ loaderData }: Route.ComponentProps) {
         f.state,
       ]);
     });
-  }, [items, filters.cluster, filters.namespace, vpcFilter, stateFilter, qDraft]);
+  }, [items, filters.namespace, vpcFilter, stateFilter, qDraft]);
 
   const visibleKeys = useMemo(() => filtered.map(floatingIpKey), [filtered]);
   const {
@@ -341,14 +336,7 @@ export default function FloatingIpsPage({ loaderData }: Route.ComponentProps) {
             onChange={(e) => setQ(e.currentTarget.value)}
             style={{ flex: 1, minWidth: 200 }}
           />
-          <Select
-            placeholder="Cluster"
-            clearable
-            data={clusters.map((c) => c.id)}
-            value={filters.cluster}
-            onChange={(v) => setFilter("cluster", v)}
-            w={160}
-          />
+          <ClusterFilter {...loaderData.clusterFilter} />
           <Select
             placeholder="Namespace"
             clearable

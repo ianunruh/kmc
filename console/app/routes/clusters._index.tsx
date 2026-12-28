@@ -2,9 +2,11 @@ import { Alert, Select, Stack, Text, TextInput, Tooltip } from "@mantine/core";
 import { IconSearch } from "@tabler/icons-react";
 import { useMemo } from "react";
 import type { Route } from "./+types/clusters._index";
+import { pageTitle } from "~/lib/brand";
 import { StatusBadge } from "~/ui/status-badge";
 import {
   ConsolePaper,
+  ClusterFilter,
   FilterBar,
   PageHeader,
   ResourceLink,
@@ -17,18 +19,15 @@ import {
   kubeClusterPath,
   kubeClustersListPath,
 } from "~/lib/format";
-import { clusterFromRequest } from "~/lib/search-params";
 import { matchesQuery, useListFilters } from "~/lib/use-list-filters";
 import { listKubeClusters } from "~/clusters/clusters.server";
-import { tracedLoader } from "~/lib/request-traces.server";
+import { resourceListLoader } from "~/lib/resource-list.server";
 
 export function meta(_args: Route.MetaArgs) {
-  return [{ title: "Clusters · kmc" }];
+  return [{ title: pageTitle("Clusters") }];
 }
 
-export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
-  return listKubeClusters(clusterFromRequest(request));
-});
+export const loader = resourceListLoader(listKubeClusters);
 
 export default function ClustersPage({ loaderData }: Route.ComponentProps) {
   const { items, clusters } = loaderData;
@@ -46,7 +45,6 @@ export default function ClustersPage({ loaderData }: Route.ComponentProps) {
 
   const filtered = useMemo(() => {
     return items.filter((c) => {
-      if (filters.cluster && c.cluster !== filters.cluster) return false;
       if (filters.namespace && c.namespace !== filters.namespace) return false;
       if (filters.status && c.status !== filters.status) return false;
       return matchesQuery(qDraft, [
@@ -59,7 +57,7 @@ export default function ClustersPage({ loaderData }: Route.ComponentProps) {
         c.endpoint,
       ]);
     });
-  }, [items, filters.cluster, filters.namespace, filters.status, qDraft]);
+  }, [items, filters.namespace, filters.status, qDraft]);
 
   const unreachable = clusters.filter((c) => !c.reachable);
 
@@ -85,14 +83,7 @@ export default function ClustersPage({ loaderData }: Route.ComponentProps) {
             onChange={(e) => setQ(e.currentTarget.value)}
             style={{ flex: 1, minWidth: 200 }}
           />
-          <Select
-            placeholder="Cluster"
-            clearable
-            data={clusters.map((c) => c.id)}
-            value={filters.cluster}
-            onChange={(v) => setFilter("cluster", v)}
-            w={180}
-          />
+          <ClusterFilter {...loaderData.clusterFilter} />
           <Select
             placeholder="Namespace"
             clearable

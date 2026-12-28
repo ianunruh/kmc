@@ -20,6 +20,7 @@ import {
 import { useMemo, useState } from "react";
 import { Link, useFetcher } from "react-router";
 import type { Route } from "./+types/images._index";
+import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
 import { StatusBadge } from "~/ui/status-badge";
 import {
@@ -28,6 +29,7 @@ import {
   ConfirmBulkDeleteModal,
   ConfirmDeleteModal,
   ConsolePaper,
+  ClusterFilter,
   FilterBar,
   PageHeader,
   ResourceLink,
@@ -53,22 +55,19 @@ import {
   imagesListPath,
   vmCreateFromImagePath,
 } from "~/lib/format";
-import { clusterFromRequest } from "~/lib/search-params";
 import { matchesQuery, useListFilters } from "~/lib/use-list-filters";
 import { deleteImage, listImages } from "~/images/images.server";
 import { useRefresh } from "~/lib/refresh";
 import type { BulkActionResult, ImageSummary } from "~/lib/types";
 import { clusterResourceKey, useRowSelection } from "~/lib/use-row-selection";
 import { useFetcherResult } from "~/lib/use-fetcher-result";
-import { tracedLoader } from "~/lib/request-traces.server";
+import { resourceListLoader } from "~/lib/resource-list.server";
 
 export function meta(_args: Route.MetaArgs) {
-  return [{ title: "Images · kmc" }];
+  return [{ title: pageTitle("Images") }];
 }
 
-export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
-  return listImages(clusterFromRequest(request));
-});
+export const loader = resourceListLoader(listImages);
 
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
@@ -123,7 +122,6 @@ export default function ImagesPage({ loaderData }: Route.ComponentProps) {
 
   const filtered = useMemo(() => {
     return items.filter((img) => {
-      if (filters.cluster && img.cluster !== filters.cluster) return false;
       if (filters.phase && img.phase !== filters.phase) return false;
       return matchesQuery(qDraft, [
         img.name,
@@ -135,7 +133,7 @@ export default function ImagesPage({ loaderData }: Route.ComponentProps) {
         img.storageClass,
       ]);
     });
-  }, [items, filters.cluster, filters.phase, qDraft]);
+  }, [items, filters.phase, qDraft]);
 
   const visibleKeys = useMemo(() => filtered.map(clusterResourceKey), [filtered]);
   const {
@@ -215,14 +213,7 @@ export default function ImagesPage({ loaderData }: Route.ComponentProps) {
             onChange={(e) => setQ(e.currentTarget.value)}
             style={{ flex: 1, minWidth: 200 }}
           />
-          <Select
-            placeholder="Cluster"
-            clearable
-            data={clusters.map((c) => c.id)}
-            value={filters.cluster}
-            onChange={(v) => setFilter("cluster", v)}
-            w={180}
-          />
+          <ClusterFilter {...loaderData.clusterFilter} />
           <Select
             placeholder="Phase"
             clearable

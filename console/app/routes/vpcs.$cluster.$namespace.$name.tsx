@@ -3,6 +3,7 @@ import { IconArrowLeft, IconPencil, IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
 import { Link, Outlet, redirect, useFetcher } from "react-router";
 import type { Route } from "./+types/vpcs.$cluster.$namespace.$name";
+import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
 import { ConfirmDeleteModal, DetailTabs, ResourceIdentity } from "~/ui";
 import { notifyActionError, notifyActionSuccess } from "~/lib/action-feedback";
@@ -21,7 +22,7 @@ import { attachRouterVpc, listRoutersForVpcAttach } from "~/vpcs/routers.server"
 import { tracedLoader } from "~/lib/request-traces.server";
 
 export function meta({ params }: Route.MetaArgs) {
-  return [{ title: `${params.name ?? "VPC"} · kmc` }];
+  return [{ title: pageTitle(params.name ?? "VPC") }];
 }
 
 export const loader = tracedLoader(async ({ params }: Route.LoaderArgs) => {

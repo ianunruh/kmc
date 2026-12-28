@@ -14,13 +14,26 @@
   font-weight: 750;
   letter-spacing: -0.055em;
   line-height: 1;
+  white-space: nowrap;
   color: var(--mantine-color-white);
+}
+
+.kmc-header .kmc-brand {
+  font-size: 16px;
+  letter-spacing: -0.035em;
+  gap: 7px;
+}
+
+.kmc-header .kmc-brand img {
+  width: 25px;
+  height: 25px;
 }
 
 .kmc-brand-area {
   height: 100%;
   width: var(--app-shell-navbar-width);
-  padding-inline: 22px 12px;
+  padding-inline: 16px 10px;
+  gap: 6px;
   border-right: 1px solid var(--kmc-border);
 }
 
@@ -238,14 +251,24 @@
   }
 }
 
-@media (max-width: 22em) {
-  .kmc-header .kmc-brand span {
+@media (max-width: 30em) {
+  .kmc-refresh-switch .mantine-Switch-label {
+    display: none;
+  }
+}
+
+@media (max-width: 26em) {
+  .kmc-header .kmc-brand {
+    font-size: 15px;
+  }
+
+  .kmc-account .mantine-Button-section {
     display: none;
   }
 }
 
 @media (max-width: 23.5em) {
-  .kmc-account .mantine-Button-section {
+  .kmc-header .kmc-brand span {
     display: none;
   }
 }

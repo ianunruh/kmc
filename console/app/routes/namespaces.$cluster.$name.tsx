@@ -3,6 +3,7 @@ import { IconArrowLeft, IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
 import { Link, Outlet, redirect, useFetcher } from "react-router";
 import type { Route } from "./+types/namespaces.$cluster.$name";
+import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
 import { ConfirmDeleteModal, DetailTabs, ResourceIdentity } from "~/ui";
 import { notifyActionError } from "~/lib/action-feedback";
@@ -13,7 +14,7 @@ import { useFetcherResult } from "~/lib/use-fetcher-result";
 import { tracedLoader } from "~/lib/request-traces.server";
 
 export function meta({ params }: Route.MetaArgs) {
-  return [{ title: `${params.name ?? "Namespace"} · kmc` }];
+  return [{ title: pageTitle(params.name ?? "Namespace") }];
 }
 
 export const loader = tracedLoader(async ({ params }: Route.LoaderArgs) => {

@@ -14,6 +14,7 @@ import type {
   DetachVmDiskRequest,
   DetachVmDiskResult,
   UpdateVmRequest,
+  VmCondition,
   VmDetail,
   VmDiskSourceMode,
   VmGuestAgentInfo,
@@ -80,6 +81,7 @@ import {
   type VpcCr,
 } from "~/lib/k8s/networking-cr.server";
 import { listFloatingIps } from "~/vpcs/vpcs.server";
+import { vmDisplayConditions } from "./conditions";
 import {
   bindAllocationsToNetworks,
   buildVirtualMachineManifest,
@@ -174,13 +176,7 @@ interface KubeVm {
     printableStatus?: string;
     ready?: boolean;
     created?: boolean;
-    conditions?: Array<{
-      type?: string;
-      status?: string;
-      message?: string;
-      reason?: string;
-      lastTransitionTime?: string;
-    }>;
+    conditions?: Partial<VmCondition>[];
     nodeName?: string;
     instancetypeRef?: { name?: string; kind?: string };
   };
@@ -234,11 +230,12 @@ function mapVm(
   cluster: ClusterId,
   vm: KubeVm,
   instanceTypes?: Map<string, InstanceTypeSize>,
+  conditions = vmDisplayConditions(vm.status),
 ): VmSummary {
   const name = vm.metadata?.name ?? "unknown";
   const namespace = vm.metadata?.namespace ?? "default";
   const status = vm.status?.printableStatus ?? "Unknown";
-  const readyCondition = vm.status?.conditions?.find((c) => c.type === "Ready");
+  const readyCondition = conditions.find((c) => c.type === "Ready");
   const ready =
     vm.status?.ready === true ||
     readyCondition?.status === "True" ||
@@ -298,10 +295,8 @@ function mapVm(
       volumes.find((v) => v.dataVolume?.name)?.dataVolume?.name;
   }
 
-  const notReady = vm.status?.conditions?.find(
-    (c) => c.type === "Ready" && c.status !== "True",
-  );
-  const restartRequiredCond = vm.status?.conditions?.find(
+  const notReady = readyCondition?.status !== "True" ? readyCondition : undefined;
+  const restartRequiredCond = conditions.find(
     (c) => c.type === "RestartRequired" && c.status === "True",
   );
 
@@ -770,7 +765,8 @@ function mapVmDetail(
   guestOsInfo?: GuestOsInfoSubresource | null,
   dvIndex?: Map<string, DataVolumeDiskInfo>,
 ): VmDetail {
-  const summary = mapVm(cluster, vm, instanceTypes);
+  const conditions = vmDisplayConditions(vm.status);
+  const summary = mapVm(cluster, vm, instanceTypes, conditions);
   if (dvIndex) applyRootDiskFromIndex(summary, dvIndex);
   const liveIpv4 = vmi?.status?.interfaces
     ?.flatMap((i) => i.ipAddresses ?? (i.ipAddress ? [i.ipAddress] : []))
@@ -786,13 +782,7 @@ function mapVmDetail(
     architecture: vm.spec?.template?.spec?.architecture,
     labels: vm.metadata?.labels ?? {},
     annotations: vm.metadata?.annotations ?? {},
-    conditions: (vm.status?.conditions ?? []).map((c) => ({
-      type: c.type ?? "Unknown",
-      status: c.status ?? "Unknown",
-      reason: c.reason,
-      message: c.message,
-      lastTransitionTime: c.lastTransitionTime,
-    })),
+    conditions,
     volumes: mapVolumes(vm, dvIndex, vmi),
     networks: mapNetworks(vm, vmi),
     ipv4Address: liveIpv4,

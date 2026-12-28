@@ -53,7 +53,7 @@ export function useMachineSettings(
     : !catalog
       ? "Loading cluster settings…"
       : !namespace
-        ? "No VM namespaces are available. Choose another cluster in Customize."
+        ? "No VM namespaces are available. Choose another cluster."
         : undefined;
   return {
     clusters,

@@ -21,12 +21,14 @@ import {
 import { useMemo, useState } from "react";
 import { Link, useFetcher } from "react-router";
 import type { Route } from "./+types/instancetypes._index";
+import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
 import {
   BulkActionBar,
   ConfirmBulkDeleteModal,
   ConfirmDeleteModal,
   ConsolePaper,
+  ClusterFilter,
   FilterBar,
   PageHeader,
   ResourceLink,
@@ -52,7 +54,6 @@ import {
   instanceTypePath,
   instanceTypesListPath,
 } from "~/lib/format";
-import { clusterFromRequest } from "~/lib/search-params";
 import { matchesQuery, useListFilters } from "~/lib/use-list-filters";
 import {
   deleteClusterInstanceType,
@@ -63,15 +64,13 @@ import { useRefresh } from "~/lib/refresh";
 import type { BulkActionResult, ClusterInstanceTypeSummary } from "~/lib/types";
 import { clusterResourceKey, useRowSelection } from "~/lib/use-row-selection";
 import { useFetcherResult } from "~/lib/use-fetcher-result";
-import { tracedLoader } from "~/lib/request-traces.server";
+import { resourceListLoader } from "~/lib/resource-list.server";
 
 export function meta(_args: Route.MetaArgs) {
-  return [{ title: "Instance Types · kmc" }];
+  return [{ title: pageTitle("Instance Types") }];
 }
 
-export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
-  return listClusterInstanceTypes(clusterFromRequest(request));
-});
+export const loader = resourceListLoader(listClusterInstanceTypes);
 
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
@@ -120,7 +119,7 @@ export default function InstanceTypesPage({ loaderData }: Route.ComponentProps) 
   const { items, clusters } = loaderData;
   const fetcher = useFetcher<ActionResult>();
   const { refreshNow } = useRefresh();
-  const { filters, qDraft, setQ, setFilter } = useListFilters();
+  const { qDraft, setQ } = useListFilters();
   const [classFilter, setClassFilter] = useState<string | null>(null);
   const [sourceFilter, setSourceFilter] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ClusterInstanceTypeSummary | null>(
@@ -140,7 +139,6 @@ export default function InstanceTypesPage({ loaderData }: Route.ComponentProps) 
 
   const filtered = useMemo(() => {
     return items.filter((it) => {
-      if (filters.cluster && it.cluster !== filters.cluster) return false;
       if (classFilter && it.class !== classFilter) return false;
       if (sourceFilter === "builtin" && !it.builtin) return false;
       if (sourceFilter === "custom" && it.builtin) return false;
@@ -156,7 +154,7 @@ export default function InstanceTypesPage({ loaderData }: Route.ComponentProps) 
         it.builtin ? "builtin built-in" : "custom",
       ]);
     });
-  }, [items, filters.cluster, classFilter, sourceFilter, qDraft]);
+  }, [items, classFilter, sourceFilter, qDraft]);
 
   // Only custom (non-builtin) types are bulk-deletable.
   const deletableFiltered = useMemo(
@@ -238,14 +236,7 @@ export default function InstanceTypesPage({ loaderData }: Route.ComponentProps) 
             onChange={(e) => setQ(e.currentTarget.value)}
             style={{ flex: 1, minWidth: 200 }}
           />
-          <Select
-            placeholder="Cluster"
-            clearable
-            data={clusters.map((c) => c.id)}
-            value={filters.cluster}
-            onChange={(v) => setFilter("cluster", v)}
-            w={180}
-          />
+          <ClusterFilter {...loaderData.clusterFilter} />
           {classOptions.length > 0 && (
             <Select
               placeholder="Class"

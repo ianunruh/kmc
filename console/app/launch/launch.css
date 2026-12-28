@@ -1,5 +1,5 @@
 .launch-page {
-  width: min(100%, 70rem);
+  --launch-top: calc(var(--app-shell-header-height, 0px) + 1rem);
   margin-inline: auto;
   padding-bottom: 2rem;
   container-type: inline-size;
@@ -31,6 +31,9 @@
   overflow-wrap: anywhere;
 }
 
+.launch-custom {
+  scroll-margin-top: var(--launch-top);
+}
 .launch-custom summary {
   padding: var(--panel-gutter);
   list-style: none;
@@ -54,7 +57,7 @@
 
 .launch-summary {
   position: sticky;
-  top: calc(var(--app-shell-header-height, 0px) + 1rem);
+  top: var(--launch-top);
   min-width: 0;
 }
 .launch-summary dl {

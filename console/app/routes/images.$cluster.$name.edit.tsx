@@ -3,6 +3,7 @@ import { useForm } from "@mantine/form";
 import { useEffect, useMemo } from "react";
 import { Link, redirect, useNavigation, useSubmit } from "react-router";
 import type { Route } from "./+types/images.$cluster.$name.edit";
+import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
 import { FormActions, FormSection, PageHeader } from "~/ui";
 import { notifyActionError } from "~/lib/action-feedback";
@@ -13,7 +14,7 @@ import { getClusterCatalog } from "~/lib/k8s/catalog.server";
 import { tracedLoader } from "~/lib/request-traces.server";
 
 export function meta({ params }: Route.MetaArgs) {
-  return [{ title: `Edit ${params.name ?? "image"} · kmc` }];
+  return [{ title: pageTitle(`Edit ${params.name ?? "image"}`) }];
 }
 
 export const loader = tracedLoader(async ({ params }: Route.LoaderArgs) => {

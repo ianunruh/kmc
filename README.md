@@ -340,7 +340,7 @@ See [Connect a Dev Box to Codex](docs/devbox-codex.md) for the web setup, GitHub
 - **Cluster instance types** — list, create, detail, edit, delete
 - **Namespaces (projects)** — list, create, detail, delete; optional **ResourceQuota** (`kmc-quota`) for CPU / memory / storage / VM / PVC hard limits with used-vs-capacity visualization on the detail page
 - **Events + YAML** on detail pages
-- **URL-driven list filters** — shareable views
+- **URL-driven list filters** — resource lists default to `prod-sjc1` when configured. Select another cluster or **All clusters** (`?cluster=*`) to share a different view.
 - Cross-links between resources
 - Global auto-refresh + top loading bar
 - Multi-cluster via kubeconfig **or** platform SA + impersonation
@@ -557,7 +557,9 @@ kubectl --context=homelab -n vm-images label pvc ubuntu-server-resolute-amd64-20
 
 ### User SSH keys
 
-Both **Create Dev Box** and **Launch VM** show the selected defaults in a live summary. Open **Customize** for placement, sizing, storage and advanced options. Under **SSH access**, choose a saved key, upload or paste a public key, or select a fingerprint from your signed-in GitHub account. Codex boxes also allow pairing later through **Access**.
+Both **Create Dev Box** and **Launch VM** show the selected defaults in a live summary. On **Launch VM**, choose the cluster and namespace under **Basics**, then set compute and disk options under **Resources**. Open **Customize** for VM count, additional disks, networking, and startup options. On **Create Dev Box**, placement, sizing, and storage are under **Customize**.
+
+Under **SSH access**, choose a saved key, upload or paste a public key, or select a fingerprint from your signed-in GitHub account. Codex boxes also allow pairing later through **Access**.
 
 The GitHub option reads [public SSH keys](https://docs.github.com/en/rest/users/keys#list-public-keys-for-a-user) and checks your account ID and selection again at launch. It needs no repository permissions or GitHub App configuration. It copies one public key to cloud-init. Removing a key from GitHub later does not remove it from existing machines.
 

@@ -1,5 +1,6 @@
 import { Badge, Code, Stack, Table, Text, Title } from "@mantine/core";
 import type { Route } from "./+types/me";
+import { pageTitle } from "~/lib/brand";
 import { toActor } from "~/lib/auth/actor.server";
 import { getRequestSession } from "~/lib/auth/middleware.server";
 import { getAuthMode } from "~/lib/auth/mode.server";
@@ -7,7 +8,7 @@ import { ConsolePaper, PageHeader } from "~/ui";
 import { tracedLoader } from "~/lib/request-traces.server";
 
 export function meta(_args: Route.MetaArgs) {
-  return [{ title: "Identity · kmc" }];
+  return [{ title: pageTitle("Identity") }];
 }
 
 export const loader = tracedLoader(async (_args: Route.LoaderArgs) => {

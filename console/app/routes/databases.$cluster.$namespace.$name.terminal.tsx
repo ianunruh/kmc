@@ -3,6 +3,7 @@ import { IconArrowLeft, IconPlugConnected, IconRefresh } from "@tabler/icons-rea
 import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
 import { Link } from "react-router";
 import type { Route } from "./+types/databases.$cluster.$namespace.$name.terminal";
+import { pageTitle } from "~/lib/brand";
 import { canOpenDatabaseTerminal, databasePath } from "~/lib/format";
 import { StatusBadge } from "~/ui/status-badge";
 import { getDatabase } from "~/databases/databases.server";
@@ -24,7 +25,7 @@ type PsqlConsoleModule = {
 };
 
 export function meta({ params }: Route.MetaArgs) {
-  return [{ title: `psql · ${params.name ?? "Database"} · kmc` }];
+  return [{ title: pageTitle(`psql · ${params.name ?? "Database"}`) }];
 }
 
 export const loader = tracedLoader(async ({ params }: Route.LoaderArgs) => {

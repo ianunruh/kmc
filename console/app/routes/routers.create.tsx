@@ -22,6 +22,7 @@ import {
   useSubmit,
 } from "react-router";
 import type { Route } from "./+types/routers.create";
+import { pageTitle } from "~/lib/brand";
 import { formText, formTexts } from "~/lib/form";
 import { FormActions, FormSection, PageHeader } from "~/ui";
 import { notifyActionError } from "~/lib/action-feedback";
@@ -44,7 +45,7 @@ type AttachableVpc = Awaited<ReturnType<typeof listRouterAttachableVpcs>>[number
 type AttachableFetcherData = { attachable: AttachableVpc[] };
 
 export function meta(_args: Route.MetaArgs) {
-  return [{ title: "Create router · kmc" }];
+  return [{ title: pageTitle("Create router") }];
 }
 
 export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {

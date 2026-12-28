@@ -3,16 +3,16 @@ import { IconPlus, IconSearch } from "@tabler/icons-react";
 import { useMemo } from "react";
 import { Link, useRouteLoaderData } from "react-router";
 import type { Route } from "./+types/vms._index";
+import { CONSOLE_NAME, pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
 import { VmTable } from "~/vms/vm-table";
-import { ConsolePaper, FilterBar, PageHeader } from "~/ui";
+import { ConsolePaper, ClusterFilter, FilterBar, PageHeader } from "~/ui";
 import {
   namespacedKey,
   parseNamespacedBulkTargets,
   runBulkAction,
 } from "~/lib/bulk-action";
 import { actionFailure } from "~/lib/errors";
-import { clusterFromRequest } from "~/lib/search-params";
 import { matchesQuery, useListFilters } from "~/lib/use-list-filters";
 import type { RootLoaderData } from "~/root";
 import {
@@ -25,18 +25,16 @@ import {
   stopVm,
   unpauseVm,
 } from "~/vms/vms.server";
-import { tracedLoader } from "~/lib/request-traces.server";
+import { resourceListLoader } from "~/lib/resource-list.server";
 
 export function meta(_args: Route.MetaArgs) {
   return [
-    { title: "Virtual Machines · kmc" },
-    { name: "description", content: "kcloud management console" },
+    { title: pageTitle("Virtual Machines") },
+    { name: "description", content: CONSOLE_NAME },
   ];
 }
 
-export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
-  return listVms(clusterFromRequest(request));
-});
+export const loader = resourceListLoader(listVms);
 
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
@@ -154,7 +152,6 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 
   const filtered = useMemo(() => {
     return items.filter((vm) => {
-      if (filters.cluster && vm.cluster !== filters.cluster) return false;
       if (filters.namespace && vm.namespace !== filters.namespace) return false;
       if (filters.status && vm.status !== filters.status) return false;
       if (filters.instancetype && vm.instanceType !== filters.instancetype) {
@@ -176,7 +173,6 @@ export default function Home({ loaderData }: Route.ComponentProps) {
     });
   }, [
     items,
-    filters.cluster,
     filters.namespace,
     filters.status,
     filters.instancetype,
@@ -219,15 +215,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             onChange={(e) => setQ(e.currentTarget.value)}
             style={{ flex: 1, minWidth: 200 }}
           />
-          <Select
-            placeholder="Cluster"
-            aria-label="Cluster"
-            clearable
-            data={clusters.map((c) => c.id)}
-            value={filters.cluster}
-            onChange={(v) => setFilter("cluster", v)}
-            w={180}
-          />
+          <ClusterFilter {...loaderData.clusterFilter} />
           <Select
             placeholder="Namespace"
             aria-label="Namespace"

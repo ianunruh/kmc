@@ -12,6 +12,7 @@ import {
   type ShouldRevalidateFunctionArgs,
 } from "react-router";
 import type { Route } from "./+types/fleet";
+import { pageTitle } from "~/lib/brand";
 import { fleet } from "~/fleet/fleet.server";
 import { summarize, tabs, type Cluster } from "~/fleet/model";
 import { Overview, Health } from "~/fleet/overview";
@@ -22,7 +23,7 @@ import { tracedLoader } from "~/lib/request-traces.server";
 import "~/fleet/fleet.css";
 
 export function meta() {
-  return [{ title: "Fleet · kmc" }];
+  return [{ title: pageTitle("Fleet") }];
 }
 export function headers() {
   return { "Cache-Control": "private, no-store" };

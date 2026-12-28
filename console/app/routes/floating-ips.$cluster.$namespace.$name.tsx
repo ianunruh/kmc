@@ -3,6 +3,7 @@ import { IconArrowLeft, IconLink, IconTrash, IconUnlink } from "@tabler/icons-re
 import { useState } from "react";
 import { Link, Outlet, redirect, useFetcher } from "react-router";
 import type { Route } from "./+types/floating-ips.$cluster.$namespace.$name";
+import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
 import { ConfirmActionModal, DetailTabs, ResourceIdentity, StatusBadge } from "~/ui";
 import { notifyActionError, notifyActionSuccess } from "~/lib/action-feedback";
@@ -23,7 +24,7 @@ import {
 import { tracedLoader } from "~/lib/request-traces.server";
 
 export function meta({ params }: Route.MetaArgs) {
-  return [{ title: `${params.name ?? "Floating IP"} · Floating IP · kmc` }];
+  return [{ title: pageTitle(`${params.name ?? "Floating IP"} · Floating IP`) }];
 }
 
 export const loader = tracedLoader(async ({ params }: Route.LoaderArgs) => {

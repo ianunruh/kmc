@@ -3,6 +3,7 @@ import { IconArrowLeft, IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
 import { Link, Outlet, redirect, useFetcher } from "react-router";
 import type { Route } from "./+types/object-storage.$cluster.$namespace.$name";
+import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
 import { StatusBadge } from "~/ui/status-badge";
 import { ConfirmDeleteModal, DetailTabs, ResourceIdentity, ResourceLink } from "~/ui";
@@ -18,7 +19,7 @@ import { useFetcherResult } from "~/lib/use-fetcher-result";
 import { tracedLoader } from "~/lib/request-traces.server";
 
 export function meta({ params }: Route.MetaArgs) {
-  return [{ title: `${params.name ?? "Object Bucket"} · kmc` }];
+  return [{ title: pageTitle(params.name ?? "Object Bucket") }];
 }
 
 export const loader = tracedLoader(async ({ params }: Route.LoaderArgs) => {

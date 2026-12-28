@@ -2,9 +2,11 @@ import { Alert, Select, Stack, Text, TextInput, Tooltip } from "@mantine/core";
 import { IconSearch } from "@tabler/icons-react";
 import { useMemo } from "react";
 import type { Route } from "./+types/transit-gateways._index";
+import { pageTitle } from "~/lib/brand";
 import { StatusBadge } from "~/ui/status-badge";
 import {
   ConsolePaper,
+  ClusterFilter,
   FilterBar,
   PageHeader,
   ResourceLink,
@@ -12,18 +14,15 @@ import {
   Table,
 } from "~/ui";
 import { formatAge, transitGatewayPath, transitGatewaysListPath } from "~/lib/format";
-import { clusterFromRequest } from "~/lib/search-params";
 import { matchesQuery, useListFilters } from "~/lib/use-list-filters";
 import { listTransitGateways } from "~/transitgateways/transitgateways.server";
-import { tracedLoader } from "~/lib/request-traces.server";
+import { resourceListLoader } from "~/lib/resource-list.server";
 
 export function meta(_args: Route.MetaArgs) {
-  return [{ title: "Transit Gateways · kmc" }];
+  return [{ title: pageTitle("Transit Gateways") }];
 }
 
-export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
-  return listTransitGateways(clusterFromRequest(request));
-});
+export const loader = resourceListLoader(listTransitGateways);
 
 export default function TransitGatewaysPage({ loaderData }: Route.ComponentProps) {
   const { items, clusters } = loaderData;
@@ -36,7 +35,6 @@ export default function TransitGatewaysPage({ loaderData }: Route.ComponentProps
 
   const filtered = useMemo(() => {
     return items.filter((t) => {
-      if (filters.cluster && t.cluster !== filters.cluster) return false;
       if (filters.phase && t.phase !== filters.phase) return false;
       return matchesQuery(qDraft, [
         t.name,
@@ -49,7 +47,7 @@ export default function TransitGatewaysPage({ loaderData }: Route.ComponentProps
         ...(t.qosPaths ?? []).flatMap((p) => [...p.attachments, p.delay]),
       ]);
     });
-  }, [items, filters.cluster, filters.phase, qDraft]);
+  }, [items, filters.phase, qDraft]);
 
   const unreachable = clusters.filter((c) => !c.reachable);
 
@@ -75,14 +73,7 @@ export default function TransitGatewaysPage({ loaderData }: Route.ComponentProps
             onChange={(e) => setQ(e.currentTarget.value)}
             style={{ flex: 1, minWidth: 200 }}
           />
-          <Select
-            placeholder="Cluster"
-            clearable
-            data={clusters.map((c) => c.id)}
-            value={filters.cluster}
-            onChange={(v) => setFilter("cluster", v)}
-            w={180}
-          />
+          <ClusterFilter {...loaderData.clusterFilter} />
           <Select
             placeholder="Phase"
             clearable

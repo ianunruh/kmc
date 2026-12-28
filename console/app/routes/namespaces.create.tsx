@@ -3,6 +3,7 @@ import { useForm } from "@mantine/form";
 import { useEffect } from "react";
 import { Link, redirect, useNavigation, useSubmit } from "react-router";
 import type { Route } from "./+types/namespaces.create";
+import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
 import { FormActions, FormSection, PageHeader } from "~/ui";
 import { notifyActionError } from "~/lib/action-feedback";
@@ -21,7 +22,7 @@ import { listClusters } from "~/lib/k8s/cluster-health.server";
 import { tracedLoader } from "~/lib/request-traces.server";
 
 export function meta(_args: Route.MetaArgs) {
-  return [{ title: "Create Namespace · kmc" }];
+  return [{ title: pageTitle("Create Namespace") }];
 }
 
 export const loader = tracedLoader(async () => {

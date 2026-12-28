@@ -1,6 +1,7 @@
 import { Alert, Select, Stack, Text } from "@mantine/core";
 import { useMemo } from "react";
 import type { Route } from "./+types/topology._index";
+import { pageTitle } from "~/lib/brand";
 import { ConsolePaper, FilterBar, PageHeader } from "~/ui";
 import { clusterFromRequest } from "~/lib/search-params";
 import { useListFilters } from "~/lib/use-list-filters";
@@ -10,7 +11,7 @@ import type { TopologyEdge, TopologyNetworkNode, TopologyVmNode } from "~/lib/ty
 import { tracedLoader } from "~/lib/request-traces.server";
 
 export function meta(_args: Route.MetaArgs) {
-  return [{ title: "Network map · kmc" }];
+  return [{ title: pageTitle("Network map") }];
 }
 
 export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {

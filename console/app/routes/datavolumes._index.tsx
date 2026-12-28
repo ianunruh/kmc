@@ -22,6 +22,7 @@ import {
 import { useMemo, useState } from "react";
 import { Link, useFetcher } from "react-router";
 import type { Route } from "./+types/datavolumes._index";
+import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
 import { StatusBadge } from "~/ui/status-badge";
 import {
@@ -30,6 +31,7 @@ import {
   ConfirmBulkDeleteModal,
   ConfirmDeleteModal,
   ConsolePaper,
+  ClusterFilter,
   FilterBar,
   PageHeader,
   ResourceLink,
@@ -50,22 +52,19 @@ import {
 } from "~/lib/bulk-action";
 import { actionFailure } from "~/lib/errors";
 import { dataVolumePath, dataVolumesListPath, formatAge, vmPath } from "~/lib/format";
-import { clusterFromRequest } from "~/lib/search-params";
 import { matchesQuery, useListFilters } from "~/lib/use-list-filters";
 import { deleteDataVolume, listDataVolumes } from "~/datavolumes/datavolumes.server";
 import { useRefresh } from "~/lib/refresh";
 import type { BulkActionResult, DataVolumeSummary } from "~/lib/types";
 import { resourceKey, useRowSelection } from "~/lib/use-row-selection";
 import { useFetcherResult } from "~/lib/use-fetcher-result";
-import { tracedLoader } from "~/lib/request-traces.server";
+import { resourceListLoader } from "~/lib/resource-list.server";
 
 export function meta(_args: Route.MetaArgs) {
-  return [{ title: "Data Volumes · kmc" }];
+  return [{ title: pageTitle("Data Volumes") }];
 }
 
-export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
-  return listDataVolumes(clusterFromRequest(request));
-});
+export const loader = resourceListLoader(listDataVolumes);
 
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
@@ -123,7 +122,6 @@ export default function DataVolumesPage({ loaderData }: Route.ComponentProps) {
 
   const filtered = useMemo(() => {
     return items.filter((dv) => {
-      if (filters.cluster && dv.cluster !== filters.cluster) return false;
       if (filters.namespace && dv.namespace !== filters.namespace) return false;
       if (filters.phase && dv.phase !== filters.phase) return false;
       if (ownership === "retained" && !dv.retainedFromVm) return false;
@@ -140,7 +138,7 @@ export default function DataVolumesPage({ loaderData }: Route.ComponentProps) {
         dv.retainedFromVm,
       ]);
     });
-  }, [items, filters.cluster, filters.namespace, filters.phase, ownership, qDraft]);
+  }, [items, filters.namespace, filters.phase, ownership, qDraft]);
 
   const visibleKeys = useMemo(() => filtered.map(resourceKey), [filtered]);
   const {
@@ -223,14 +221,7 @@ export default function DataVolumesPage({ loaderData }: Route.ComponentProps) {
             onChange={(e) => setQ(e.currentTarget.value)}
             style={{ flex: 1, minWidth: 200 }}
           />
-          <Select
-            placeholder="Cluster"
-            clearable
-            data={clusters.map((c) => c.id)}
-            value={filters.cluster}
-            onChange={(v) => setFilter("cluster", v)}
-            w={180}
-          />
+          <ClusterFilter {...loaderData.clusterFilter} />
           <Select
             placeholder="Namespace"
             clearable
@@ -278,7 +269,7 @@ export default function DataVolumesPage({ loaderData }: Route.ComponentProps) {
 
           <ResourceTable
             isEmpty={filtered.length === 0}
-            emptyMessage="No data volumes found across configured clusters."
+            emptyMessage="No data volumes found."
             headers={[
               <Checkbox
                 key="select-all"

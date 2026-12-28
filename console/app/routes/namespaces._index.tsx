@@ -5,7 +5,6 @@ import {
   Button,
   Checkbox,
   Menu,
-  Select,
   Stack,
   Text,
   TextInput,
@@ -15,12 +14,14 @@ import { IconDotsVertical, IconPlus, IconSearch, IconTrash } from "@tabler/icons
 import { useMemo, useState } from "react";
 import { Link, useFetcher } from "react-router";
 import type { Route } from "./+types/namespaces._index";
+import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
 import {
   BulkActionBar,
   ConfirmBulkDeleteModal,
   ConfirmDeleteModal,
   ConsolePaper,
+  ClusterFilter,
   FilterBar,
   PageHeader,
   ResourceLink,
@@ -47,22 +48,19 @@ import {
   namespacesListPath,
   vmsListPath,
 } from "~/lib/format";
-import { clusterFromRequest } from "~/lib/search-params";
 import { matchesQuery, useListFilters } from "~/lib/use-list-filters";
 import { deleteNamespace, listNamespaces } from "~/namespaces/namespaces.server";
 import { useRefresh } from "~/lib/refresh";
 import type { BulkActionResult, NamespaceSummary } from "~/lib/types";
 import { clusterResourceKey, useRowSelection } from "~/lib/use-row-selection";
 import { useFetcherResult } from "~/lib/use-fetcher-result";
-import { tracedLoader } from "~/lib/request-traces.server";
+import { resourceListLoader } from "~/lib/resource-list.server";
 
 export function meta(_args: Route.MetaArgs) {
-  return [{ title: "Namespaces · kmc" }];
+  return [{ title: pageTitle("Namespaces") }];
 }
 
-export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
-  return listNamespaces(clusterFromRequest(request));
-});
+export const loader = resourceListLoader(listNamespaces);
 
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
@@ -111,16 +109,15 @@ export default function NamespacesPage({ loaderData }: Route.ComponentProps) {
   const { items, clusters } = loaderData;
   const fetcher = useFetcher<ActionResult>();
   const { refreshNow } = useRefresh();
-  const { filters, qDraft, setQ, setFilter } = useListFilters();
+  const { qDraft, setQ } = useListFilters();
   const [deleteTarget, setDeleteTarget] = useState<NamespaceSummary | null>(null);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
 
   const filtered = useMemo(() => {
     return items.filter((ns) => {
-      if (filters.cluster && ns.cluster !== filters.cluster) return false;
       return matchesQuery(qDraft, [ns.name, ns.cluster, ns.phase]);
     });
-  }, [items, filters.cluster, qDraft]);
+  }, [items, qDraft]);
 
   const visibleKeys = useMemo(() => filtered.map(clusterResourceKey), [filtered]);
   const {
@@ -193,14 +190,7 @@ export default function NamespacesPage({ loaderData }: Route.ComponentProps) {
             onChange={(e) => setQ(e.currentTarget.value)}
             style={{ flex: 1, minWidth: 200 }}
           />
-          <Select
-            placeholder="Cluster"
-            clearable
-            data={clusters.map((c) => c.id)}
-            value={filters.cluster}
-            onChange={(v) => setFilter("cluster", v)}
-            w={180}
-          />
+          <ClusterFilter {...loaderData.clusterFilter} />
         </FilterBar>
 
         <Stack gap="sm">

@@ -14,12 +14,14 @@ import { IconDotsVertical, IconPlus, IconSearch, IconTrash } from "@tabler/icons
 import { useMemo, useState } from "react";
 import { Link, useFetcher } from "react-router";
 import type { Route } from "./+types/routers._index";
+import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
 import {
   BulkActionBar,
   ConfirmBulkDeleteModal,
   ConfirmDeleteModal,
   ConsolePaper,
+  ClusterFilter,
   FilterBar,
   PageHeader,
   ResourceLink,
@@ -41,22 +43,19 @@ import {
 } from "~/lib/bulk-action";
 import { actionFailure } from "~/lib/errors";
 import { routerPath, routersListPath, transitGatewayPath, vpcPath } from "~/lib/format";
-import { clusterFromRequest } from "~/lib/search-params";
 import { matchesQuery, useListFilters } from "~/lib/use-list-filters";
 import { useRefresh } from "~/lib/refresh";
 import type { BulkActionResult, RouterSummary } from "~/lib/types";
 import { resourceKey, useRowSelection } from "~/lib/use-row-selection";
 import { useFetcherResult } from "~/lib/use-fetcher-result";
 import { deleteRouter, listRouters } from "~/vpcs/routers.server";
-import { tracedLoader } from "~/lib/request-traces.server";
+import { resourceListLoader } from "~/lib/resource-list.server";
 
 export function meta(_args: Route.MetaArgs) {
-  return [{ title: "Routers · kmc" }];
+  return [{ title: pageTitle("Routers") }];
 }
 
-export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
-  return listRouters(clusterFromRequest(request) ?? undefined);
-});
+export const loader = resourceListLoader(listRouters);
 
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
@@ -117,7 +116,6 @@ export default function RoutersPage({ loaderData }: Route.ComponentProps) {
 
   const filtered = useMemo(() => {
     return items.filter((r) => {
-      if (filters.cluster && r.cluster !== filters.cluster) return false;
       if (filters.namespace && r.namespace !== filters.namespace) return false;
       return matchesQuery(qDraft, [
         r.name,
@@ -128,7 +126,7 @@ export default function RoutersPage({ loaderData }: Route.ComponentProps) {
         ...r.transitGateways,
       ]);
     });
-  }, [items, filters.cluster, filters.namespace, qDraft]);
+  }, [items, filters.namespace, qDraft]);
 
   const visibleKeys = useMemo(() => filtered.map(resourceKey), [filtered]);
   const {
@@ -201,17 +199,7 @@ export default function RoutersPage({ loaderData }: Route.ComponentProps) {
             onChange={(e) => setQ(e.currentTarget.value)}
             style={{ flex: 1, minWidth: 160 }}
           />
-          <Select
-            placeholder="Cluster"
-            clearable
-            data={clusters.map((c) => ({
-              value: c.id,
-              label: c.reachable ? c.id : `${c.id} (down)`,
-            }))}
-            value={filters.cluster || null}
-            onChange={(v) => setFilter("cluster", v)}
-            w={160}
-          />
+          <ClusterFilter {...loaderData.clusterFilter} />
           <Select
             placeholder="Namespace"
             clearable

@@ -3,6 +3,7 @@ import { useForm } from "@mantine/form";
 import { useEffect, useMemo } from "react";
 import { Link, redirect, useFetcher, useNavigation, useSubmit } from "react-router";
 import type { Route } from "./+types/load-balancers.$cluster.$namespace.$name.edit";
+import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
 import { notifyActionError } from "~/lib/action-feedback";
 import { FormActions, FormSection, PageHeader } from "~/ui";
@@ -31,7 +32,7 @@ type VmOption = {
 type VmsFetcherData = { vms: VmOption[] };
 
 export function meta({ params }: Route.MetaArgs) {
-  return [{ title: `Edit ${params.name ?? "load balancer"} · kmc` }];
+  return [{ title: pageTitle(`Edit ${params.name ?? "load balancer"}`) }];
 }
 
 export const loader = tracedLoader(async ({ params }: Route.LoaderArgs) => {

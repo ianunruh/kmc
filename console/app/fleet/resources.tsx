@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { withSearch } from "~/lib/search-params";
+import { ALL_CLUSTERS, withSearch } from "~/lib/search-params";
 import {
   fmt,
   percent,
@@ -200,7 +200,7 @@ export function Compute({ scope }: { scope: Scope }) {
         actions={
           <Link
             className="fl-link"
-            to={withSearch("/vms", { cluster: params.get("cluster") })}
+            to={withSearch("/vms", { cluster: params.get("cluster") || ALL_CLUSTERS })}
           >
             Virtual machines ↗
           </Link>

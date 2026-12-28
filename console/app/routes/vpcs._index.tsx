@@ -21,12 +21,14 @@ import {
 import { useMemo, useState } from "react";
 import { Link, useFetcher } from "react-router";
 import type { Route } from "./+types/vpcs._index";
+import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
 import {
   BulkActionBar,
   ConfirmBulkDeleteModal,
   ConfirmDeleteModal,
   ConsolePaper,
+  ClusterFilter,
   FilterBar,
   PageHeader,
   ResourceLink,
@@ -47,22 +49,19 @@ import {
 } from "~/lib/bulk-action";
 import { actionFailure } from "~/lib/errors";
 import { formatAge, vpcEditPath, vpcPath, vpcsListPath } from "~/lib/format";
-import { clusterFromRequest } from "~/lib/search-params";
 import { matchesQuery, useListFilters } from "~/lib/use-list-filters";
 import { deleteVpc, listVpcs } from "~/vpcs/vpcs.server";
 import { useRefresh } from "~/lib/refresh";
 import type { BulkActionResult, VpcSummary } from "~/lib/types";
 import { resourceKey, useRowSelection } from "~/lib/use-row-selection";
 import { useFetcherResult } from "~/lib/use-fetcher-result";
-import { tracedLoader } from "~/lib/request-traces.server";
+import { resourceListLoader } from "~/lib/resource-list.server";
 
 export function meta(_args: Route.MetaArgs) {
-  return [{ title: "VPCs · kmc" }];
+  return [{ title: pageTitle("VPCs") }];
 }
 
-export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
-  return listVpcs(clusterFromRequest(request));
-});
+export const loader = resourceListLoader(listVpcs);
 
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
@@ -124,7 +123,6 @@ export default function VpcsPage({ loaderData }: Route.ComponentProps) {
 
   const filtered = useMemo(() => {
     return items.filter((vpc) => {
-      if (filters.cluster && vpc.cluster !== filters.cluster) return false;
       if (filters.namespace && vpc.namespace !== filters.namespace) return false;
       return matchesQuery(qDraft, [
         vpc.name,
@@ -136,7 +134,7 @@ export default function VpcsPage({ loaderData }: Route.ComponentProps) {
         vpc.owner,
       ]);
     });
-  }, [items, filters.cluster, filters.namespace, qDraft]);
+  }, [items, filters.namespace, qDraft]);
 
   const visibleKeys = useMemo(() => filtered.map(resourceKey), [filtered]);
   const {
@@ -219,14 +217,7 @@ export default function VpcsPage({ loaderData }: Route.ComponentProps) {
             onChange={(e) => setQ(e.currentTarget.value)}
             style={{ flex: 1, minWidth: 200 }}
           />
-          <Select
-            placeholder="Cluster"
-            clearable
-            data={clusters.map((c) => c.id)}
-            value={filters.cluster}
-            onChange={(v) => setFilter("cluster", v)}
-            w={180}
-          />
+          <ClusterFilter {...loaderData.clusterFilter} />
           <Select
             placeholder="Namespace"
             clearable

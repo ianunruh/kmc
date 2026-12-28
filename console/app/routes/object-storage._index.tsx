@@ -16,6 +16,7 @@ import { IconDotsVertical, IconPlus, IconSearch, IconTrash } from "@tabler/icons
 import { useMemo, useState } from "react";
 import { Link, useFetcher } from "react-router";
 import type { Route } from "./+types/object-storage._index";
+import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
 import { StatusBadge } from "~/ui/status-badge";
 import {
@@ -23,6 +24,7 @@ import {
   ConfirmBulkDeleteModal,
   ConfirmDeleteModal,
   ConsolePaper,
+  ClusterFilter,
   FilterBar,
   PageHeader,
   ResourceLink,
@@ -48,7 +50,6 @@ import {
   objectStorageListPath,
   objectStoragePath,
 } from "~/lib/format";
-import { clusterFromRequest } from "~/lib/search-params";
 import { matchesQuery, useListFilters } from "~/lib/use-list-filters";
 import {
   deleteObjectBucket,
@@ -58,15 +59,13 @@ import { useRefresh } from "~/lib/refresh";
 import type { BulkActionResult, ObjectBucketSummary } from "~/lib/types";
 import { resourceKey, useRowSelection } from "~/lib/use-row-selection";
 import { useFetcherResult } from "~/lib/use-fetcher-result";
-import { tracedLoader } from "~/lib/request-traces.server";
+import { resourceListLoader } from "~/lib/resource-list.server";
 
 export function meta(_args: Route.MetaArgs) {
-  return [{ title: "Object Storage · kmc" }];
+  return [{ title: pageTitle("Object Storage") }];
 }
 
-export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
-  return listObjectBuckets(clusterFromRequest(request));
-});
+export const loader = resourceListLoader(listObjectBuckets);
 
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
@@ -133,7 +132,6 @@ export default function ObjectStoragePage({ loaderData }: Route.ComponentProps) 
 
   const filtered = useMemo(() => {
     return items.filter((b) => {
-      if (filters.cluster && b.cluster !== filters.cluster) return false;
       if (filters.namespace && b.namespace !== filters.namespace) return false;
       if (filters.status && b.status !== filters.status) return false;
       return matchesQuery(qDraft, [
@@ -148,7 +146,7 @@ export default function ObjectStoragePage({ loaderData }: Route.ComponentProps) 
         b.managedByKmc ? "kmc managed" : undefined,
       ]);
     });
-  }, [items, filters.cluster, filters.namespace, filters.status, qDraft]);
+  }, [items, filters.namespace, filters.status, qDraft]);
 
   const visibleKeys = useMemo(() => filtered.map(resourceKey), [filtered]);
   const {
@@ -223,14 +221,7 @@ export default function ObjectStoragePage({ loaderData }: Route.ComponentProps) 
             onChange={(e) => setQ(e.currentTarget.value)}
             style={{ flex: 1, minWidth: 200 }}
           />
-          <Select
-            placeholder="Cluster"
-            clearable
-            data={clusters.map((c) => c.id)}
-            value={filters.cluster}
-            onChange={(v) => setFilter("cluster", v)}
-            w={180}
-          />
+          <ClusterFilter {...loaderData.clusterFilter} />
           <Select
             placeholder="Namespace"
             clearable

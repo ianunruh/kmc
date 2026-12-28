@@ -8,6 +8,7 @@ import {
 } from "@tabler/icons-react";
 import { data, Link } from "react-router";
 import type { Route } from "./+types/vms.$cluster.$namespace.$name.access";
+import { pageTitle } from "~/lib/brand";
 import { CopyableBlock, CopyableValue, DetailField, DetailSection } from "~/ui";
 import {
   KMC_ANN_CODEX,
@@ -157,7 +158,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 }
 
 export function meta({ params }: Route.MetaArgs) {
-  return [{ title: `Access ${params.name ?? "VM"} · kmc` }];
+  return [{ title: pageTitle(`Access ${params.name ?? "VM"}`) }];
 }
 
 export const loader = tracedLoader(async ({ params, request }: Route.LoaderArgs) => {

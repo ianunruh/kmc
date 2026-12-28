@@ -3,6 +3,7 @@ import { useForm } from "@mantine/form";
 import { useEffect, useMemo } from "react";
 import { Link, redirect, useFetcher, useNavigation, useSubmit } from "react-router";
 import type { Route } from "./+types/object-storage.create";
+import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
 import { notifyActionError } from "~/lib/action-feedback";
 import { FormActions, FormSection, PageHeader } from "~/ui";
@@ -19,7 +20,7 @@ import type { ClusterCatalog } from "~/lib/types";
 import { tracedLoader } from "~/lib/request-traces.server";
 
 export function meta(_args: Route.MetaArgs) {
-  return [{ title: "Create Object Bucket · kmc" }];
+  return [{ title: pageTitle("Create Object Bucket") }];
 }
 
 export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
