@@ -32,6 +32,7 @@ import {
 } from "~/lib/format";
 import { getImagePreference } from "~/lib/k8s/catalog.server";
 import { KMC_MAX_EXTRA_DISKS } from "~/lib/k8s/constants";
+import { selectVmImage, sortVmImages } from "~/images/options";
 import { loadLaunchContext, resolveLaunchKey } from "~/launch/launch.server";
 import { LaunchPage, MachineName } from "~/launch/launch-page";
 import { Placement, MachineSize, RootDisk, useMachineSettings } from "~/launch/settings";
@@ -349,13 +350,8 @@ export default function CreateVmPage({ loaderData, actionData }: Route.Component
     availableNetworks?.find((n) => n.name === "bridge-external") ??
     availableNetworks?.[0];
   const networks = form.values.networks ?? (autoNetwork ? [autoNetwork.name] : []);
-  const selectedImage = form.values.image
-    ? catalog?.images.find(
-        (img) =>
-          img.name === form.values.image ||
-          img.namespace + "/" + img.name === form.values.image,
-      )
-    : catalog?.images[0];
+  const images = useMemo(() => sortVmImages(catalog?.images ?? []), [catalog?.images]);
+  const selectedImage = selectVmImage(images, form.values.image);
   const image = selectedImage ? selectedImage.namespace + "/" + selectedImage.name : "";
   const volume =
     volumes?.find((v) => v.name === form.values.existingDataVolume)?.name ?? "";
@@ -465,7 +461,7 @@ export default function CreateVmPage({ loaderData, actionData }: Route.Component
 
   const imageOptions = useMemo(
     () =>
-      (catalog?.images ?? []).map((img) => {
+      images.map((img) => {
         const bits = [img.name];
         if (img.capacity) bits.push(img.capacity);
         if (img.preference) bits.push(`pref: ${img.preference}`);
@@ -474,7 +470,7 @@ export default function CreateVmPage({ loaderData, actionData }: Route.Component
           label: bits.length > 1 ? `${bits[0]} (${bits.slice(1).join(" · ")})` : bits[0]!,
         };
       }),
-    [catalog],
+    [images],
   );
   const dataVolumeOptions = useMemo(() => {
     const items = volumes ?? [];

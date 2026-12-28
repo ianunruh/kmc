@@ -4,6 +4,7 @@ import { getClusterDevboxConfig } from "~/lib/k8s/cluster-config.server";
 import { saveBoxKey } from "./identity.server";
 import { publicKeyLine } from "~/ssh-keys/public-key.server";
 import { sshAlias, type DevBoxNetwork } from "./codex";
+import { isKubernetesImage } from "~/images/options";
 import { formatError } from "~/lib/errors";
 import type { ClusterId, CreateVmRequest, VmSummary } from "~/lib/types";
 import { getRequestSession } from "~/lib/auth/middleware.server";
@@ -72,12 +73,7 @@ export function resolveDevBoxImage(images: Array<{ name: string; namespace: stri
   }
   // Node images can sort before Ubuntu Server and pin the entire package set.
   const ubuntu = images.filter((i) => i.name.toLowerCase().includes("ubuntu"));
-  const pick =
-    ubuntu.find(
-      (i) => !/(^|[-_.])(kube|kubeadm|kubernetes|k8s)([-_.]|$)/i.test(i.name),
-    ) ??
-    ubuntu[0] ??
-    images[0];
+  const pick = ubuntu.find((i) => !isKubernetesImage(i.name)) ?? ubuntu[0] ?? images[0];
   if (!pick) {
     throw new Error(
       "No ready VM images found. Import an Ubuntu cloud image under Images.",

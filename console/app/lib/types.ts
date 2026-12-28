@@ -452,6 +452,8 @@ export interface StorageClassInfo {
 export interface ImageInfo {
   name: string;
   namespace: string;
+  /** Creation time of the golden image PVC. */
+  createdAt?: string;
   capacity?: string;
   storageClass?: string;
   /** VirtualMachineClusterPreference from kmc.ianunruh.com/cluster-preference */

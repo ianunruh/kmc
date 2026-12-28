@@ -25,9 +25,11 @@ export async function listReadyImages(cluster: ClusterId): Promise<ImageInfo[]> 
       .filter((pvc) => pvc.status?.phase === "Bound")
       .map((pvc) => {
         const preference = pvc.metadata?.labels?.[IMAGE_PREFERENCE_LABEL]?.trim();
+        const createdAt = pvc.metadata?.creationTimestamp;
         return {
           name: pvc.metadata?.name ?? "",
           namespace: pvc.metadata?.namespace ?? namespace,
+          createdAt: createdAt instanceof Date ? createdAt.toJSON() : createdAt,
           capacity:
             pvc.status?.capacity?.storage ?? pvc.spec?.resources?.requests?.storage,
           storageClass: pvc.spec?.storageClassName ?? undefined,
