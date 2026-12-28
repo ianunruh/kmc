@@ -1,5 +1,41 @@
 import { reactRouter } from "@react-router/dev/vite";
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig, isRunnableDevEnvironment, type Plugin } from "vite";
+
+// A request between registering a route and creating its file can leave the
+// SSR runner holding a rejected import. Vite also remembers the unresolved
+// URL, so clearing the runner cache alone leaves every page returning 500.
+function retryMissingRoute(): Plugin {
+  return {
+    name: "kmc-retry-missing-route",
+    apply: "serve",
+    hotUpdate({ type, file, server }) {
+      const env = this.environment;
+      if (
+        type !== "create" ||
+        env.name !== "ssr" ||
+        !file.startsWith(server.config.root + "/app/") ||
+        !isRunnableDevEnvironment(env)
+      )
+        return;
+      const modules = env.runner.evaluatedModules;
+      const build = modules.getModuleById("\0virtual:react-router/server-build");
+      const pending = build?.promise;
+      void pending?.catch((error: unknown) => {
+        const url = file.slice(server.config.root.length);
+        if (
+          build?.promise !== pending ||
+          !(error instanceof Error) ||
+          !error.message.startsWith("Failed to load url " + url + " ")
+        )
+          return;
+        server.config.logger.info("[kmc] Missing module created. Restarting Vite.");
+        void server
+          .restart()
+          .catch((err: unknown) => server.config.logger.error(String(err)));
+      });
+    },
+  };
+}
 
 /**
  * Attach console WS proxies (VM serial/SSH + database psql) on Vite's HTTP server.
@@ -56,7 +92,7 @@ function consoleWsPlugin(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [reactRouter(), consoleWsPlugin()],
+  plugins: [reactRouter(), retryMissingRoute(), consoleWsPlugin()],
   resolve: {
     tsconfigPaths: true,
   },

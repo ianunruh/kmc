@@ -602,6 +602,8 @@ pnpm check         # typecheck + lint + format:check
 pnpm test          # run console tests
 ```
 
+When adding a route, create the route module and its imports before registering it in `app/routes.ts`. If a request hits the gap, the dev server automatically restarts when the missing module appears. Ordinary edits still use hot reload.
+
 ### Serial console
 
 - UI: `/vms/:cluster/:namespace/:name/console` (xterm.js)
