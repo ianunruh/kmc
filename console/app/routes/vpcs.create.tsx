@@ -24,13 +24,12 @@ import { listClusters } from "~/lib/k8s/cluster-health.server";
 import { getConfiguredContexts } from "~/lib/k8s/clients.server";
 import { clusterHasVlanPools } from "~/lib/ipam/vlan-pools.server";
 import type { ClusterCatalog, CreateVpcRequest } from "~/lib/types";
-import { tracedLoader } from "~/lib/request-traces.server";
 
 export function meta(_args: Route.MetaArgs) {
   return [{ title: pageTitle("Create VPC") }];
 }
 
-export const loader = tracedLoader(async () => {
+export async function loader() {
   const clusters = await listClusters();
   const contexts = getConfiguredContexts();
   const vlanByCluster: Record<
@@ -47,7 +46,7 @@ export const loader = tracedLoader(async () => {
     }));
   }
   return { clusters, vlanByCluster };
-});
+}
 
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();

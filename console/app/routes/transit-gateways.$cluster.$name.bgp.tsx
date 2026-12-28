@@ -3,7 +3,6 @@ import { useRouteLoaderData } from "react-router";
 import type { Route } from "./+types/transit-gateways.$cluster.$name.bgp";
 import type { loader as detailLoader } from "./transit-gateways.$cluster.$name";
 import { CopyableValue, DetailField, DetailSection } from "~/ui";
-import { tracedLoader } from "~/lib/request-traces.server";
 import {
   getTransitGateway,
   listTransitGatewayBGPSpeakers,
@@ -12,7 +11,7 @@ import { TransitBGPGraph } from "~/transitgateways/bgp-graph";
 
 const LAYOUT_ID = "routes/transit-gateways.$cluster.$name";
 
-export const loader = tracedLoader(async ({ params }: Route.LoaderArgs) => {
+export async function loader({ params }: Route.LoaderArgs) {
   const { cluster, name } = params;
   if (!cluster || !name) {
     throw new Response("Missing path params", { status: 400 });
@@ -20,7 +19,7 @@ export const loader = tracedLoader(async ({ params }: Route.LoaderArgs) => {
   const tgw = await getTransitGateway(cluster, name);
   const speakers = await listTransitGatewayBGPSpeakers(cluster, tgw);
   return { speakers };
-});
+}
 
 export default function TransitGatewayBGPTab({ loaderData }: Route.ComponentProps) {
   const { tgw } = useRouteLoaderData(LAYOUT_ID) as Awaited<

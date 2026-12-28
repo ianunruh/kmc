@@ -10,13 +10,12 @@ import { safeReturnTo } from "~/lib/auth/paths.server";
 import { getSession } from "~/lib/auth/session.server";
 import { Brand } from "~/shell/brand";
 import { ConsolePaper } from "~/ui";
-import { tracedLoader } from "~/lib/request-traces.server";
 
 export function meta(_args: Route.MetaArgs) {
   return [{ title: pageTitle("Sign in") }];
 }
 
-export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
+export async function loader({ request }: Route.LoaderArgs) {
   const session = await getSession(request).catch(() => null);
   if (session?.user) {
     throw redirect("/");
@@ -31,7 +30,7 @@ export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
     impersonateMode: isImpersonateMode(),
     organizations: new Intl.ListFormat("en", { type: "disjunction" }).format(allowedOrgs),
   };
-});
+}
 
 export default function LoginPage({ loaderData }: Route.ComponentProps) {
   const { error, returnTo, impersonateMode, organizations } = loaderData;

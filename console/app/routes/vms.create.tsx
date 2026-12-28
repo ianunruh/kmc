@@ -44,7 +44,6 @@ import type {
   CreateVmRequest,
   NetworkInfo,
 } from "~/lib/types";
-import { tracedLoader } from "~/lib/request-traces.server";
 
 const MAX_NETWORK_ATTACHMENTS = 8;
 
@@ -52,7 +51,7 @@ export function meta(_args: Route.MetaArgs) {
   return [{ title: pageTitle("Launch VM") }];
 }
 
-export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
+export async function loader({ request }: Route.LoaderArgs) {
   const url = new URL(request.url);
   return {
     ...(await loadLaunchContext(request)),
@@ -69,7 +68,7 @@ export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
         "",
     },
   };
-});
+}
 
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();

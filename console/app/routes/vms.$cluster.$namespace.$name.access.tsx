@@ -20,7 +20,6 @@ import { canOpenConsole, vmConsolePath, vmTerminalPath } from "~/lib/format";
 import { getConsoleSshUser } from "~/vms/console-ssh-key.server";
 import { loadDevBoxAccess } from "~/devboxes/access.server";
 import { useVmDetail } from "~/vms/vm-detail-shared";
-import { tracedLoader } from "~/lib/request-traces.server";
 import { DEVBOX_TEMPLATES, type DevBoxTemplateId } from "~/devboxes/options";
 
 import {
@@ -161,7 +160,7 @@ export function meta({ params }: Route.MetaArgs) {
   return [{ title: pageTitle(`Access ${params.name ?? "VM"}`) }];
 }
 
-export const loader = tracedLoader(async ({ params, request }: Route.LoaderArgs) => {
+export async function loader({ params, request }: Route.LoaderArgs) {
   const { cluster, namespace, name } = params;
   if (!cluster || !namespace || !name) {
     throw new Response("Missing path params", { status: 400 });
@@ -176,7 +175,7 @@ export const loader = tracedLoader(async ({ params, request }: Route.LoaderArgs)
     access,
     sshUser: getConsoleSshUser(),
   };
-});
+}
 
 /** Remote-SSH URI with user@host so no SSH config Host entry is required. */
 function sshRemoteOpenUri(

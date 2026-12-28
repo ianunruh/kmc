@@ -8,15 +8,14 @@ import { useListFilters } from "~/lib/use-list-filters";
 import { NetworkGraph } from "~/topology/network-graph";
 import { listNetworkTopology } from "~/topology/topology.server";
 import type { TopologyEdge, TopologyNetworkNode, TopologyVmNode } from "~/lib/types";
-import { tracedLoader } from "~/lib/request-traces.server";
 
 export function meta(_args: Route.MetaArgs) {
   return [{ title: pageTitle("Network map") }];
 }
 
-export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
+export async function loader({ request }: Route.LoaderArgs) {
   return listNetworkTopology(clusterFromRequest(request));
-});
+}
 
 export default function TopologyPage({ loaderData }: Route.ComponentProps) {
   const { topology, clusters } = loaderData;

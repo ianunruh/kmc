@@ -7,20 +7,19 @@ import { StatusBadge } from "~/ui/status-badge";
 import { DetailTabs, ResourceIdentity, ResourceLink } from "~/ui";
 import { detailTabPath, transitGatewayPath, transitGatewaysListPath } from "~/lib/format";
 import { getTransitGateway } from "~/transitgateways/transitgateways.server";
-import { tracedLoader } from "~/lib/request-traces.server";
 
 export function meta({ params }: Route.MetaArgs) {
   return [{ title: pageTitle(params.name ?? "Transit gateway") }];
 }
 
-export const loader = tracedLoader(async ({ params }: Route.LoaderArgs) => {
+export async function loader({ params }: Route.LoaderArgs) {
   const { cluster, name } = params;
   if (!cluster || !name) {
     throw new Response("Missing path params", { status: 400 });
   }
   const tgw = await getTransitGateway(cluster, name);
   return { tgw };
-});
+}
 
 export default function TransitGatewayDetailLayout({ loaderData }: Route.ComponentProps) {
   const { tgw } = loaderData;

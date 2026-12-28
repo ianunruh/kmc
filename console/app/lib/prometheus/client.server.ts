@@ -3,7 +3,7 @@
  * Server-only — base URL (+ optional SA JWT) comes from the cluster registry.
  */
 
-import { requestInfoFromUrl, timedRequest } from "~/lib/request-traces.server";
+import { timedRequest } from "~/performance/performance.server";
 
 export type PromClient = {
   url: string;
@@ -62,7 +62,8 @@ async function promFetch<T>(
     // Do not follow redirects: SSO/oauth2-proxy frontends 302 to login pages,
     // and those often respond 406 to Accept: application/json (GitHub OAuth).
     const res = await timedRequest(
-      requestInfoFromUrl("GET", url.toString()),
+      "GET",
+      url,
       () =>
         fetch(url, {
           signal: client.signal

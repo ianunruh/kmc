@@ -13,18 +13,17 @@ import {
 import { formatAge, routerPath, vmPath } from "~/lib/format";
 import type { VpcIpAddress } from "~/lib/types";
 import { listVpcIpAddresses } from "~/vpcs/vpcs.server";
-import { tracedLoader } from "~/lib/request-traces.server";
 
 const LAYOUT_ID = "routes/vpcs.$cluster.$namespace.$name";
 
-export const loader = tracedLoader(async ({ params }: Route.LoaderArgs) => {
+export async function loader({ params }: Route.LoaderArgs) {
   const { cluster, namespace, name } = params;
   if (!cluster || !namespace || !name) {
     throw new Response("Missing path params", { status: 400 });
   }
   const addresses = await listVpcIpAddresses(cluster, namespace, name);
   return { addresses };
-});
+}
 
 function claimKindLabel(kind: string): string {
   if (kind === "VirtualMachine") return "VM";

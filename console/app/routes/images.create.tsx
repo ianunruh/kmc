@@ -12,18 +12,17 @@ import { imagePath, validateDns1123Label } from "~/lib/format";
 import { createImage, getImageNamespace } from "~/images/images.server";
 import { listClusters } from "~/lib/k8s/cluster-health.server";
 import type { ClusterCatalog, CreateImageRequest } from "~/lib/types";
-import { tracedLoader } from "~/lib/request-traces.server";
 
 export function meta(_args: Route.MetaArgs) {
   return [{ title: pageTitle("Import Image") }];
 }
 
-export const loader = tracedLoader(async () => {
+export async function loader() {
   return {
     clusters: await listClusters(),
     imageNamespace: getImageNamespace(),
   };
-});
+}
 
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();

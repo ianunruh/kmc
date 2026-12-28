@@ -21,20 +21,19 @@ import {
   validateQuotaFormFields,
   type NamespaceQuotaFormValues,
 } from "~/namespaces/quota-form-fields";
-import { tracedLoader } from "~/lib/request-traces.server";
 
 export function meta({ params }: Route.MetaArgs) {
   return [{ title: pageTitle(`Edit quotas · ${params.name ?? "Namespace"}`) }];
 }
 
-export const loader = tracedLoader(async ({ params }: Route.LoaderArgs) => {
+export async function loader({ params }: Route.LoaderArgs) {
   const { cluster, name } = params;
   if (!cluster || !name) {
     throw new Response("Missing path params", { status: 400 });
   }
   const ns = await getNamespace(cluster, name);
   return { ns };
-});
+}
 
 export async function action({ request, params }: Route.ActionArgs) {
   const { cluster, name } = params;

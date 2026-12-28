@@ -25,11 +25,10 @@ import {
 import { getClusterCatalog } from "~/lib/k8s/catalog.server";
 import { useRefresh } from "~/lib/refresh";
 import { useFetcherResult } from "~/lib/use-fetcher-result";
-import { tracedLoader } from "~/lib/request-traces.server";
 
 const LAYOUT_ID = "routes/routers.$cluster.$namespace.$name";
 
-export const loader = tracedLoader(async ({ params }: Route.LoaderArgs) => {
+export async function loader({ params }: Route.LoaderArgs) {
   const { cluster } = params;
   if (!cluster) {
     throw new Response("Missing path params", { status: 400 });
@@ -42,7 +41,7 @@ export const loader = tracedLoader(async ({ params }: Route.LoaderArgs) => {
     catalogError = err instanceof Error ? err.message : String(err);
   }
   return { catalog, catalogError };
-});
+}
 
 export default function RouterApplianceTab({ loaderData }: Route.ComponentProps) {
   const { catalog, catalogError } = loaderData;

@@ -19,13 +19,12 @@ import {
   releaseFloatingIp,
 } from "~/vpcs/vpcs.server";
 import { attachRouterVpc, listRoutersForVpcAttach } from "~/vpcs/routers.server";
-import { tracedLoader } from "~/lib/request-traces.server";
 
 export function meta({ params }: Route.MetaArgs) {
   return [{ title: pageTitle(params.name ?? "VPC") }];
 }
 
-export const loader = tracedLoader(async ({ params }: Route.LoaderArgs) => {
+export async function loader({ params }: Route.LoaderArgs) {
   const { cluster, namespace, name } = params;
   if (!cluster || !namespace || !name) {
     throw new Response("Missing path params", { status: 400 });
@@ -40,7 +39,7 @@ export const loader = tracedLoader(async ({ params }: Route.LoaderArgs) => {
     }
   }
   return { vpc, attachableRouters };
-});
+}
 
 export async function action({ request, params }: Route.ActionArgs) {
   const { cluster, namespace, name } = params;

@@ -47,7 +47,7 @@ import type { AuthMode, SessionUser } from "~/lib/auth/types";
 import { Brand } from "./brand";
 import { ClusterHealth } from "./cluster-health";
 import { RefreshControl } from "./refresh-control";
-import { RequestTracesFooter } from "./request-traces-footer";
+import { PerformanceFooter } from "~/performance/performance-footer";
 import { TopLoadingBar } from "./top-loading-bar";
 
 type NavItem = {
@@ -393,7 +393,7 @@ export function AppChrome({
 
       <AppShell.Main className="kmc-shell-main">{children}</AppShell.Main>
       <AppShell.Footer>
-        <RequestTracesFooter />
+        <PerformanceFooter />
       </AppShell.Footer>
     </AppShell>
   );

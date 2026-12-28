@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { useRevalidator } from "react-router";
+import { measurePageRefresh } from "~/performance/page-performance";
 
 const STORAGE_KEY = "kmc.auto-refresh";
 export const AUTO_REFRESH_INTERVAL_SEC = 10;
@@ -93,7 +94,7 @@ export function RefreshProvider({ children }: { children: ReactNode }) {
 
       setSecondsLeft((left) => {
         if (left <= 1) {
-          void rv.revalidate();
+          void measurePageRefresh(rv.revalidate);
           return AUTO_REFRESH_INTERVAL_SEC;
         }
         return left - 1;
@@ -106,7 +107,7 @@ export function RefreshProvider({ children }: { children: ReactNode }) {
   const refreshNow = useCallback(() => {
     const rv = revalidatorRef.current;
     if (rv.state === "idle") {
-      void rv.revalidate();
+      void measurePageRefresh(rv.revalidate);
     }
     setSecondsLeft(AUTO_REFRESH_INTERVAL_SEC);
   }, []);

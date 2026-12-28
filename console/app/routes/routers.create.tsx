@@ -39,7 +39,6 @@ import { listSshKeysOrEmpty } from "~/ssh-keys/ssh-keys.server";
 import { listClusters } from "~/lib/k8s/cluster-health.server";
 import { createRouter, listRouterAttachableVpcs } from "~/vpcs/routers.server";
 import { listPublicEgressNetworks } from "~/vpcs/vpcs.server";
-import { tracedLoader } from "~/lib/request-traces.server";
 
 type AttachableVpc = Awaited<ReturnType<typeof listRouterAttachableVpcs>>[number];
 type AttachableFetcherData = { attachable: AttachableVpc[] };
@@ -48,7 +47,7 @@ export function meta(_args: Route.MetaArgs) {
   return [{ title: pageTitle("Create router") }];
 }
 
-export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
+export async function loader({ request }: Route.LoaderArgs) {
   const url = new URL(request.url);
   /** Only set when present in the URL (locks the field). Do not default. */
   const preCluster = url.searchParams.get("cluster")?.trim() || "";
@@ -107,7 +106,7 @@ export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
     sshKeysError: sshKeysError ?? null,
     signedIn: Boolean(session?.user),
   };
-});
+}
 
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();

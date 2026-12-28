@@ -20,7 +20,6 @@ import {
   singleVmMembership,
 } from "~/backends/membership";
 import type { BackendMembershipMode, BackendPortProtocol } from "~/lib/types";
-import { tracedLoader } from "~/lib/request-traces.server";
 
 type VmOption = {
   name: string;
@@ -35,14 +34,14 @@ export function meta({ params }: Route.MetaArgs) {
   return [{ title: pageTitle(`Edit ${params.name ?? "load balancer"}`) }];
 }
 
-export const loader = tracedLoader(async ({ params }: Route.LoaderArgs) => {
+export async function loader({ params }: Route.LoaderArgs) {
   const { cluster, namespace, name } = params;
   if (!cluster || !namespace || !name) {
     throw new Response("Missing path params", { status: 400 });
   }
   const lb = await getLoadBalancer(cluster, namespace, name);
   return { lb };
-});
+}
 
 export async function action({ request, params }: Route.ActionArgs) {
   const { cluster, namespace, name } = params;

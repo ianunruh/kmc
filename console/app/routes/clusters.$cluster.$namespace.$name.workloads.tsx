@@ -14,7 +14,6 @@ import {
 import { formatAge } from "~/lib/format";
 import { matchesQuery, useListFilters } from "~/lib/use-list-filters";
 import { listWorkloadWorkloads } from "~/clusters/workload.server";
-import { tracedLoader } from "~/lib/request-traces.server";
 import type { WorkloadClusterConnectError, WorkloadKind } from "~/lib/types";
 
 const KINDS: WorkloadKind[] = [
@@ -25,13 +24,13 @@ const KINDS: WorkloadKind[] = [
   "CronJob",
 ];
 
-export const loader = tracedLoader(async ({ params }: Route.LoaderArgs) => {
+export async function loader({ params }: Route.LoaderArgs) {
   const { cluster, namespace, name } = params;
   if (!cluster || !namespace || !name) {
     throw new Response("Missing path params", { status: 400 });
   }
   return listWorkloadWorkloads(cluster, namespace, name);
-});
+}
 
 function errorTitle(kind: WorkloadClusterConnectError["kind"]): string {
   switch (kind) {

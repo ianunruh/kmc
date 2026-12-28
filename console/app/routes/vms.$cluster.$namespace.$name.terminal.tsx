@@ -7,7 +7,6 @@ import { pageTitle } from "~/lib/brand";
 import { canOpenConsole, vmConsolePath, vmPath } from "~/lib/format";
 import { StatusBadge } from "~/ui/status-badge";
 import { getVm } from "~/vms/vms.server";
-import { tracedLoader } from "~/lib/request-traces.server";
 
 /** Client-only terminal props (mirrored to avoid SSR import of xterm). */
 type SshConsoleStatus = "connecting" | "open" | "closed" | "error";
@@ -28,14 +27,14 @@ export function meta({ params }: Route.MetaArgs) {
   return [{ title: pageTitle(`Terminal · ${params.name ?? "VM"}`) }];
 }
 
-export const loader = tracedLoader(async ({ params }: Route.LoaderArgs) => {
+export async function loader({ params }: Route.LoaderArgs) {
   const { cluster, namespace, name } = params;
   if (!cluster || !namespace || !name) {
     throw new Response("Missing path params", { status: 400 });
   }
   const vm = await getVm(cluster, namespace, name);
   return { vm };
-});
+}
 
 function statusColor(status: SshConsoleStatus): string {
   switch (status) {

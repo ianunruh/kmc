@@ -20,7 +20,7 @@ import { authMiddleware, getRequestSession } from "./lib/auth/middleware.server"
 import { getAuthMode } from "./lib/auth/mode.server";
 import { isPublicPath } from "./lib/auth/paths.server";
 import type { AuthMode, SessionUser } from "./lib/auth/types";
-import { tracedLoader } from "./lib/request-traces.server";
+import { serverPerformanceMiddleware } from "./performance/performance.server";
 
 import "@fontsource-variable/geist";
 import "@fontsource/geist-mono/400.css";
@@ -39,6 +39,7 @@ export const links: Route.LinksFunction = () => [
 ];
 
 export const middleware: Route.MiddlewareFunction[] = [
+  serverPerformanceMiddleware,
   authMiddleware as Route.MiddlewareFunction,
 ];
 
@@ -48,7 +49,7 @@ export type RootLoaderData = {
   user: SessionUser | null;
 };
 
-export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
+export async function loader({ request }: Route.LoaderArgs) {
   const url = new URL(request.url);
   const publicAuth = isPublicPath(url.pathname);
 
@@ -77,7 +78,7 @@ export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
       user,
     } satisfies RootLoaderData;
   }
-});
+}
 
 export function Layout({ children }: { children: React.ReactNode }) {
   return (

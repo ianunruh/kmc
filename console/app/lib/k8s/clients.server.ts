@@ -12,7 +12,7 @@ import {
   requireClusterIdentity,
   resolveClusterToken,
 } from "./cluster-config.server";
-import { requestInfoFromUrl, timedRequest } from "~/lib/request-traces.server";
+import { timedRequest } from "~/performance/performance.server";
 
 export { listClusterIds, getSettingsClusterId };
 
@@ -90,12 +90,9 @@ function loadFromPlatformSa(cluster: ClusterId): k8s.KubeConfig {
 function nodeHttpLibrary(): ReturnType<typeof k8s.wrapHttpLibrary> {
   return k8s.wrapHttpLibrary({
     async send(request) {
-      const info = requestInfoFromUrl(
+      return timedRequest(
         request.getHttpMethod().toString(),
         request.getUrl(),
-      );
-      return timedRequest(
-        info,
         () => sendK8sRequest(request),
         (res) => res.httpStatusCode,
       );
@@ -366,10 +363,10 @@ export async function k8sFetch(
   const { body } = init;
 
   const transport = url.protocol === "https:" ? https : http;
-  const info = requestInfoFromUrl(String(opts.method ?? "GET"), url.toString());
 
   return timedRequest(
-    info,
+    String(opts.method ?? "GET"),
+    url,
     () =>
       new Promise<Response>((resolve, reject) => {
         const req = transport.request(url, opts, (res) => {

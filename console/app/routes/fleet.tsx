@@ -19,7 +19,6 @@ import { Overview, Health } from "~/fleet/overview";
 import { Compute, Storage, Network, Ownership } from "~/fleet/resources";
 import { Segment, timestamp, type Scope } from "~/fleet/ui";
 import { patchSearchParams } from "~/lib/search-params";
-import { tracedLoader } from "~/lib/request-traces.server";
 import "~/fleet/fleet.css";
 
 export function meta() {
@@ -28,9 +27,9 @@ export function meta() {
 export function headers() {
   return { "Cache-Control": "private, no-store" };
 }
-export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) =>
-  fleet(new URL(request.url).searchParams),
-);
+export async function loader({ request }: Route.LoaderArgs) {
+  return fleet(new URL(request.url).searchParams);
+}
 
 export function shouldRevalidate({
   currentUrl,

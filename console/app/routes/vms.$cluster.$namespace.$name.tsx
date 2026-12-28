@@ -83,13 +83,12 @@ import { createVmSnapshot } from "~/snapshots/snapshots.server";
 import { useRefresh } from "~/lib/refresh";
 import { useFetcherResult } from "~/lib/use-fetcher-result";
 import { intentSuccessLabel, type VmDetailActionResult } from "~/vms/vm-detail-shared";
-import { tracedLoader } from "~/lib/request-traces.server";
 
 export function meta({ params }: Route.MetaArgs) {
   return [{ title: pageTitle(params.name ?? "VM") }];
 }
 
-export const loader = tracedLoader(async ({ params }: Route.LoaderArgs) => {
+export async function loader({ params }: Route.LoaderArgs) {
   const { cluster, namespace, name } = params;
   if (!cluster || !namespace || !name) {
     throw new Response("Missing path params", { status: 400 });
@@ -99,7 +98,7 @@ export const loader = tracedLoader(async ({ params }: Route.LoaderArgs) => {
     vm,
     prometheusConfigured: hasClusterPrometheus(cluster),
   };
-});
+}
 
 export async function action({ request, params }: Route.ActionArgs) {
   const { cluster, namespace, name } = params;

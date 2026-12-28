@@ -13,18 +13,17 @@ import {
 } from "~/ui";
 import { formatAge, vmPath } from "~/lib/format";
 import { listWorkloadNodes } from "~/clusters/workload.server";
-import { tracedLoader } from "~/lib/request-traces.server";
 import type { KubeClusterMachine, WorkloadClusterConnectError } from "~/lib/types";
 
 const LAYOUT_ID = "routes/clusters.$cluster.$namespace.$name";
 
-export const loader = tracedLoader(async ({ params }: Route.LoaderArgs) => {
+export async function loader({ params }: Route.LoaderArgs) {
   const { cluster, namespace, name } = params;
   if (!cluster || !namespace || !name) {
     throw new Response("Missing path params", { status: 400 });
   }
   return listWorkloadNodes(cluster, namespace, name);
-});
+}
 
 function errorTitle(kind: WorkloadClusterConnectError["kind"]): string {
   switch (kind) {

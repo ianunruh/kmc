@@ -26,7 +26,6 @@ import { notifyActionError } from "~/lib/action-feedback";
 import { logServerError } from "~/lib/errors";
 import { validateDns1123Label, vmTabPath } from "~/lib/format";
 import { getClusterDevboxConfig } from "~/lib/k8s/cluster-config.server";
-import { tracedLoader } from "~/lib/request-traces.server";
 import { loadLaunchContext, resolveLaunchKey } from "~/launch/launch.server";
 import { LaunchPage, MachineName } from "~/launch/launch-page";
 import { Placement, MachineSize, RootDisk, useMachineSettings } from "~/launch/settings";
@@ -36,7 +35,7 @@ export function meta(_args: Route.MetaArgs) {
   return [{ title: pageTitle("Create Dev Box") }];
 }
 
-export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
+export async function loader({ request }: Route.LoaderArgs) {
   const launch = await loadLaunchContext(request);
   return {
     ...launch,
@@ -47,7 +46,7 @@ export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
       )
       .map((c) => c.id),
   };
-});
+}
 
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();

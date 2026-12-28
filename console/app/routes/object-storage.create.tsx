@@ -17,13 +17,12 @@ import {
 } from "~/object-storage/options";
 import { listClusters } from "~/lib/k8s/cluster-health.server";
 import type { ClusterCatalog } from "~/lib/types";
-import { tracedLoader } from "~/lib/request-traces.server";
 
 export function meta(_args: Route.MetaArgs) {
   return [{ title: pageTitle("Create Object Bucket") }];
 }
 
-export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
+export async function loader({ request }: Route.LoaderArgs) {
   const url = new URL(request.url);
   return {
     clusters: await listClusters(),
@@ -33,7 +32,7 @@ export const loader = tracedLoader(async ({ request }: Route.LoaderArgs) => {
       name: getSearchParam(url.searchParams, "name") ?? "",
     },
   };
-});
+}
 
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();

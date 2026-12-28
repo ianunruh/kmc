@@ -11,13 +11,12 @@ import { logServerError } from "~/lib/errors";
 import { imagePath } from "~/lib/format";
 import { getImage, updateImagePreference } from "~/images/images.server";
 import { getClusterCatalog } from "~/lib/k8s/catalog.server";
-import { tracedLoader } from "~/lib/request-traces.server";
 
 export function meta({ params }: Route.MetaArgs) {
   return [{ title: pageTitle(`Edit ${params.name ?? "image"}`) }];
 }
 
-export const loader = tracedLoader(async ({ params }: Route.LoaderArgs) => {
+export async function loader({ params }: Route.LoaderArgs) {
   const { cluster, name } = params;
   if (!cluster || !name) {
     throw new Response("Missing path params", { status: 400 });
@@ -30,7 +29,7 @@ export const loader = tracedLoader(async ({ params }: Route.LoaderArgs) => {
     image,
     preferences: catalog?.preferences.map((p) => p.name) ?? [],
   };
-});
+}
 
 export async function action({ request, params }: Route.ActionArgs) {
   const { cluster, name } = params;
