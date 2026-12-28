@@ -45,7 +45,6 @@
 
 .vm-command code {
   flex: 1;
-  font-size: 0.8125rem;
 }
 
 @container (max-width: 17.5rem) {

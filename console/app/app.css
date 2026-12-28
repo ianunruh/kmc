@@ -5,6 +5,7 @@
   --kmc-accent: var(--mantine-color-accent-4);
   --kmc-accent-soft: color-mix(in srgb, var(--kmc-accent) 13%, transparent);
   --kmc-success: #50dbac;
+  --kmc-compact-font-size: 0.8125rem;
   --kmc-title-size: clamp(1.4rem, 2.15vw, 1.75rem);
 }
 
@@ -24,10 +25,13 @@ a {
   outline-color: var(--kmc-accent);
 }
 
+/* Match resource rows without enlarging inline values in smaller captions. */
 code,
 pre,
-kbd {
+kbd,
+.kmc-mono {
   font-family: var(--mantine-font-family-monospace);
+  font-size: min(1em, var(--kmc-compact-font-size));
 }
 
 .mantine-Title-root {
@@ -221,8 +225,9 @@ kbd {
   padding-left: var(--panel-gutter, 14px);
 }
 
-.kmc-table tbody td {
-  font-size: 13px;
+.kmc-table tbody td,
+.kmc-table .kmc-resource-link {
+  font-size: var(--kmc-compact-font-size);
 }
 
 .kmc-table .mantine-Checkbox-root {
@@ -253,10 +258,6 @@ kbd {
 
 .kmc-resource-link[data-dimmed] {
   color: var(--mantine-color-dimmed);
-}
-
-.kmc-table .kmc-resource-link {
-  font-size: 13px;
 }
 
 .kmc-table .kmc-resource-link[data-dimmed] {

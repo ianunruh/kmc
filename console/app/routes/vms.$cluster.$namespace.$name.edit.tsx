@@ -335,7 +335,7 @@ export default function EditVmPage({ loaderData, actionData }: Route.ComponentPr
               description="One key=value per line. Always applied on save."
               minRows={6}
               autosize
-              styles={{ input: { fontFamily: "var(--mantine-font-family-monospace)" } }}
+              classNames={{ input: "kmc-mono" }}
               {...form.getInputProps("labelsText")}
             />
           </FormSection>

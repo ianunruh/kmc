@@ -350,7 +350,7 @@ export default function SshKeysPage({ loaderData }: Route.ComponentProps) {
               minRows={3}
               autosize
               required
-              styles={{ input: { fontFamily: "var(--mantine-font-family-monospace)" } }}
+              classNames={{ input: "kmc-mono" }}
               {...form.getInputProps("publicKey")}
             />
             <Group justify="flex-end">

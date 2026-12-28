@@ -1,6 +1,7 @@
 import {
   alpha,
   createTheme,
+  Text,
   type CSSVariablesResolver,
   type MantineColorsTuple,
 } from "@mantine/core";
@@ -42,6 +43,14 @@ export const theme = createTheme({
   fontFamily: sans,
   fontFamilyMonospace:
     '"Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+  components: {
+    Text: Text.extend({
+      classNames: (_, { ff, size }) =>
+        (ff === "monospace" || ff === "mono") && (size === "sm" || size === undefined)
+          ? { root: "kmc-mono" }
+          : {},
+    }),
+  },
   cursorType: "pointer",
   defaultRadius: "md",
   radius: { sm: "0.375rem", md: "0.5rem", lg: "0.75rem" },

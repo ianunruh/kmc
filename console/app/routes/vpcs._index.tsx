@@ -309,7 +309,7 @@ export default function VpcsPage({ loaderData }: Route.ComponentProps) {
                   <Table.Td>
                     <Text size="sm" ff="monospace">
                       {vpc.cidr ?? (
-                        <Text span c="dimmed" ff="text">
+                        <Text span inherit c="dimmed" ff="text">
                           L2 only
                         </Text>
                       )}
