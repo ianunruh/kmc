@@ -229,7 +229,7 @@ export default function NamespacesPage({ loaderData }: Route.ComponentProps) {
             {filtered.map((ns) => {
               const key = clusterResourceKey(ns);
               return (
-                <Table.Tr key={key} bg={isSelected(key) ? "dark.7" : undefined}>
+                <Table.Tr key={key}>
                   <Table.Td w={40}>
                     <Checkbox
                       aria-label={`Select ${ns.name}`}

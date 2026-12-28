@@ -353,7 +353,7 @@ export default function CreateHttpRoutePage({
         that points at that Service. Attach the route to an existing Gateway (Envoy
         Gateway). Membership chooses the selector: single VM, stamped group, or existing
         pod-template labels. Need raw TCP/UDP instead?{" "}
-        <Text component={Link} to={lbPrefill} size="sm" c="blue.4" span>
+        <Text component={Link} to={lbPrefill} size="sm" c="blue" span>
           Create a Load Balancer
         </Text>
         .

@@ -249,7 +249,7 @@ export default function RoutersPage({ loaderData }: Route.ComponentProps) {
             {filtered.map((r) => {
               const key = resourceKey(r);
               return (
-                <Table.Tr key={key} bg={isSelected(key) ? "dark.7" : undefined}>
+                <Table.Tr key={key}>
                   <Table.Td w={40}>
                     <Checkbox
                       aria-label={`Select ${r.name}`}

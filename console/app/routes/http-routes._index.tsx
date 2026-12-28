@@ -273,7 +273,7 @@ export default function HttpRoutesPage({ loaderData }: Route.ComponentProps) {
             {filtered.map((route) => {
               const key = resourceKey(route);
               return (
-                <Table.Tr key={key} bg={isSelected(key) ? "dark.7" : undefined}>
+                <Table.Tr key={key}>
                   <Table.Td w={40}>
                     <Checkbox
                       aria-label={`Select ${route.name}`}

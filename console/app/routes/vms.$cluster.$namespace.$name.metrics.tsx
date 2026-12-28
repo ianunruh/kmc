@@ -44,7 +44,7 @@ function MetricChart({
           {value && <MetricValue value={value} />}
         </div>
         {hint && (
-          <Text size="sm" c="dark.1">
+          <Text size="sm" c="gray">
             {hint}
           </Text>
         )}

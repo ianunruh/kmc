@@ -263,7 +263,7 @@ export default function LoadBalancersPage({ loaderData }: Route.ComponentProps) 
             {filtered.map((lb) => {
               const key = resourceKey(lb);
               return (
-                <Table.Tr key={key} bg={isSelected(key) ? "dark.7" : undefined}>
+                <Table.Tr key={key}>
                   <Table.Td w={40}>
                     <Checkbox
                       aria-label={`Select ${lb.name}`}

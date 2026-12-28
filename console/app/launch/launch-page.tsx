@@ -190,7 +190,7 @@ export function LaunchPage({
                   </div>
                 ))}
               </dl>
-              <Text size="sm" c={missing ? "yellow.4" : "dimmed"} role="status">
+              <Text size="sm" c={missing ? "yellow" : "dimmed"} role="status">
                 {missing || after}
               </Text>
               <Button

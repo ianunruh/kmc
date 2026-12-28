@@ -375,7 +375,7 @@ export default function PortForwardsPage({ loaderData }: Route.ComponentProps) {
             {filtered.map((f) => {
               const key = portForwardKey(f);
               return (
-                <Table.Tr key={key} bg={isSelected(key) ? "dark.7" : undefined}>
+                <Table.Tr key={key}>
                   <Table.Td w={40}>
                     <Checkbox
                       aria-label={`Select ${f.public}:${f.publicPort}`}

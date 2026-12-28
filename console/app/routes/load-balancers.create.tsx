@@ -293,7 +293,7 @@ export default function CreateLoadBalancerPage({
         correctness on this platform). The guest must listen on the{" "}
         <strong>pod/masquerade</strong> interface, not only Multus. Need HTTP host/path
         routing instead?{" "}
-        <Text component={Link} to={httpRoutePrefill} size="sm" c="blue.4" span>
+        <Text component={Link} to={httpRoutePrefill} size="sm" c="blue" span>
           Create an HTTP Route
         </Text>
         .

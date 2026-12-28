@@ -2,12 +2,12 @@
   --paper: var(--kmc-panel);
   --line: var(--kmc-border);
   --muted: var(--mantine-color-dimmed);
-  --sub: var(--mantine-color-dark-6);
+  --sub: var(--kmc-subtle);
   --mint: var(--kmc-success);
-  --blue: #80afff;
-  --violet: #bd9dff;
-  --cyan: #63d4ea;
-  --amber: #f4b461;
+  --blue: var(--mantine-color-blue-text);
+  --violet: var(--mantine-color-violet-text);
+  --cyan: var(--mantine-color-cyan-text);
+  --amber: var(--mantine-color-yellow-text);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 14px;
@@ -59,10 +59,9 @@
 .fleet :is(input, select) {
   border-radius: var(--mantine-radius-md);
   padding: 6px 10px;
-  border: 1px solid var(--mantine-color-dark-4);
+  border: 1px solid var(--kmc-control-border);
   background: var(--paper);
   max-width: 100%;
-  color-scheme: dark;
 }
 .fleet input::placeholder {
   color: var(--muted);
@@ -105,7 +104,7 @@
 }
 .fleet .fl-segment {
   background: var(--kmc-bg);
-  border: 1px solid var(--mantine-color-dark-4);
+  border: 1px solid var(--kmc-control-border);
   border-radius: var(--mantine-radius-md);
   gap: 1px;
   padding: 4px;
@@ -118,14 +117,14 @@
   font-size: 14px;
   font-weight: 600;
   border-radius: 4px;
-  color: var(--mantine-color-dark-1);
+  color: var(--kmc-secondary);
 }
 .fleet .fl-segment button[aria-pressed="true"] {
-  background: var(--kmc-accent);
-  color: var(--kmc-bg);
+  background: var(--kmc-signal);
+  color: var(--mantine-primary-color-contrast);
 }
 .fleet .fl-segment button:focus-visible {
-  outline-color: var(--mantine-color-white);
+  outline-color: var(--mantine-color-bright);
   outline-offset: 1px;
 }
 .fleet .fl-tabs {
@@ -153,7 +152,7 @@
   overflow-wrap: anywhere;
 }
 .fleet :is(.fl-link, .fl-segment button[aria-pressed="false"], .fl-tabs button):hover {
-  color: white;
+  color: var(--mantine-color-bright);
 }
 .fleet .fl-coverage {
   font-size: 12px;
@@ -186,7 +185,7 @@
 }
 .fleet .fl-dot {
   border-radius: 50%;
-  box-shadow: 0 0 0 3px #42dbaf20;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--mint) 12%, transparent);
   margin: 3px;
 }
 .fleet :is(.fl-panel, .fl-metric, .fl-stats) {
@@ -309,7 +308,7 @@
   color: var(--amber);
 }
 .fleet .fl-critical {
-  color: #ff8a80;
+  color: var(--mantine-color-red-text);
 }
 .fleet .fl-review {
   color: var(--blue);
@@ -365,7 +364,7 @@
   gap: 5px;
   overflow-wrap: anywhere;
   padding: 12px 15px;
-  background: var(--mantine-color-dark-8);
+  background: var(--kmc-bg);
   border-top: 1px solid var(--line);
 }
 .fleet .fl-evidence .fl-link {
@@ -383,7 +382,7 @@
   gap: 6px 15px;
   justify-content: flex-start;
   font-size: 14px;
-  color: var(--mantine-color-dark-1);
+  color: var(--kmc-secondary);
 }
 .fleet .fl-key i {
   width: 10px;
@@ -411,7 +410,7 @@
   right: calc(100% + 8px);
   transform: translateY(-50%);
   font-size: 14px;
-  color: var(--mantine-color-dark-1);
+  color: var(--kmc-secondary);
 }
 .fleet .fl-plot svg,
 .fleet .fl-plot input {
@@ -433,7 +432,7 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  border-left: 1px dashed var(--mantine-color-dark-2);
+  border-left: 1px dashed var(--muted);
 }
 .fleet .fl-cursor b {
   position: absolute;
@@ -450,7 +449,7 @@
   font-size: 14px;
   display: flex;
   justify-content: space-between;
-  color: var(--mantine-color-dark-1);
+  color: var(--kmc-secondary);
 }
 @container plot (max-width: 270px) {
   .fleet .fl-dates span:nth-child(even) {
@@ -489,7 +488,7 @@
 .fleet th {
   font-size: 12px;
   font-weight: 600;
-  color: var(--mantine-color-dark-1);
+  color: var(--kmc-secondary);
   background: var(--sub);
   padding-block: 8px;
   white-space: nowrap;
@@ -508,7 +507,7 @@
   text-align: right;
 }
 .fleet .fl-gauge > div {
-  background: var(--mantine-color-dark-4);
+  background: var(--line);
   height: 6px;
   border-radius: 3px;
   min-width: 32px;
@@ -526,7 +525,8 @@
   top: 0;
   height: 100%;
   width: 2px;
-  background: #eef3fb;
+  background: var(--mantine-color-text);
+  box-shadow: 0 0 0 1px var(--paper);
 }
 @container fleet (max-width:990px) {
   .fleet :is(td, th) {

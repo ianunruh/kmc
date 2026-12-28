@@ -285,7 +285,7 @@ export default function DatabasesPage({ loaderData }: Route.ComponentProps) {
             {filtered.map((db) => {
               const key = resourceKey(db);
               return (
-                <Table.Tr key={key} bg={isSelected(key) ? "dark.7" : undefined}>
+                <Table.Tr key={key}>
                   <Table.Td w={40}>
                     <Checkbox
                       aria-label={`Select ${db.name}`}

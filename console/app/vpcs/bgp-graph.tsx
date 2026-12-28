@@ -14,18 +14,18 @@ const PAD_X = 24;
 const PAD_Y = 28;
 const HEADER_H = 22;
 
-const COLOR_ROUTER = "#15aabf";
-const COLOR_VPC = "#20c997";
-const COLOR_TGW = "#f06595";
-const COLOR_PEER = "#339af0";
+const COLOR_ROUTER = "var(--mantine-color-cyan-text)";
+const COLOR_VPC = "var(--mantine-color-teal-text)";
+const COLOR_TGW = "var(--mantine-color-pink-text)";
+const COLOR_PEER = "var(--mantine-color-blue-text)";
 
 const STATE_STROKE: Record<string, string> = {
-  Established: "#20c997",
-  Active: "#fcc419",
-  Connect: "#fcc419",
-  OpenSent: "#fcc419",
-  OpenConfirm: "#fcc419",
-  Idle: "#495057",
+  Established: "var(--mantine-color-teal-text)",
+  Active: "var(--mantine-color-yellow-text)",
+  Connect: "var(--mantine-color-yellow-text)",
+  OpenSent: "var(--mantine-color-yellow-text)",
+  OpenConfirm: "var(--mantine-color-yellow-text)",
+  Idle: "var(--mantine-color-dimmed)",
 };
 
 type LayoutNode = {
@@ -327,7 +327,7 @@ export function BGPNeighborGraph({
               hoverId === id ||
               hoverId === LOCAL_ID;
             const selected = selectedId === id;
-            const stroke = STATE_STROKE[n.state ?? ""] ?? "#495057";
+            const stroke = STATE_STROKE[n.state ?? ""] ?? "var(--mantine-color-dimmed)";
             return (
               <path
                 key={`e-${id}`}

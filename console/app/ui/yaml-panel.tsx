@@ -55,7 +55,7 @@ export function YamlPanel({
           block
           style={{
             background: "transparent",
-            color: "#c5ced9",
+            color: "var(--mantine-color-text)",
             fontSize: 12,
             lineHeight: 1.55,
             margin: 0,

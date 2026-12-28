@@ -15,17 +15,17 @@ const HUB_W = 200;
 const HUB_H = 56;
 const PAD = 28;
 
-const COLOR_HUB = "#f06595";
-const COLOR_ROUTER = "#15aabf";
-const COLOR_FABRIC = "#495057";
+const COLOR_HUB = "var(--mantine-color-pink-text)";
+const COLOR_ROUTER = "var(--mantine-color-cyan-text)";
+const COLOR_FABRIC = "var(--mantine-color-dimmed)";
 
 const STATE_STROKE: Record<string, string> = {
-  Established: "#20c997",
-  Active: "#fcc419",
-  Connect: "#fcc419",
-  OpenSent: "#fcc419",
-  OpenConfirm: "#fcc419",
-  Idle: "#495057",
+  Established: "var(--mantine-color-teal-text)",
+  Active: "var(--mantine-color-yellow-text)",
+  Connect: "var(--mantine-color-yellow-text)",
+  OpenSent: "var(--mantine-color-yellow-text)",
+  OpenConfirm: "var(--mantine-color-yellow-text)",
+  Idle: "var(--mantine-color-dimmed)",
 };
 
 type LayoutNode = {
@@ -137,15 +137,16 @@ function buildSessions(tgwName: string, speakers: TransitBGPSpeaker[]): MeshSess
 }
 
 function speakerStroke(s: TransitBGPSpeaker): string {
-  if (s.missing) return "#fa5252";
-  if (!s.hasBGP) return "#495057";
+  if (s.missing) return "var(--mantine-color-red-text)";
+  if (!s.hasBGP) return "var(--mantine-color-dimmed)";
   const states = s.neighbors.map((n) => n.state ?? "");
   if (states.length > 0 && states.every((x) => x === "Established")) {
     return STATE_STROKE.Established;
   }
   if (states.some((x) => x === "Established")) return STATE_STROKE.Active;
-  if (states.length > 0) return STATE_STROKE[states[0] ?? ""] ?? "#fcc419";
-  return "#fcc419";
+  if (states.length > 0)
+    return STATE_STROKE[states[0] ?? ""] ?? "var(--mantine-color-yellow-text)";
+  return "var(--mantine-color-yellow-text)";
 }
 
 function truncate(s: string, max: number): string {
@@ -333,7 +334,7 @@ export function TransitBGPGraph({
                 stroke={COLOR_FABRIC}
                 strokeWidth={1}
                 strokeDasharray="4 4"
-                opacity={lit(speakerId(s)) || lit(HUB_ID) ? 0.55 : 0.12}
+                opacity={lit(speakerId(s)) || lit(HUB_ID) ? 0.8 : 0.12}
                 style={{ transition: "opacity 120ms ease" }}
               />
             );
@@ -348,7 +349,8 @@ export function TransitBGPGraph({
             const d = `M ${a.cx} ${a.cy} Q ${cp.x} ${cp.y} ${b.cx} ${b.cy}`;
             const selected = selectedId === sess.id;
             const hovered = hoverId === sess.id;
-            const stroke = STATE_STROKE[sessionState(sess)] ?? "#868e96";
+            const stroke =
+              STATE_STROKE[sessionState(sess)] ?? "var(--mantine-color-dimmed)";
             return (
               <g key={sess.id}>
                 <path
@@ -380,7 +382,7 @@ export function TransitBGPGraph({
             if (!pos) return null;
             const selected = selectedId === id;
             const hovered = hoverId === id;
-            const color = s.hasBGP ? COLOR_ROUTER : "#868e96";
+            const color = s.hasBGP ? COLOR_ROUTER : "var(--mantine-color-dimmed)";
             const subtitle = s.missing
               ? "router missing"
               : s.hasBGP

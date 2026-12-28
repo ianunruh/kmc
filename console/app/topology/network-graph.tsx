@@ -26,12 +26,12 @@ const RIGHT_COL_KINDS = new Set<TopologyNetworkNode["kind"]>([
 ]);
 
 const KIND_COLORS: Record<TopologyNetworkNode["kind"], string> = {
-  vpc: "#20c997",
-  transitgateway: "#f06595",
-  multus: "#339af0",
-  pod: "#868e96",
-  httproute: "#cc5de8",
-  loadbalancer: "#15aabf",
+  vpc: "var(--mantine-color-teal-text)",
+  transitgateway: "var(--mantine-color-pink-text)",
+  multus: "var(--mantine-color-blue-text)",
+  pod: "var(--mantine-color-dimmed)",
+  httproute: "var(--mantine-color-grape-text)",
+  loadbalancer: "var(--mantine-color-cyan-text)",
 };
 
 const KIND_LABELS: Record<TopologyNetworkNode["kind"], string> = {
@@ -44,13 +44,13 @@ const KIND_LABELS: Record<TopologyNetworkNode["kind"], string> = {
 };
 
 /** Floating IP (public Multus → private target) edges. */
-const FLOATING_EDGE_COLOR = "#fab005";
+const FLOATING_EDGE_COLOR = "var(--mantine-color-yellow-text)";
 /** Port forward edges (public Multus:port → private). */
-const PORTFORWARD_EDGE_COLOR = "#fd7e14";
+const PORTFORWARD_EDGE_COLOR = "var(--mantine-color-orange-text)";
 /** HTTPRoute (pod network → VM) edges. */
-const HTTP_ROUTE_EDGE_COLOR = "#cc5de8";
+const HTTP_ROUTE_EDGE_COLOR = "var(--mantine-color-grape-text)";
 /** LoadBalancer VIP edges. */
-const LOADBALANCER_EDGE_COLOR = "#15aabf";
+const LOADBALANCER_EDGE_COLOR = "var(--mantine-color-cyan-text)";
 
 const RIGHT_KIND_ORDER: Record<string, number> = {
   pod: 0,
@@ -59,17 +59,17 @@ const RIGHT_KIND_ORDER: Record<string, number> = {
 };
 
 const STATUS_STROKE: Record<string, string> = {
-  Running: "#20c997",
-  Starting: "#fcc419",
-  Provisioning: "#fcc419",
-  WaitingForVolumeBinding: "#fcc419",
-  Migrating: "#22b8cf",
-  Paused: "#be4bdb",
-  Stopping: "#fd7e14",
-  Terminating: "#fd7e14",
-  Stopped: "#495057",
-  Error: "#fa5252",
-  CrashLoopBackOff: "#fa5252",
+  Running: "var(--mantine-color-teal-text)",
+  Starting: "var(--mantine-color-yellow-text)",
+  Provisioning: "var(--mantine-color-yellow-text)",
+  WaitingForVolumeBinding: "var(--mantine-color-yellow-text)",
+  Migrating: "var(--mantine-color-cyan-text)",
+  Paused: "var(--mantine-color-grape-text)",
+  Stopping: "var(--mantine-color-orange-text)",
+  Terminating: "var(--mantine-color-orange-text)",
+  Stopped: "var(--mantine-color-dimmed)",
+  Error: "var(--mantine-color-red-text)",
+  CrashLoopBackOff: "var(--mantine-color-red-text)",
 };
 
 type LayoutNode = {
@@ -261,7 +261,7 @@ export function NetworkGraph({
     related != null && !related.networkIds.has(id) ? 0.22 : 1;
   const dimmedVm = (id: string) => (related != null && !related.vmIds.has(id) ? 0.22 : 1);
   const edgeOpacity = (id: string) => {
-    if (!related) return 0.55;
+    if (!related) return 0.8;
     return related.edgeIds.has(id) ? 0.95 : 0.08;
   };
 
@@ -427,7 +427,7 @@ export function NetworkGraph({
                     ? LOADBALANCER_EDGE_COLOR
                     : net
                       ? KIND_COLORS[net.kind]
-                      : "#868e96";
+                      : "var(--mantine-color-dimmed)";
             return (
               <path
                 key={e.id}
@@ -524,7 +524,7 @@ export function NetworkGraph({
           {vms.map((v) => {
             const pos = layout.vmLayout.get(v.id);
             if (!pos) return null;
-            const stroke = STATUS_STROKE[v.status] ?? "#495057";
+            const stroke = STATUS_STROKE[v.status] ?? "var(--mantine-color-dimmed)";
             const opacity = dimmedVm(v.id);
             const href = vmPath(v);
             return (
@@ -559,7 +559,7 @@ export function NetworkGraph({
                   cx={pos.x + 14}
                   cy={pos.y + NODE_H / 2}
                   r={4}
-                  fill={v.ready ? "#20c997" : stroke}
+                  fill={v.ready ? "var(--mantine-color-teal-text)" : stroke}
                 />
                 <text
                   x={pos.x + 26}
@@ -713,31 +713,31 @@ function HoverSummary({
           </Text>
         )}
         {floatLabels.length > 0 ? (
-          <Text size="xs" c="yellow.6">
+          <Text size="xs" c="yellow">
             FIP → {floatLabels.slice(0, 6).join(", ")}
             {floatLabels.length > 6 ? "…" : ""}
           </Text>
         ) : null}
         {net.kind !== "httproute" && httpRouteLabels.length > 0 ? (
-          <Text size="xs" c="grape.5">
+          <Text size="xs" c="grape">
             HTTP Route → {httpRouteLabels.slice(0, 6).join(", ")}
             {httpRouteLabels.length > 6 ? "…" : ""}
           </Text>
         ) : null}
         {net.kind === "httproute" && httpRouteLabels.length > 0 ? (
-          <Text size="xs" c="grape.5">
+          <Text size="xs" c="grape">
             {httpRouteLabels.slice(0, 6).join(", ")}
             {httpRouteLabels.length > 6 ? "…" : ""}
           </Text>
         ) : null}
         {net.kind !== "loadbalancer" && lbLabels.length > 0 ? (
-          <Text size="xs" c="cyan.5">
+          <Text size="xs" c="cyan">
             LB → {lbLabels.slice(0, 6).join(", ")}
             {lbLabels.length > 6 ? "…" : ""}
           </Text>
         ) : null}
         {net.kind === "loadbalancer" && lbLabels.length > 0 ? (
-          <Text size="xs" c="cyan.5">
+          <Text size="xs" c="cyan">
             {lbLabels.slice(0, 6).join(", ")}
             {lbLabels.length > 6 ? "…" : ""}
           </Text>
@@ -783,17 +783,17 @@ function HoverSummary({
           {nets.length > 0 ? `: ${nets.join(", ")}` : ""}
         </Text>
         {floats.length > 0 ? (
-          <Text size="xs" c="yellow.6">
+          <Text size="xs" c="yellow">
             FIP {floats.join(", ")}
           </Text>
         ) : null}
         {httpRouteHosts.length > 0 ? (
-          <Text size="xs" c="grape.5">
+          <Text size="xs" c="grape">
             HTTP Route {httpRouteHosts.join(", ")}
           </Text>
         ) : null}
         {lbAddrs.length > 0 ? (
-          <Text size="xs" c="cyan.5">
+          <Text size="xs" c="cyan">
             LB {lbAddrs.join(", ")}
           </Text>
         ) : null}

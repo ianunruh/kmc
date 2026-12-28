@@ -651,7 +651,7 @@ export default function CreateVmPage({ loaderData, actionData }: Route.Component
           {launchNamePreview && launchNamePreview.length > 1 ? (
             <Text size="xs" c="dimmed">
               Will create{" "}
-              <Text span ff="monospace" c="gray.4">
+              <Text span ff="monospace" c="gray">
                 {launchNamePreview.length <= 8
                   ? launchNamePreview.join(", ")
                   : `${launchNamePreview.slice(0, 6).join(", ")} … ${launchNamePreview[launchNamePreview.length - 1]}`}
@@ -850,11 +850,11 @@ export default function CreateVmPage({ loaderData, actionData }: Route.Component
                 {selectedNetworkInfos.map((n) =>
                   n.ipPool ? (
                     <Text key={n.name} size="xs" c="dimmed">
-                      <Text span ff="monospace" c="gray.4">
+                      <Text span ff="monospace" c="gray">
                         {n.name}
                       </Text>
                       : auto-assigns from pool{" "}
-                      <Text span ff="monospace" c="gray.4">
+                      <Text span ff="monospace" c="gray">
                         {n.ipPool.id}
                       </Text>{" "}
                       ({n.ipPool.cidr}
@@ -865,7 +865,7 @@ export default function CreateVmPage({ loaderData, actionData }: Route.Component
                     </Text>
                   ) : n.name ? (
                     <Text key={n.name} size="xs" c="dimmed">
-                      <Text span ff="monospace" c="gray.4">
+                      <Text span ff="monospace" c="gray">
                         {n.name}
                       </Text>
                       : no IP pool — guest networking left unconfigured by kmc

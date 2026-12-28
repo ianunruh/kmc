@@ -280,7 +280,7 @@ export default function ObjectStoragePage({ loaderData }: Route.ComponentProps) 
             {filtered.map((b) => {
               const key = resourceKey(b);
               return (
-                <Table.Tr key={key} bg={isSelected(key) ? "dark.7" : undefined}>
+                <Table.Tr key={key}>
                   <Table.Td w={40}>
                     <Checkbox
                       aria-label={`Select ${b.name}`}

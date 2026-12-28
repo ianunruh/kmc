@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { CONSOLE_NAME } from "~/lib/brand";
+import { BRAND_NAME, CONSOLE_NAME } from "~/lib/brand";
 
 export function Brand({ onClick }: { onClick?: () => void }) {
   return (
@@ -11,7 +11,8 @@ export function Brand({ onClick }: { onClick?: () => void }) {
       aria-label={CONSOLE_NAME}
     >
       <img width="30" height="30" src="/favicon.svg" alt="" />
-      <span>{CONSOLE_NAME}</span>
+      <span>{BRAND_NAME}</span>
+      <span className="kmc-brand-product">Console</span>
     </Link>
   );
 }

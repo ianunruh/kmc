@@ -34,10 +34,7 @@ export default function NamespaceYamlTab({ loaderData }: Route.ComponentProps) {
                   <Group key={k} gap="xs" wrap="nowrap" align="flex-start">
                     <Code
                       style={{
-                        color:
-                          k === VM_ALLOWED_LABEL
-                            ? "var(--mantine-color-teal-4)"
-                            : undefined,
+                        color: k === VM_ALLOWED_LABEL ? "var(--kmc-success)" : undefined,
                       }}
                     >
                       {k}

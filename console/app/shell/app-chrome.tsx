@@ -48,6 +48,7 @@ import type { AuthMode, SessionUser } from "~/lib/auth/types";
 import { Brand } from "./brand";
 import { ClusterHealth } from "./cluster-health";
 import { RefreshControl } from "./refresh-control";
+import { ThemeSelector } from "./theme-selector";
 import { PerformanceFooter } from "~/performance/performance-footer";
 import { TopLoadingBar } from "./top-loading-bar";
 
@@ -225,7 +226,8 @@ export function AppChrome({
     return (
       <>
         <TopLoadingBar />
-        <Box className="kmc-auth" mih="100dvh" p="md">
+        <Box className="kmc-auth" mih="100dvh" px="md">
+          <ThemeSelector />
           {children}
         </Box>
       </>
@@ -279,6 +281,7 @@ export function AppChrome({
               <ClusterHealth clusters={clusters} />
             </Box>
             <RefreshControl />
+            <ThemeSelector />
             <Group className="kmc-account" gap="sm" wrap="nowrap">
               {authMode === "kubeconfig" && (
                 <Group gap={5} wrap="nowrap" visibleFrom="md" c="dimmed">

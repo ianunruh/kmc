@@ -380,7 +380,7 @@ export function VmTable({ vms }: { vms: VmSummary[] }) {
                 const key = resourceKey(vm);
                 const ipv4 = displayAllocatedIpv4(vm.allocatedIpv4);
                 return (
-                  <Table.Tr key={key} bg={isSelected(key) ? "dark.7" : undefined}>
+                  <Table.Tr key={key}>
                     <Table.Td>
                       <Checkbox
                         aria-label={`Select ${vm.name}`}
@@ -467,7 +467,7 @@ export function VmTable({ vms }: { vms: VmSummary[] }) {
                           <Tooltip
                             label={`Floating IP${vm.floatingIpv4.length > 1 ? "s" : ""}`}
                           >
-                            <Text size="xs" ff="monospace" c="teal.5">
+                            <Text size="xs" ff="monospace" c="teal">
                               {vm.floatingIpv4.join(", ")}
                             </Text>
                           </Tooltip>
@@ -476,7 +476,7 @@ export function VmTable({ vms }: { vms: VmSummary[] }) {
                           <Tooltip
                             label={`HTTP route host${vm.httpRouteHosts.length > 1 ? "s" : ""}`}
                           >
-                            <Text size="xs" ff="monospace" c="grape.4">
+                            <Text size="xs" ff="monospace" c="grape">
                               {vm.httpRouteHosts.join(", ")}
                             </Text>
                           </Tooltip>
@@ -486,7 +486,7 @@ export function VmTable({ vms }: { vms: VmSummary[] }) {
                           <Tooltip
                             label={`Load balancer VIP${vm.loadBalancerAddresses.length > 1 ? "s" : ""}`}
                           >
-                            <Text size="xs" ff="monospace" c="cyan.4">
+                            <Text size="xs" ff="monospace" c="cyan">
                               {vm.loadBalancerAddresses.join(", ")}
                             </Text>
                           </Tooltip>

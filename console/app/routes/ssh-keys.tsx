@@ -273,7 +273,7 @@ export default function SshKeysPage({ loaderData }: Route.ComponentProps) {
                 emptyMessage="No SSH keys saved yet. Add a public key to select it when creating VMs."
               >
                 {keys.map((key) => (
-                  <Table.Tr key={key.id} bg={isSelected(key.id) ? "dark.7" : undefined}>
+                  <Table.Tr key={key.id}>
                     <Table.Td w={40}>
                       <Checkbox
                         aria-label={`Select ${key.name}`}

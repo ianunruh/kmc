@@ -8,7 +8,7 @@
   gap: 9px;
   font-size: 14px;
   font-weight: 600;
-  color: var(--mantine-color-dark-0);
+  color: var(--mantine-color-text);
   white-space: nowrap;
 }
 
@@ -37,7 +37,7 @@
   }
 
   .kmc-vm-table thead tr {
-    background: var(--mantine-color-dark-6);
+    background: var(--kmc-subtle);
     padding-block: 10px;
     grid-template-columns: 16px auto;
     gap: 10px;
@@ -50,8 +50,7 @@
   }
 
   .kmc-vm-table th:nth-child(n + 3),
-  .kmc-vm-table th:nth-child(2) > span:first-child,
-  .kmc-vm-name svg {
+  .kmc-vm-table th:nth-child(2) > span:first-child {
     display: none;
   }
 
@@ -65,7 +64,6 @@
   }
 
   .kmc-vm-table .kmc-vm-name .kmc-resource-link {
-    display: inline;
     white-space: normal;
   }
 
@@ -105,10 +103,17 @@
   .kmc-vm-table td[data-label]::before {
     content: attr(data-label);
     font-size: 11px;
-    color: var(--mantine-color-dark-2);
+    font-weight: 500;
+    color: var(--mantine-color-dimmed);
   }
 
   .kmc-vm-table td[data-label] > * {
     min-width: 0;
+  }
+}
+
+@container vm-list (max-width: 440px) {
+  .kmc-vm-name svg {
+    display: none;
   }
 }

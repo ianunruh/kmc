@@ -7,7 +7,14 @@ import {
   type MetricSeries,
 } from "~/lib/prometheus/types";
 
-const COLORS = ["#20c997", "#4dabf7", "#fab005", "#e599f7", "#ff6b6b", "#868e96"];
+const COLORS = [
+  "var(--mantine-color-teal-text)",
+  "var(--mantine-color-blue-text)",
+  "var(--mantine-color-yellow-text)",
+  "var(--mantine-color-grape-text)",
+  "var(--mantine-color-red-text)",
+  "var(--mantine-color-dimmed)",
+];
 
 export type TimeSeriesChartProps = {
   series: MetricSeries[];
@@ -37,9 +44,8 @@ export function MetricsRangeControl({
       value={value}
       onChange={onChange}
       size="sm"
-      color="accent.4"
       styles={{
-        root: { border: "1px solid var(--mantine-color-dark-4)" },
+        root: { border: "1px solid var(--kmc-control-border)" },
         label: { minWidth: 52, padding: "6px 12px", fontWeight: 600 },
       }}
     />
@@ -164,7 +170,7 @@ export function TimeSeriesChart({
           background: "var(--kmc-bg)",
         }}
       >
-        <Text size="sm" c="dark.1">
+        <Text size="sm" c="gray">
           {emptyLabel}
         </Text>
       </div>
@@ -221,7 +227,7 @@ export function TimeSeriesChart({
                 display: "inline-block",
               }}
             />
-            <Text size="sm" c="dark.1">
+            <Text size="sm" c="gray">
               {p.label}
             </Text>
           </Group>
@@ -236,7 +242,7 @@ export function TimeSeriesChart({
           fontSize: 14,
           fontWeight: 500,
           fontVariantNumeric: "tabular-nums",
-          fill: "var(--mantine-color-dark-1)",
+          fill: "var(--kmc-secondary)",
           background: "var(--kmc-bg)",
           borderRadius: "var(--mantine-radius-md)",
         }}
@@ -310,7 +316,7 @@ export function TimeSeriesChart({
               x2={xOf(hover.t)}
               y1={pad.top}
               y2={pad.top + innerH}
-              stroke="var(--mantine-color-dark-1)"
+              stroke="var(--kmc-secondary)"
               strokeWidth={1}
               strokeDasharray="3 3"
             />
@@ -358,7 +364,7 @@ export function TimeSeriesChart({
             boxShadow: "0 4px 16px rgba(0,0,0,0.4)",
           }}
         >
-          <Text size="sm" c="dark.1" mb={4}>
+          <Text size="sm" c="gray" mb={4}>
             {showDate && `${date.format(hover.t * 1000)} · `}
             {clock.format(hover.t * 1000)}
           </Text>

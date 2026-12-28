@@ -302,10 +302,7 @@ export default function InstanceTypesPage({ loaderData }: Route.ComponentProps) 
               const key = clusterResourceKey(it);
               const selectable = !it.builtin;
               return (
-                <Table.Tr
-                  key={key}
-                  bg={selectable && isSelected(key) ? "dark.7" : undefined}
-                >
+                <Table.Tr key={key}>
                   <Table.Td w={40}>
                     {selectable ? (
                       <Checkbox

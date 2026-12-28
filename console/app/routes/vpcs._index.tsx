@@ -268,7 +268,7 @@ export default function VpcsPage({ loaderData }: Route.ComponentProps) {
             {filtered.map((vpc) => {
               const key = resourceKey(vpc);
               return (
-                <Table.Tr key={key} bg={isSelected(key) ? "dark.7" : undefined}>
+                <Table.Tr key={key}>
                   <Table.Td w={40}>
                     <Checkbox
                       aria-label={`Select ${vpc.name}`}

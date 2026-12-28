@@ -264,7 +264,7 @@ export default function ImagesPage({ loaderData }: Route.ComponentProps) {
               const key = clusterResourceKey(img);
               const sizeLabel = img.capacity ?? img.size ?? "—";
               return (
-                <Table.Tr key={key} bg={isSelected(key) ? "dark.7" : undefined}>
+                <Table.Tr key={key}>
                   <Table.Td w={40}>
                     <Checkbox
                       aria-label={`Select ${img.name}`}
