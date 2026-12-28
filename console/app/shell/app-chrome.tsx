@@ -53,6 +53,7 @@ import { TopLoadingBar } from "./top-loading-bar";
 type NavItem = {
   to: string;
   label: string;
+  createLabel?: string;
   icon: typeof IconServer;
   match: (path: string) => boolean;
 };
@@ -67,16 +68,18 @@ const NAV_SECTIONS: NavSection[] = [
     label: "Compute",
     items: [
       {
-        to: "/",
-        label: "Dev Boxes",
-        icon: IconTerminal2,
-        match: (path: string) => path === "/" || path.startsWith("/dev-boxes"),
-      },
-      {
         to: "/vms",
         label: "Virtual Machines",
+        createLabel: "Launch VM",
         icon: IconServer,
-        match: (path: string) => path.startsWith("/vms"),
+        match: (path: string) => path === "/" || path.startsWith("/vms"),
+      },
+      {
+        to: "/dev-boxes",
+        label: "Dev Boxes",
+        createLabel: "Create Dev Box",
+        icon: IconTerminal2,
+        match: (path: string) => path.startsWith("/dev-boxes"),
       },
       {
         to: "/clusters",
@@ -369,16 +372,13 @@ export function AppChrome({
                     <item.icon size={18} stroke={1.7} />
                     {item.label}
                   </Link>
-                  {(item.to === "/" || item.to === "/vms") && (
-                    <Tooltip
-                      label={item.to === "/" ? "Create Dev Box" : "Launch VM"}
-                      position="right"
-                    >
+                  {item.createLabel && (
+                    <Tooltip label={item.createLabel} position="right">
                       <Link
                         className="kmc-launch"
-                        to={item.to === "/" ? "/dev-boxes/create" : "/vms/create"}
+                        to={`${item.to}/create`}
                         onClick={close}
-                        aria-label={item.to === "/" ? "Create Dev Box" : "Launch VM"}
+                        aria-label={item.createLabel}
                       >
                         <IconPlus size={16} />
                       </Link>

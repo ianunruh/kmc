@@ -8,7 +8,14 @@ This is the personal Dev Box flow in the [agent workspace proposal](agent-worksp
 
 ## Current console setup
 
-Dev Boxes open at `/` and `/dev-boxes`. The full VM inventory is at `/vms`. Select **Create Dev Box** and leave **Set up for Codex** checked. KCloud is the default network. Select **My Tailscale** to join your own tailnet. Choose a public key from your signed-in GitHub account, use a saved KMC key, select a `.pub` file or pair later. Review the launch summary and expand **Customize** to change placement, compute or storage. After creation, open **Access** to resume setup at any time. You can use a public repository URL at creation or connect a GitHub App repository on **Access**.
+The console opens to **Virtual Machines** (`/` or `/vms`). Go to **Dev Boxes** (`/dev-boxes`) and select **Create Dev Box**.
+
+1. In **Basics**, review the name, cluster, and namespace. Keep **Codex** selected. Use the default **KCloud Tailscale** network or select **My Tailscale** to join your own tailnet.
+2. In **Resources**, choose the instance type, disk size, and storage class.
+3. In **SSH access**, choose a public key from your GitHub account, use a saved key, select a `.pub` file, or pair later.
+4. Open **Customize** if you want to change the template or clone a public Git repository on first boot. Review the launch summary and select **Create Dev Box**.
+
+After creation, open **Access** to resume setup or connect a GitHub App repository.
 
 The automated flow covers newly created Codex boxes. Existing Dev Boxes with an SSH address have desktop setup links. Installing the guest tools on an existing disk, automatic Tailscale logout on deletion and sanitizing cloned disks are still pending. Disconnect Tailscale before deletion or remove the device in the Tailscale admin console. Treat snapshots and retained disks as credentials. Keep these boxes in trusted namespaces where other users cannot mount or replace their disks, modify the VM or access the console through Kubernetes directly.
 

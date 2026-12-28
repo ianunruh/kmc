@@ -88,13 +88,12 @@ function LaunchSection({
 export function LaunchPage({
   title,
   description,
-  maxWidth = "70rem",
   submitLabel,
   access,
   children,
   resources,
   customize,
-  customizeDescription = "Placement, compute, storage and more",
+  customizeDescription,
   summary,
   after,
   blocker,
@@ -103,13 +102,12 @@ export function LaunchPage({
 }: {
   title: string;
   description: string;
-  maxWidth?: string;
   submitLabel: string;
   access: LaunchKey;
   children: ReactNode;
-  resources?: ReactNode;
+  resources: ReactNode;
   customize: ReactNode;
-  customizeDescription?: string;
+  customizeDescription: string;
   summary: Array<[string, string]>;
   after: string;
   blocker?: string;
@@ -123,7 +121,7 @@ export function LaunchPage({
   const rows = [...summary, ["SSH", access.label || "Choose a key"]];
   if (access.account.login) rows.push(["Owner", "@" + access.account.login]);
   return (
-    <Stack gap="md" className="launch-page" w="100%" maw={maxWidth}>
+    <Stack gap="md" className="launch-page" w="100%" maw="78rem">
       <PageHeader title={title} description={description} />
       {error && (
         <Alert color="red" role="alert">
@@ -145,11 +143,9 @@ export function LaunchPage({
           <LaunchSection title="Basics" icon={IconServer}>
             {children}
           </LaunchSection>
-          {resources && (
-            <LaunchSection title="Resources" icon={IconCpu}>
-              {resources}
-            </LaunchSection>
-          )}
+          <LaunchSection title="Resources" icon={IconCpu}>
+            {resources}
+          </LaunchSection>
           <LaunchSection title="SSH access" icon={IconKey}>
             <SshAccess access={access} />
           </LaunchSection>

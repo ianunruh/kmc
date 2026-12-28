@@ -1,6 +1,5 @@
 import {
   Alert,
-  Divider,
   Group,
   SegmentedControl,
   Select,
@@ -134,9 +133,9 @@ export default function CreateDevBoxPage({
       : codex && !personal && !canKCloud
         ? "Choose My Tailscale or a cluster with a KCloud SSH pool."
         : !instanceType
-          ? "This cluster has no instance types. Choose another cluster in Customize."
+          ? "This cluster has no instance types. Choose another cluster in Basics."
           : !diskSize.trim()
-            ? "Enter a disk size in Customize."
+            ? "Enter a disk size in Resources."
             : undefined);
   useEffect(() => {
     if (actionData?.error) notifyActionError("Create failed", actionData.error);
@@ -184,10 +183,15 @@ export default function CreateDevBoxPage({
           repoUrl.trim() ? "Start and clone repository" : "Start automatically",
         ],
       ]}
+      resources={
+        <>
+          <MachineSize settings={settings} />
+          <RootDisk settings={settings} />
+        </>
+      }
+      customizeDescription="Template and public Git repository"
       customize={
         <>
-          <Placement settings={settings} />
-          <Divider />
           <Select
             label="Template"
             data={templateSelectData().filter(
@@ -198,8 +202,6 @@ export default function CreateDevBoxPage({
             description={selected.description}
             onChange={(v) => form.setFieldValue("template", v ?? "ubuntu-docker")}
           />
-          <MachineSize settings={settings} />
-          <RootDisk settings={settings} />
           <TextInput
             label="Public Git repository"
             description="Optional. Clone a public HTTPS repository into ~/src on first boot."
@@ -214,6 +216,7 @@ export default function CreateDevBoxPage({
         onChange={(v) => form.setFieldValue("name", v)}
         error={form.errors.name}
       />
+      <Placement settings={settings} />
       <Stack gap={6}>
         <Text size="sm" fw={550}>
           Environment

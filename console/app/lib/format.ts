@@ -371,7 +371,7 @@ export function devBoxesListPath(
     template?: string | null;
   } = {},
 ): string {
-  return withSearch("/", filters);
+  return withSearch("/dev-boxes", filters);
 }
 
 export function devBoxCreatePath(

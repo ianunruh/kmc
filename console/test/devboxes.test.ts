@@ -41,14 +41,16 @@ const pair = generatePlatformConsoleKeyPair();
 const key = pair.publicKeyOpenSsh.split(" ")[1]!;
 const encode = (value: string) => Buffer.from(value).toString("base64");
 
-void test("home and old bookmarks list boxes while VM navigation stays distinct", () => {
+void test("home and /vms list VMs while Dev Box links stay under /dev-boxes", () => {
   const top = routes.map(({ path, file }) => ({ path, id: file }));
   const match = (path: string) => matchRoutes(top, path)?.at(-1)?.route.id;
-  assert.equal(devBoxesListPath(), "/");
-  assert.equal(match("/"), "routes/dev-boxes._index.tsx");
-  assert.equal(match("/dev-boxes?cluster=c"), match("/"));
+  assert.equal(match("/"), "routes/vms._index.tsx");
+  assert.equal(match("/vms?cluster=c"), match("/"));
+  assert.equal(match(vmsListPath({ cluster: "c" })), match("/"));
+  assert.equal(match("/vms/create"), "routes/vms.create.tsx");
+  assert.equal(devBoxesListPath(), "/dev-boxes");
+  assert.equal(match(devBoxesListPath({ cluster: "c" })), "routes/dev-boxes._index.tsx");
   assert.equal(match("/dev-boxes/create"), "routes/dev-boxes.create.tsx");
-  assert.equal(match(vmsListPath()), "routes/vms._index.tsx");
   assert.equal(match("/auth/devbox-git"), "routes/auth.devbox-git.ts");
 });
 

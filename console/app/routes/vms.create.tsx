@@ -549,7 +549,6 @@ export default function CreateVmPage({ loaderData, actionData }: Route.Component
   const extraCount = form.values.extraDisks.length;
   return (
     <LaunchPage
-      maxWidth="78rem"
       title={plural ? "Launch virtual machines" : "Launch virtual machine"}
       description="Start with an image or reuse a disk from another VM."
       onSubmit={onSubmit}

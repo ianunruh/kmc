@@ -1,8 +1,8 @@
 import { type RouteConfig, index, route } from "@react-router/dev/routes";
 
 export default [
-  // The optional segment keeps existing /dev-boxes bookmarks and filters working.
-  route("dev-boxes?", "routes/dev-boxes._index.tsx"),
+  // Serve the same VM inventory at / and /vms, including filtered bookmarks.
+  route("vms?", "routes/vms._index.tsx"),
   route("fleet", "routes/fleet.tsx"),
   route("login", "routes/login.tsx"),
   route("auth/devbox-git", "routes/auth.devbox-git.ts"),
@@ -12,7 +12,7 @@ export default [
   route("me", "routes/me.tsx"),
   route("ssh-keys", "routes/ssh-keys.tsx"),
 
-  route("vms", "routes/vms._index.tsx"),
+  route("dev-boxes", "routes/dev-boxes._index.tsx"),
   route("dev-boxes/github", "routes/dev-boxes.github.ts"),
   route("dev-boxes/create", "routes/dev-boxes.create.tsx"),
 
