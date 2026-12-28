@@ -22,6 +22,7 @@ import {
   IconDeviceDesktop,
   IconDots,
   IconEdit,
+  IconKey,
   IconPlayerPause,
   IconPlayerPlay,
   IconPlayerStop,
@@ -33,7 +34,7 @@ import {
   IconWorldWww,
 } from "@tabler/icons-react";
 import { useState } from "react";
-import { Link, Outlet, useFetcher, useNavigate } from "react-router";
+import { Link, Outlet, useFetcher, useMatch, useNavigate } from "react-router";
 import type { Route } from "./+types/vms.$cluster.$namespace.$name";
 import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
@@ -84,6 +85,7 @@ import { createVmSnapshot } from "~/snapshots/snapshots.server";
 import { useRefresh } from "~/lib/refresh";
 import { useFetcherResult } from "~/lib/use-fetcher-result";
 import { vmActionLabel } from "~/vms/vm-action";
+import { recoveryActive } from "~/vms/recovery";
 import type { VmDetailActionResult } from "~/vms/vm-detail-shared";
 
 export { vmClientAction as clientAction } from "~/vms/vm-action";
@@ -226,7 +228,9 @@ export default function VmDetailLayout({ loaderData }: Route.ComponentProps) {
   );
   const [createSnapshotOpen, setCreateSnapshotOpen] = useState(false);
   const [snapshotNameInput, setSnapshotNameInput] = useState("");
-  const busy = fetcher.state !== "idle";
+  const recovering = recoveryActive(vm.annotations);
+  const onRecoveryTab = useMatch("/vms/:cluster/:namespace/:name/recovery");
+  const busy = fetcher.state !== "idle" || recovering;
 
   useFetcherResult(fetcher, (data) => {
     if (data.ok) {
@@ -538,6 +542,7 @@ export default function VmDetailLayout({ loaderData }: Route.ComponentProps) {
           <Button
             component={Link}
             to={vmEditPath(vm)}
+            disabled={recovering}
             variant="default"
             leftSection={<IconEdit size={16} />}
           >
@@ -564,6 +569,13 @@ export default function VmDetailLayout({ loaderData }: Route.ComponentProps) {
                 }}
               >
                 Snapshot
+              </Menu.Item>
+              <Menu.Item
+                component={Link}
+                to={vmTabPath(vm, "recovery")}
+                leftSection={<IconKey size={14} />}
+              >
+                Recover access
               </Menu.Item>
               <Menu.Divider />
               <Menu.Item
@@ -592,7 +604,16 @@ export default function VmDetailLayout({ loaderData }: Route.ComponentProps) {
         </Alert>
       )}
 
-      {vm.restartRequired && (
+      {recovering && !onRecoveryTab && (
+        <Alert color="blue">
+          Offline recovery is in progress.{" "}
+          <Anchor component={Link} to={vmTabPath(vm, "recovery")}>
+            View recovery
+          </Anchor>
+        </Alert>
+      )}
+
+      {vm.restartRequired && !recovering && (
         <Alert color="orange" variant="light" title="Restart required">
           {vm.restartRequiredMessage?.trim() ||
             "KubeVirt applied a LiveUpdate that still needs a guest reboot to take full effect."}{" "}
@@ -616,6 +637,7 @@ export default function VmDetailLayout({ loaderData }: Route.ComponentProps) {
           { label: "Details", to: vmTabPath(vm, "details") },
           { label: "Networking", to: vmTabPath(vm, "networking") },
           { label: "Storage", to: vmTabPath(vm, "storage") },
+          { label: "Recovery", to: vmTabPath(vm, "recovery") },
           { label: "Events", to: vmTabPath(vm, "events") },
           { label: "YAML", to: vmTabPath(vm, "yaml") },
         ]}

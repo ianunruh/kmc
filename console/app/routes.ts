@@ -58,6 +58,7 @@ const pages = [
     route("details", "routes/vms.$cluster.$namespace.$name.details.tsx"),
     route("networking", "routes/vms.$cluster.$namespace.$name.networking.tsx"),
     route("storage", "routes/vms.$cluster.$namespace.$name.storage.tsx"),
+    route("recovery", "routes/vms.$cluster.$namespace.$name.recovery.tsx"),
     route("events", "routes/vms.$cluster.$namespace.$name.events.tsx"),
     route("yaml", "routes/vms.$cluster.$namespace.$name.yaml.tsx"),
   ]),

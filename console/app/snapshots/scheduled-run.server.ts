@@ -13,6 +13,7 @@ import {
 } from "~/lib/k8s/constants";
 import { formatError } from "~/lib/errors";
 import {
+  checkSnapshotTarget,
   createVmSnapshotWithClient,
   deleteVmSnapshotWithClient,
   listVmSnapshotsWithClient,
@@ -174,6 +175,7 @@ export async function runScheduledSnapshotOnce(input: {
   // Skip if a snapshot for this VM is still in progress (any kind).
   let existing;
   try {
+    await checkSnapshotTarget(custom, namespace, doc.vmName);
     existing = await listVmSnapshotsWithClient(custom, clusterId, namespace, doc.vmName);
   } catch (err) {
     const message = formatError(err);

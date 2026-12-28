@@ -24,7 +24,7 @@ RUN pnpm install --frozen-lockfile --prod
 # (including their bundled dependencies) are only needed at build time.
 FROM alpine:${ALPINE_VERSION}
 RUN apk upgrade --no-cache \
-    && apk add --no-cache libstdc++ \
+    && apk add --no-cache libstdc++ openssl \
     && addgroup -g 1000 node \
     && adduser -D -u 1000 -G node node
 COPY --from=base /usr/local/bin/node /usr/local/bin/node

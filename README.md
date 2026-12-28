@@ -303,6 +303,7 @@ Visit `/me` after login to verify `Impersonate-User` / groups match `kubectl aut
 | `KMC_CONSOLE_SSH_USER`     | `ubuntu`                | Guest username for browser SSH terminal                                       |
 | `KMC_DEVBOX_IMAGE`         | (prefers general-purpose Ubuntu) | Ubuntu cloud image for Dev Boxes (`name` or `namespace/name`) |
 | `KMC_SNAPSHOT_JOB_IMAGE`   | `ghcr.io/ianunruh/kmc:latest` | Container image for per-VM snapshot CronJobs (`scripts/snapshot-run.ts`) |
+| `KMC_RECOVERY_IMAGE`       | `ghcr.io/ianunruh/kmc-recovery:latest` | [Offline VM recovery](docs/vm-recovery.md) helper. Pin a trusted digest in production. |
 
 When a gateway terminates TLS, set `KMC_PUBLIC_URL` to the HTTPS origin that users open in their browsers. React Router checks form submissions against this origin. When unset, the production server derives request URLs from the incoming connection and Host header.
 
@@ -603,6 +604,10 @@ pnpm test          # run console tests
 ```
 
 When adding a route, create the route module and its imports before registering it in `app/routes.ts`. If a request hits the gap, the dev server automatically restarts when the missing module appears. Ordinary edits still use hot reload.
+
+### Offline VM recovery
+
+Use **VM → Recovery** to add an SSH public key to the guest login or generate a temporary root password for the serial console. Recovery works with broken guest networking and requires downtime. See [supported Ubuntu disks, permissions and failure handling](docs/vm-recovery.md).
 
 ### Serial console
 

@@ -7,6 +7,7 @@ export type { SessionUser, GithubTeam } from "./types";
 export type SessionData = {
   user: SessionUser;
   exp: number;
+  issuedAt?: number;
 };
 
 const COOKIE_NAME = "kmc_session";
@@ -94,7 +95,7 @@ export async function createSessionCookie(user: SessionUser): Promise<string> {
     );
   }
   const exp = Math.floor(Date.now() / 1000) + sessionTtlSeconds();
-  const token = seal({ user, exp });
+  const token = seal({ user, exp, issuedAt: Math.floor(Date.now() / 1000) });
   return setCookie(COOKIE_NAME, token, sessionTtlSeconds());
 }
 

@@ -16,6 +16,7 @@ import {
   IconBox,
   IconDotsVertical,
   IconEdit,
+  IconKey,
   IconPlayerPause,
   IconPlayerPlay,
   IconPlayerStop,
@@ -52,6 +53,7 @@ import {
   vmConsolePath,
   vmEditPath,
   vmPath,
+  vmTabPath,
   vmTerminalPath,
   vmsListPath,
 } from "~/lib/format";
@@ -556,6 +558,13 @@ export function VmTable({ vms }: { vms: VmSummary[] }) {
                             }
                           >
                             Serial
+                          </Menu.Item>
+                          <Menu.Item
+                            component={Link}
+                            to={vmTabPath(vm, "recovery")}
+                            leftSection={<IconKey size={14} />}
+                          >
+                            Recover access
                           </Menu.Item>
                           <Menu.Item
                             component={Link}

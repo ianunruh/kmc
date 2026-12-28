@@ -169,6 +169,7 @@ export type VmDetailTab =
   | "details"
   | "networking"
   | "storage"
+  | "recovery"
   | "events"
   | "yaml";
 

@@ -27,6 +27,10 @@ jobs:
             image_suffix: -controller
             context: .
             file: Dockerfile.controller
+          - name: recovery
+            image_suffix: -recovery
+            context: recovery
+            file: recovery/Dockerfile
 
     steps:
       - name: Checkout repository

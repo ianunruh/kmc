@@ -20,6 +20,23 @@ import {
   MANAGED_BY_LABEL,
 } from "~/lib/k8s/constants";
 import { getClusterClients } from "~/lib/k8s/clients.server";
+import type { CustomObjectsApi } from "@kubernetes/client-node";
+import { assertNotRecovering } from "~/vms/recovery";
+
+export async function checkSnapshotTarget(
+  custom: CustomObjectsApi,
+  namespace: string,
+  name: string,
+) {
+  const vm = (await custom.getNamespacedCustomObject({
+    group: "kubevirt.io",
+    version: "v1",
+    namespace,
+    plural: "virtualmachines",
+    name,
+  })) as { metadata?: { annotations?: Record<string, string> } };
+  assertNotRecovering(vm.metadata?.annotations);
+}
 
 const SNAPSHOT_GROUP = "snapshot.kubevirt.io";
 const SNAPSHOT_VERSION = "v1beta1";
@@ -225,6 +242,7 @@ export async function createVmSnapshot(
   };
 
   const { custom } = getClusterClients(input.cluster);
+  await checkSnapshotTarget(custom, input.namespace, input.vmName);
   try {
     const created = (await custom.createNamespacedCustomObject({
       group: SNAPSHOT_GROUP,
@@ -449,6 +467,11 @@ export async function createVmRestore(
     namespace: input.namespace,
     name: input.vmName,
   };
+  await checkSnapshotTarget(
+    getClusterClients(input.cluster).custom,
+    input.namespace,
+    input.vmName,
+  );
   const management = await boxKeyForSession(target, getRequestSession()?.user.githubId);
   if (management) await revokeGitGrant({ ...target, uid: management.uid });
 

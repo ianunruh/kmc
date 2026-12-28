@@ -1,4 +1,5 @@
 import { revokeGitGrant } from "~/devboxes/git-broker.server";
+import { assertNotRecovering } from "./recovery";
 import { boxKeyForSession, forgetBoxKey } from "~/devboxes/identity.server";
 import { formatError } from "~/lib/errors";
 import { canEditVmSpec, DNS1123_LABEL } from "~/lib/format";
@@ -1399,13 +1400,15 @@ async function fetchVmRaw(
 ): Promise<KubeVm> {
   const { custom } = getClusterClients(cluster);
   try {
-    return (await custom.getNamespacedCustomObject({
+    const vm = (await custom.getNamespacedCustomObject({
       group: "kubevirt.io",
       version: "v1",
       namespace,
       plural: "virtualmachines",
       name,
     })) as KubeVm;
+    assertNotRecovering(vm.metadata?.annotations);
+    return vm;
   } catch (err) {
     if (isNotFoundError(err)) {
       throw new Error(`VirtualMachine not found: ${namespace}/${name}`);
@@ -2059,6 +2062,7 @@ export async function updateVm(input: UpdateVmRequest): Promise<VmDetail> {
     throw err;
   }
 
+  assertNotRecovering(existing.metadata?.annotations);
   const current = mapVm(input.cluster, existing);
   const body = structuredClone(existing) as KubeVm & {
     metadata: NonNullable<KubeVm["metadata"]>;
@@ -2188,6 +2192,7 @@ async function putVmSubresource(
   name: string,
   action: VmPowerAction,
 ): Promise<void> {
+  await fetchVmRaw(cluster, namespace, name);
   const { kc } = getClusterClients(cluster);
   const path = `/apis/subresources.kubevirt.io/v1/namespaces/${encodeURIComponent(namespace)}/virtualmachines/${encodeURIComponent(name)}/${action}`;
   const res = await k8sFetch(kc, path, {
@@ -2706,6 +2711,7 @@ export async function deleteVm(
     throw new Error(formatError(err), { cause: err });
   }
 
+  assertNotRecovering(vm.metadata?.annotations);
   const candidates = collectVmDataVolumeNames(vm);
   const vmUid = vm.metadata?.uid ?? "";
 

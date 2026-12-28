@@ -7,8 +7,7 @@ import { publicKeyLine } from "~/ssh-keys/public-key.server";
 import { suggestDevBoxName } from "~/devboxes/names";
 
 export async function loadLaunchContext(request: Request) {
-  const user = getRequestSession()?.user;
-  const [clusters, saved] = await Promise.all([listClusters(), listSshKeysOrEmpty(user)]);
+  const [clusters, access] = await Promise.all([listClusters(), loadSshAccess()]);
   const query = new URL(request.url).searchParams;
   return {
     clusters,
@@ -17,17 +16,23 @@ export async function loadLaunchContext(request: Request) {
       namespace: query.get("namespace")?.trim() ?? "",
     },
     suggestedName: suggestDevBoxName(),
-    access: {
-      saved: saved.keys.map(({ id, name, fingerprint }) => ({ id, name, fingerprint })),
-      savedUnavailable: Boolean(saved.error),
-      login: user?.githubLogin ?? null,
-      verified: Boolean(user?.githubId),
-      canSignIn: Boolean(
-        process.env.KMC_GITHUB_CLIENT_ID &&
-        process.env.KMC_GITHUB_CLIENT_SECRET &&
-        (process.env.KMC_SESSION_SECRET?.trim().length ?? 0) >= 32,
-      ),
-    },
+    access,
+  };
+}
+
+export async function loadSshAccess() {
+  const user = getRequestSession()?.user;
+  const saved = await listSshKeysOrEmpty(user);
+  return {
+    saved: saved.keys.map(({ id, name, fingerprint }) => ({ id, name, fingerprint })),
+    savedUnavailable: Boolean(saved.error),
+    login: user?.githubLogin ?? null,
+    verified: Boolean(user?.githubId),
+    canSignIn: Boolean(
+      process.env.KMC_GITHUB_CLIENT_ID &&
+      process.env.KMC_GITHUB_CLIENT_SECRET &&
+      (process.env.KMC_SESSION_SECRET?.trim().length ?? 0) >= 32,
+    ),
   };
 }
 
