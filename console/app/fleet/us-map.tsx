@@ -19,7 +19,7 @@ export function reading(probe: Probe, color: string) {
   if (probe.success == null) return { value: "No data", color: "var(--muted)" };
   if (!probe.success) return { value: "Failed", color: "var(--mantine-color-red-text)" };
   return {
-    value: probe.rtt == null ? "Up" : fmt(probe.rtt) + " ms",
+    value: probe.rtt == null ? "Up" : fmt(probe.rtt, 0) + " ms",
     color: `var(--${color})`,
   };
 }

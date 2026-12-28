@@ -231,6 +231,11 @@ export function TrendPanel({
     zero,
   );
   if (scale && unit === "%" && zero) scale.high = Math.min(100, Math.max(1, scale.high));
+  if (scale && unit === "ms") {
+    // Keep all five tick labels distinct even when RTT varies by less than 1 ms.
+    scale.low = Math.floor(scale.low);
+    scale.high = scale.low + 4 * Math.ceil((scale.high - scale.low) / 4);
+  }
   const time = (i: number) => new Date((end + (i - last) * step) * 1000).toISOString();
   const timestamp = <time>{time(index).slice(5, 16).replace("T", " ")} UTC</time>;
   const reading = lines

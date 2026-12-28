@@ -31,7 +31,7 @@ export function ProbeTable({
             {p.success ? "Success" : "Failed"}
           </span>
         ),
-        p.rtt == null ? "—" : fmt(p.rtt, 2) + " ms",
+        p.rtt == null ? "—" : fmt(p.rtt, 0) + " ms",
         p.failed == null ? "—" : fmt(p.failed, 0) + " / " + fmt(p.probes, 0),
         <b key="error-rate" className={p.failed ? "fl-warn" : undefined}>
           {errorRate(p)}
@@ -60,7 +60,7 @@ export function useProbeChart(scope: Scope) {
         lines={lines}
         cursor={cursor}
         zero={errors}
-        precision={2}
+        precision={errors ? 2 : 0}
         complete={
           covered && lines.every((l) => l.a.length > 0 && l.a.every((v) => v != null))
         }
