@@ -128,6 +128,23 @@ void test("new entries can omit presentation fields and use new categories", () 
   assert.equal(empty.count, 0);
 });
 
+void test("HTTP and HTTPS work independently of network access and region", () => {
+  const mixed = parseCatalog(
+    source
+      .replace("https://status", "http://status")
+      .replace("https://video", "http://video")
+      .replace(
+        "https://lab.home.example.com",
+        "http://lab.home.example.com:5240/MAAS/r/",
+      ),
+  );
+  assert.equal(mixed.statusUrl, "http://status.example.com");
+  const video = catalog(new URLSearchParams("q=video"), mixed);
+  assert.equal(video.groups[0].apps[0].url, "http://video.example.com:32400/web/");
+  const lab = catalog(new URLSearchParams("region=homelab&access=vpn&q=maas"), mixed);
+  assert.equal(lab.groups[0].apps[0].url, "http://lab.home.example.com:5240/MAAS/r/");
+});
+
 void test("rejects unsafe links, ambiguous destinations and malformed entries", () => {
   assert.throws(() => parseCatalog("apps: {}"), /apps must be a list/);
   assert.throws(() => parseCatalog("apps: ["), /YAML|sequence/i);
@@ -135,10 +152,12 @@ void test("rejects unsafe links, ambiguous destinations and malformed entries", 
     () => parseCatalog(source.replace("https://status.example.com", "javascript:bad")),
     /statusUrl/,
   );
-  assert.throws(
-    () => parseCatalog(source.replace("https://video", "http://video")),
-    /prod.url/,
-  );
+  for (const url of ["javascript:bad", "file:///tmp/example", "//video", "http://"]) {
+    assert.throws(
+      () => parseCatalog(source.replace("https://video.example.com:32400/web/", url)),
+      /prod.url/,
+    );
+  }
   assert.throws(
     () => parseCatalog(source.replace("https://video", "https://user@video")),
     /credentials/,

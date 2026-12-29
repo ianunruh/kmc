@@ -33,10 +33,10 @@ function requiredString(value: unknown, path: string) {
   return value.trim();
 }
 
-function httpsUrl(value: unknown, path: string) {
+function webUrl(value: unknown, path: string) {
   const url = requiredString(value, path);
-  if (!url.startsWith("https://") || !URL.canParse(url)) {
-    throw new Error(`${path} must be an HTTPS URL`);
+  if (!/^https?:\/\//i.test(url) || !URL.canParse(url)) {
+    throw new Error(`${path} must be an HTTP or HTTPS URL`);
   }
   const parsed = new URL(url);
   if (parsed.username || parsed.password) {
@@ -52,7 +52,7 @@ export function parseCatalog(source: string) {
     ["statusUrl", "apps"],
   );
   const statusUrl =
-    doc.statusUrl === undefined ? undefined : httpsUrl(doc.statusUrl, "statusUrl");
+    doc.statusUrl === undefined ? undefined : webUrl(doc.statusUrl, "statusUrl");
   if (!Array.isArray(doc.apps)) throw new Error("apps must be a list");
 
   const apps: CatalogApp[] = [];
@@ -89,7 +89,7 @@ export function parseCatalog(source: string) {
         access,
         sso,
       } = fields(app[region], dest, ["url", "access", "sso"]);
-      const url = httpsUrl(rawUrl, `${dest}.url`);
+      const url = webUrl(rawUrl, `${dest}.url`);
       const href = new URL(url).href;
       if (urls.has(href)) throw new Error(`${dest}.url duplicates another destination`);
       urls.add(href);
