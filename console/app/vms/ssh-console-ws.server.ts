@@ -671,7 +671,7 @@ export function attachSshConsoleWs(httpServer: HttpServer): void {
 
     void (async () => {
       try {
-        const auth = await authorizeUpgrade(req);
+        const auth = await authorizeUpgrade(req, socket);
         if (!auth.ok) {
           rejectUpgrade(socket, auth.status, auth.message);
           return;
@@ -739,6 +739,7 @@ export function attachSshConsoleWs(httpServer: HttpServer): void {
                 `[kmc:ssh] client error ${cluster}/${namespace}/${name}: ${err.message}`,
               );
             });
+            auth.connected?.(client);
             wss.emit("connection", client, req);
             void startSshSession(client, tunnel, keyPair, cluster, namespace, name).catch(
               (err) => {

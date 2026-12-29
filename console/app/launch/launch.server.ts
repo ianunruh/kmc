@@ -1,3 +1,4 @@
+import { isEdgeOidc } from "~/lib/auth/mode.server";
 import { getRequestSession } from "~/lib/auth/middleware.server";
 import type { SessionUser } from "~/lib/auth/types";
 import { formText } from "~/lib/form";
@@ -29,6 +30,7 @@ export async function loadSshAccess() {
     login: user?.githubLogin ?? null,
     verified: Boolean(user?.githubId),
     canSignIn: Boolean(
+      !isEdgeOidc() &&
       process.env.KMC_GITHUB_CLIENT_ID &&
       process.env.KMC_GITHUB_CLIENT_SECRET &&
       (process.env.KMC_SESSION_SECRET?.trim().length ?? 0) >= 32,

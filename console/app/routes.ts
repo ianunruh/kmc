@@ -240,6 +240,7 @@ export default [
   route("auth/devbox-git", "routes/auth.devbox-git.ts"),
   route("auth/github", "routes/auth.github.ts"),
   route("auth/callback", "routes/auth.callback.ts"),
+  route("auth/recovery", "routes/auth.recovery.ts"),
   route("auth/logout", "routes/auth.logout.ts"),
   route("dev-boxes/github", "routes/dev-boxes.github.ts"),
   route(

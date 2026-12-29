@@ -362,7 +362,7 @@ export function AppChrome({
         </Group>
       </AppShell.Header>
 
-      <Form id="kmc-logout" method="post" action="/auth/logout" />
+      <Form reloadDocument id="kmc-logout" method="post" action="/auth/logout" />
 
       <AppShell.Navbar
         aria-label="Main navigation"

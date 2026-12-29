@@ -5,7 +5,7 @@ import { Link, redirect, useNavigation } from "react-router";
 import type { Route } from "./+types/login";
 import { pageTitle } from "~/lib/brand";
 import { allowedGithubOrgs } from "~/lib/auth/github.server";
-import { isImpersonateMode } from "~/lib/auth/mode.server";
+import { isEdgeOidc, isImpersonateMode } from "~/lib/auth/mode.server";
 import { safeReturnTo } from "~/lib/auth/paths.server";
 import { getSession } from "~/lib/auth/session.server";
 import { Brand } from "~/shell/brand";
@@ -16,6 +16,7 @@ export function meta(_args: Route.MetaArgs) {
 }
 
 export async function loader({ request }: Route.LoaderArgs) {
+  if (isEdgeOidc()) throw redirect("/");
   const session = await getSession(request).catch(() => null);
   if (session?.user) {
     throw redirect("/");

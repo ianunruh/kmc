@@ -3,7 +3,7 @@ import type { Route } from "./+types/me";
 import { pageTitle } from "~/lib/brand";
 import { toActor } from "~/lib/auth/actor.server";
 import { getRequestSession } from "~/lib/auth/middleware.server";
-import { getAuthMode } from "~/lib/auth/mode.server";
+import { getAuthMode, isEdgeOidc } from "~/lib/auth/mode.server";
 import { ConsolePaper, PageHeader } from "~/ui";
 
 export function meta(_args: Route.MetaArgs) {
@@ -16,8 +16,10 @@ export async function loader(_args: Route.LoaderArgs) {
   const displayActor = session?.user ? toActor(session.user) : null;
   return {
     mode,
+    provider: isEdgeOidc() ? "Dex (edge SSO)" : "GitHub OAuth",
     session: session
       ? {
+          githubId: session.user.githubId,
           githubLogin: session.user.githubLogin,
           email: session.user.email,
           name: session.user.name,
@@ -55,7 +57,7 @@ export default function MePage({ loaderData }: Route.ComponentProps) {
             </Text>
           ) : (
             <>
-              <Title order={5}>GitHub session</Title>
+              <Title order={5}>{loaderData.provider}</Title>
               <Table.ScrollContainer
                 className="kmc-table-scroll"
                 minWidth={320}
@@ -67,6 +69,12 @@ export default function MePage({ loaderData }: Route.ComponentProps) {
                       <Table.Td w={140}>Login</Table.Td>
                       <Table.Td>
                         <Code>{session.githubLogin}</Code>
+                      </Table.Td>
+                    </Table.Tr>
+                    <Table.Tr>
+                      <Table.Td>GitHub ID</Table.Td>
+                      <Table.Td>
+                        <Code>{session.githubId ?? "—"}</Code>
                       </Table.Td>
                     </Table.Tr>
                     <Table.Tr>

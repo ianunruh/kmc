@@ -2,14 +2,15 @@ import {
   createHash,
   createCipheriv,
   createDecipheriv,
-  createHmac,
   randomBytes,
   sign,
 } from "node:crypto";
 import { parseCookie, stringifySetCookie } from "cookie";
+import { getRequestSession } from "~/lib/auth/middleware.server";
+import { applicationKey } from "~/lib/auth/session.server";
 import { publicUrl } from "~/lib/auth/github.server";
 
-const cookieName = "kmc_devbox_github";
+export const githubGrantCookieName = "kmc_devbox_github";
 const callback = () => publicUrl() + "/dev-boxes/github";
 
 export function githubAppConfig() {
@@ -25,20 +26,14 @@ type BrowserGrant = { expires: number } & (
   | { token: string }
   | { state: string; verifier: string; back: string }
 );
-// Bind the encrypted HttpOnly cookie to this exact signed KMC session.
-// Ending the KMC session makes old grants unreadable, including after login.
-function sessionKey(request: Request) {
-  const secret = process.env.KMC_SESSION_SECRET?.trim();
-  const session = parseCookie(request.headers.get("cookie") ?? "").kmc_session;
-  if (!secret || secret.length < 32 || !session) throw new Error("Sign in again");
-  return createHmac("sha256", secret)
-    .update("devbox-github/v1/" + session)
-    .digest();
+// Derive from the authenticated request, never a client-selected cookie.
+function sessionKey() {
+  return applicationKey(getRequestSession(), "devbox-github/v2");
 }
 
-export function grantCookie(request: Request, grant: BrowserGrant) {
+function grantCookie(grant: BrowserGrant) {
   const iv = randomBytes(12);
-  const aes = createCipheriv("aes-256-gcm", sessionKey(request), iv);
+  const aes = createCipheriv("aes-256-gcm", sessionKey(), iv);
   const encrypted = Buffer.concat([
     iv,
     aes.update(JSON.stringify(grant)),
@@ -46,7 +41,7 @@ export function grantCookie(request: Request, grant: BrowserGrant) {
     aes.getAuthTag(),
   ]);
   return stringifySetCookie({
-    name: cookieName,
+    name: githubGrantCookieName,
     value: encrypted.toString("base64url"),
     maxAge: Math.max(0, Math.floor((grant.expires - Date.now()) / 1000)),
     httpOnly: true,
@@ -57,15 +52,11 @@ export function grantCookie(request: Request, grant: BrowserGrant) {
 }
 
 export function readGrant(request: Request): BrowserGrant | null {
-  const cookie = parseCookie(request.headers.get("cookie") ?? "")[cookieName];
+  const cookie = parseCookie(request.headers.get("cookie") ?? "")[githubGrantCookieName];
   if (!cookie) return null;
   try {
     const bytes = Buffer.from(cookie, "base64url");
-    const aes = createDecipheriv(
-      "aes-256-gcm",
-      sessionKey(request),
-      bytes.subarray(0, 12),
-    );
+    const aes = createDecipheriv("aes-256-gcm", sessionKey(), bytes.subarray(0, 12));
     aes.setAuthTag(bytes.subarray(-16));
     const json = Buffer.concat([aes.update(bytes.subarray(12, -16)), aes.final()]);
     const grant = JSON.parse(json.toString("utf8")) as BrowserGrant;
@@ -75,7 +66,7 @@ export function readGrant(request: Request): BrowserGrant | null {
   }
 }
 
-export function beginAuthorization(request: Request, client: string, back: string) {
+export function beginAuthorization(client: string, back: string) {
   const state = randomBytes(32).toString("hex");
   const verifier = randomBytes(32).toString("base64url");
   const params = new URLSearchParams({
@@ -87,7 +78,7 @@ export function beginAuthorization(request: Request, client: string, back: strin
   });
   return {
     url: "https://github.com/login/oauth/authorize?" + params,
-    cookie: grantCookie(request, { state, verifier, back, expires: Date.now() + 600000 }),
+    cookie: grantCookie({ state, verifier, back, expires: Date.now() + 600000 }),
   };
 }
 
@@ -140,7 +131,7 @@ export async function finishAuthorization(request: Request, owner: number) {
     throw new Error("Wrong GitHub account");
   return {
     url: grant.back,
-    cookie: grantCookie(request, {
+    cookie: grantCookie({
       token,
       expires: Date.now() + 1000 * Math.min(auth.expires_in ?? 28800, 28800),
     }),

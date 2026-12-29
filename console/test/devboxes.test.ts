@@ -5,6 +5,9 @@ import { readFileSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { CoreV1Api, CustomObjectsApi, type V1Secret } from "@kubernetes/client-node";
+import { createSessionCookie } from "~/lib/auth/session.server";
+import { action as credentialAction } from "~/routes/auth.devbox-git";
+import { authMiddleware } from "~/lib/auth/middleware.server";
 import { KMC_ANN_CODEX, KMC_LABEL_RESOURCE } from "~/lib/k8s/constants";
 import test from "node:test";
 import { matchRoutes, type RouteObject } from "react-router";
@@ -257,38 +260,51 @@ Object.assign(process.env, {
 });
 
 void test("GitHub App callback binds PKCE and account identity to one KMC session", async (t) => {
+  const user = { ...owner, email: "dev@example.com", orgs: [], teams: [] };
+  const one = (await createSessionCookie(user)).split(";")[0];
+  const two = (await createSessionCookie(user)).split(";")[0];
   const browser = (session: string, cookie = "", query = "") =>
     new Request("https://kmc.example.test/dev-boxes/github" + query, {
-      headers: { cookie: "kmc_session=" + session + "; " + cookie.split(";")[0] },
+      headers: { cookie: session + "; " + cookie.split(";")[0] },
     });
-  const auth = beginAuthorization(browser("one"), "client", "/vms/c/dev/fox");
-  const url = new URL(auth.url);
-  assert.equal(url.searchParams.get("code_challenge_method"), "S256");
-  assert.equal(readGrant(browser("two", auth.cookie)), null);
-  assert.match(auth.cookie, /HttpOnly/);
-  const cb = browser(
-    "one",
-    auth.cookie,
-    "?code=123&state=" + url.searchParams.get("state"),
-  );
-  await assert.rejects(
-    finishAuthorization(browser("one", auth.cookie, "?code=123&state=bad"), 7),
-  );
-  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
-    if (url.endsWith("/access_token")) {
-      assert.ok(init.body instanceof URLSearchParams && init.body.get("code_verifier"));
-      return Response.json({ access_token: "only-server", expires_in: 300 });
-    }
-    assert.equal(url, "https://api.github.com/user");
-    return Response.json({ id: 7 });
+  async function otherSession(cookie: string) {
+    const request = browser(two, cookie);
+    await authMiddleware({ request }, async () => {
+      assert.equal(readGrant(request), null);
+      return new Response();
+    });
+  }
+  await authMiddleware({ request: browser(one) }, async () => {
+    const auth = beginAuthorization("client", "/vms/c/dev/fox");
+    const url = new URL(auth.url);
+    assert.equal(url.searchParams.get("code_challenge_method"), "S256");
+    await otherSession(auth.cookie);
+    assert.match(auth.cookie, /HttpOnly/);
+    const cb = browser(
+      one,
+      auth.cookie,
+      "?code=123&state=" + url.searchParams.get("state"),
+    );
+    await assert.rejects(
+      finishAuthorization(browser(one, auth.cookie, "?code=123&state=bad"), 7),
+    );
+    t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+      if (url.endsWith("/access_token")) {
+        assert.ok(init.body instanceof URLSearchParams && init.body.get("code_verifier"));
+        return Response.json({ access_token: "only-server", expires_in: 300 });
+      }
+      assert.equal(url, "https://api.github.com/user");
+      return Response.json({ id: 7 });
+    });
+    await assert.rejects(finishAuthorization(cb, 9));
+    const result = await finishAuthorization(cb, 7);
+    assert.equal(result.url, "/vms/c/dev/fox");
+    assert.ok(!result.cookie.includes("only-server"));
+    await otherSession(result.cookie);
+    const decoded = readGrant(browser(one, result.cookie));
+    assert.ok(decoded && "token" in decoded && decoded.token === "only-server");
+    return new Response();
   });
-  await assert.rejects(finishAuthorization(cb, 9));
-  const result = await finishAuthorization(cb, 7);
-  assert.equal(result.url, "/vms/c/dev/fox");
-  assert.ok(!result.cookie.includes("only-server"));
-  assert.equal(readGrant(browser("two", result.cookie)), null);
-  const decoded = readGrant(browser("one", result.cookie));
-  assert.ok(decoded && "token" in decoded && decoded.token === "only-server");
 });
 
 void test("picker and credential broker enforce one repository and current user rights", async (t) => {
@@ -508,7 +524,28 @@ void test("the broker renews without a browser and stops on VM replacement or gr
   const proof = request(0n);
   assert.equal(await gitCredential(proof), "token-1");
   await assert.rejects(gitCredential(proof));
-  assert.equal(await gitCredential(request(1n)), "token-2");
+  // An existing machine grant survives the provider cutover, but the new
+  // projection still applies and there is no browser redirect or cookie.
+  Object.assign(process.env, {
+    KMC_AUTH_PROVIDER: "edge-oidc",
+    KMC_OIDC_ISSUER: "https://issuer.test",
+    KMC_OIDC_AUDIENCE: "kmc",
+    KMC_OIDC_ALLOWED_GROUPS: "org:other",
+  });
+  const machine = async (authorization: string) => {
+    const request = new Request(grant.config.endpoint, {
+      method: "POST",
+      headers: { authorization },
+    });
+    return authMiddleware({ request }, () =>
+      credentialAction({ request } as Parameters<typeof credentialAction>[0]),
+    );
+  };
+  const signed = request(1n);
+  assert.equal((await machine(signed)).status, 403);
+  process.env.KMC_OIDC_ALLOWED_GROUPS = "org:dev";
+  assert.deepEqual(await (await machine(signed)).json(), { token: "token-2" });
+  assert.equal((await machine(signed)).status, 403);
   liveUid = other.uid;
   await assert.rejects(gitCredential(request(2n)));
   liveUid = box.uid;

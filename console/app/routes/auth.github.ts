@@ -1,3 +1,4 @@
+import { isEdgeOidc } from "~/lib/auth/mode.server";
 import { redirect } from "react-router";
 import type { Route } from "./+types/auth.github";
 import { createOAuthState } from "~/lib/auth/session.server";
@@ -6,6 +7,7 @@ import { safeReturnTo } from "~/lib/auth/paths.server";
 import { stringifySetCookie } from "cookie";
 
 export async function loader({ request }: Route.LoaderArgs) {
+  if (isEdgeOidc()) throw new Response(null, { status: 404 });
   const url = new URL(request.url);
   const returnTo = safeReturnTo(url.searchParams.get("returnTo"));
 

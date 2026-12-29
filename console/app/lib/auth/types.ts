@@ -12,7 +12,7 @@ export type SessionUser = {
   email: string;
   name?: string;
   avatarUrl?: string;
-  /** Allowed orgs this user belongs to (subset of KMC_GITHUB_ORGS). */
+  /** Organizations admitted by the configured provider. */
   orgs: string[];
   teams: GithubTeam[];
 };

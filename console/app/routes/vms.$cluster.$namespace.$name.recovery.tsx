@@ -19,7 +19,7 @@ import {
 import { useEffect, useState } from "react";
 import { Link, useFetcher, useRevalidator } from "react-router";
 import type { Route } from "./+types/vms.$cluster.$namespace.$name.recovery";
-import { isImpersonateMode } from "~/lib/auth/mode.server";
+import { isEdgeOidc, isImpersonateMode } from "~/lib/auth/mode.server";
 import { canOpenConsole, formatAge, vmConsolePath } from "~/lib/format";
 import { loadSshAccess } from "~/launch/launch.server";
 import { GithubSignIn, SshAccess, useLaunchKey } from "~/launch/ssh-access";
@@ -37,12 +37,15 @@ import {
 import { recentLogin, recoverRequest } from "~/vms/recovery-action.server";
 import { useVmDetail } from "~/vms/vm-detail-shared";
 
-export async function loader() {
+export async function loader({ request }: Route.LoaderArgs) {
   return {
     access: await loadSshAccess(),
     guest: getConsoleSshUser(),
     enabled: isImpersonateMode(),
-    fresh: !!recentLogin(),
+    fresh: !!(await recentLogin(request)),
+    recoveryPath: isEdgeOidc()
+      ? new URL(request.url).pathname.replace(/\.data$/, "")
+      : null,
     now: Date.now(),
   };
 }
@@ -334,7 +337,16 @@ function RecoveryPanel({
             <Text size="sm">
               Sign in again to authorize recovery for the next 15 minutes.
             </Text>
-            <GithubSignIn canSignIn={access.canSignIn} />
+            {loaderData.recoveryPath ? (
+              <form action="/auth/recovery" method="post">
+                <input type="hidden" name="back" value={loaderData.recoveryPath} />
+                <Button type="submit" size="xs">
+                  Confirm with Dex
+                </Button>
+              </form>
+            ) : (
+              <GithubSignIn canSignIn={access.canSignIn} />
+            )}
           </Stack>
         </Alert>
       )}

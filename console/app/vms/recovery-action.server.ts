@@ -1,7 +1,8 @@
 import { data } from "react-router";
 import { publicUrl } from "~/lib/auth/github.server";
 import { getRequestSession } from "~/lib/auth/middleware.server";
-import { isImpersonateMode } from "~/lib/auth/mode.server";
+import { recoveryTime } from "~/lib/auth/recovery.server";
+import { isEdgeOidc, isImpersonateMode } from "~/lib/auth/mode.server";
 import { formText } from "~/lib/form";
 import { resolveLaunchKey } from "~/launch/launch.server";
 import {
@@ -13,12 +14,16 @@ import {
   type Target,
 } from "./recovery.server";
 
-export function recentLogin() {
+export async function recentLogin(request: Request) {
   const session = getRequestSession();
+  const time = isEdgeOidc() ? await recoveryTime(request) : session?.issuedAt;
+  const now = Date.now() / 1000;
   if (
     session?.user.githubId &&
-    session.issuedAt &&
-    Date.now() / 1000 - session.issuedAt < 900
+    session.exp > now &&
+    time &&
+    time <= now &&
+    now - time < 900
   )
     return session.user;
 }
@@ -28,7 +33,7 @@ type Result = { error: string } | { id: string; uid: string; password?: string }
 export async function recoverRequest(request: Request, params: Omit<Target, "uid">) {
   const respond = (result: Result) =>
     data(result, { headers: { "Cache-Control": "private, no-store" } });
-  const user = recentLogin();
+  const user = await recentLogin(request);
   if (
     !user ||
     !isImpersonateMode() ||

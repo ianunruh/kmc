@@ -8,6 +8,8 @@ import {
 import { ApiException, type V1Secret } from "@kubernetes/client-node";
 import { runWithActor, toActor } from "~/lib/auth/actor.server";
 import { publicUrl, sessionUserPassesOrgFilter } from "~/lib/auth/github.server";
+import { isEdgeOidc } from "~/lib/auth/mode.server";
+import { oidcConfig } from "~/lib/auth/oidc.server";
 import type { SessionUser } from "~/lib/auth/types";
 import { getSettingsClusterClients } from "~/lib/k8s/clients.server";
 import { KMC_LABEL_RESOURCE } from "~/lib/k8s/constants";
@@ -153,8 +155,14 @@ export async function gitCredential(header: string) {
   const core = getSettingsClusterClients().core;
   const secret = await core.readNamespacedSecret({ namespace, name: proof.name });
   const { box, owner, selection } = verifyProof(secret, proof);
-  if (!sessionUserPassesOrgFilter(owner) || !owner.githubId)
-    throw new Error("Access denied");
+  if (!owner.githubId) throw new Error("Access denied");
+  if (isEdgeOidc()) {
+    // Pre-cutover grants may carry additional GitHub teams. Apply the current
+    // projection even to these stored identities before impersonating anyone.
+    const { groups } = oidcConfig();
+    owner.teams = owner.teams.filter((team) => groups.has(team.org + ":" + team.slug));
+    if (!owner.teams.length) throw new Error("Access denied");
+  } else if (!sessionUserPassesOrgFilter(owner)) throw new Error("Access denied");
   // Only the protected grant supplies the principal and target of this read.
   const key = await runWithActor(toActor(owner), () =>
     boxKeyForSession(box, owner.githubId, box.uid),

@@ -183,16 +183,59 @@ VM delete GC-releases ownerRef claims; console also deletes by address/`claimRef
 | Mode                     | `KMC_AUTH_MODE`       | Behavior                                                                                                                                                                                                                        |
 | ------------------------ | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **kubeconfig** (default) | `kubeconfig` or unset | Uses local kubeconfig. Optional GitHub login only for `/me` identity preview.                                                                                                                                                   |
-| **impersonate**          | `impersonate`         | Requires GitHub login. When `KMC_GITHUB_ORGS` is set, login is denied unless the user is a member of one of those orgs. Calls each cluster with a platform ServiceAccount and `Impersonate-User` / `Impersonate-Group` headers. |
+| **impersonate**          | `impersonate`         | Requires a signed-in user. Calls each cluster with platform credentials and the user’s `Impersonate-User` and `Impersonate-Group` headers. |
+
+### Edge SSO
+
+Both deployed consoles use `impersonate` with `KMC_AUTH_PROVIDER=edge-oidc`.
+Deploy exclusively through the [kcloud-ops runbook](https://github.com/ianunruh/kcloud-ops/blob/main/k8s/kmc/README.md).
+The production server requires HTTPS, impersonation and a strong
+`KMC_SESSION_SECRET`. Use `pnpm dev` for local kubeconfig access.
+
+```dotenv
+KMC_AUTH_MODE=impersonate
+KMC_AUTH_PROVIDER=edge-oidc
+KMC_PUBLIC_URL=https://console.kcloud.io
+KMC_OIDC_ISSUER=https://auth.kcloud.io
+KMC_OIDC_AUDIENCE=kmc
+KMC_OIDC_ALLOWED_GROUPS=kcloud-ops:k8s-admins
+```
+
+Envoy handles the browser redirect and sends the ID token in
+`Authorization: Bearer`. KMC verifies RS256 against the configured Dex
+`/keys`, checks expiry, issuer, audience, authorized party and the
+authorization-code ID token claims, then checks the session at
+`/token/introspect`. Signing keys are cached for five minutes with a
+five-second cooldown on unknown signing keys. Keep the issuer reachable from
+the web pod. Invalid credentials or a failed session check return 401 with
+a manual restart link. Edge mode ignores login cookies and unsigned identity
+headers and requires a registered platform account for every cluster.
+
+The GitHub connector supplies the verified email, `preferred_username` and
+a positive, safe numeric account ID in `federated_claims.user_id`. The opaque
+Dex subject is only used to check the introspection response. KMC maps only
+explicitly allowed teams. Check the account ID and effective principal on
+`/me`. The SSH, serial and psql terminals enforce the configured browser
+origin and recheck the original credential every minute. They close on
+expiry, local sign-out, failed revalidation or after 30 minutes.
+Kubernetes permissions and VM ownership are checked again on reconnect.
+
+Sign out from the account menu to clear KMC and Envoy state, then confirm
+Dex sign-out. The latter ends the shared Dex session. Clearing just the
+gateway cookies can allow immediate SSO again. Use **Confirm with Dex** for
+[VM recovery](docs/vm-recovery.md). The optional [GitHub App](docs/devbox-codex.md)
+grants repository access separately. Only the exact machine
+`POST /auth/devbox-git` uses a signed guest proof instead of SSO.
+Kubernetes probes call `GET /healthz` directly on the pod for an empty 204.
 
 ### Identity mapping (impersonate)
 
-GitHub session → Kubernetes principal (matches apiserver OIDC shape):
+Verified GitHub identity → Kubernetes principal (matches apiserver OIDC shape):
 
 | Claim                                     | Header                                    |
 | ----------------------------------------- | ----------------------------------------- |
 | primary verified email                    | `Impersonate-User: oidc:<email>`          |
-| org teams (filtered by `KMC_GITHUB_ORGS`) | `Impersonate-Group: oidc:<org>:<team>`    |
+| teams admitted by the provider | `Impersonate-Group: oidc:<org>:<team>`    |
 | always                                    | `Impersonate-Group: system:authenticated` |
 
 Example: `oidc:me@ianunruh.com` + `oidc:kcloud-ops:k8s-admins`.
@@ -264,7 +307,7 @@ When a Multus network on create matches an **IPPool** CR (or a self-service **VP
 
 The lease source of truth is the `IPAddress` API (same as FloatingIP / Router claims). Concurrent creates race on object name (HTTP 409); a single-process lock serializes allocate within one console replica.
 
-### GitHub OAuth App (impersonate mode)
+### GitHub OAuth App for local development (`KMC_AUTH_PROVIDER=github`)
 
 1. Create a GitHub OAuth App:
    - Homepage: `http://localhost:5173`
@@ -289,15 +332,19 @@ Visit `/me` after login to verify `Impersonate-User` / groups match `kubectl aut
 | Env                        | Default                 | Description                                                                   |
 | -------------------------- | ----------------------- | ----------------------------------------------------------------------------- |
 | `KMC_AUTH_MODE`            | `kubeconfig`            | `kubeconfig` \| `impersonate`                                                 |
+| `KMC_AUTH_PROVIDER` | `github` | `github` or `edge-oidc` |
+| `KMC_OIDC_ISSUER` | — | HTTPS external Dex origin for this environment |
+| `KMC_OIDC_AUDIENCE` | — | Dedicated console client, with a separate `<audience>-recovery` PKCE client |
+| `KMC_OIDC_ALLOWED_GROUPS` | — | Comma-separated exact `org:team` slugs for admission and Kubernetes projection |
 | `KMC_CLUSTERS_CONFIG`      | `config/clusters.yaml`  | Cluster identity registry (relative to console CWD)                           |
 | `KMC_APP_CATALOG_CONFIG`   | `config/app-catalog.yaml` | YAML file for `/apps`, relative to the console working directory |
 | `KMC_SETTINGS_CLUSTER`     | first cluster in YAML   | Cluster for app-level prefs (SSH keys ConfigMaps in `kmc-system`)             |
 | `KMC_CONTEXTS`             | `prod-sjc1,homelab`     | Fallback cluster list when YAML missing (kubeconfig mode)                     |
 | `KMC_IMAGE_NAMESPACE`      | `vm-images`             | Namespace for golden images (list/import + Launch VM PVC scan)                |
-| `KMC_SESSION_SECRET`       | —                       | ≥32 chars; HMAC key for signed session cookies (survives restarts)            |
+| `KMC_SESSION_SECRET`       | —                       | ≥32 chars for Git handles, session-bound encryption and legacy cookies            |
 | `KMC_GITHUB_CLIENT_ID`     | —                       | GitHub OAuth App client id                                                    |
 | `KMC_GITHUB_CLIENT_SECRET` | —                       | GitHub OAuth App client secret                                                |
-| `KMC_GITHUB_ORGS`          | —                       | Comma-separated GitHub orgs allowed to sign in; their teams become k8s groups |
+| `KMC_GITHUB_ORGS`          | —                       | GitHub provider only. Allowed orgs whose teams become Kubernetes groups |
 | `KMC_PUBLIC_URL`           | `http://localhost:5173` | Public origin for OAuth, WebSockets and production action requests             |
 | `KMC_USERNAME_PREFIX`      | `oidc:`                 | Match apiserver username prefix                                               |
 | `KMC_GROUPS_PREFIX`        | `oidc:`                 | Match apiserver groups prefix                                                 |
@@ -306,7 +353,7 @@ Visit `/me` after login to verify `Impersonate-User` / groups match `kubectl aut
 | `KMC_SNAPSHOT_JOB_IMAGE`   | `ghcr.io/ianunruh/kmc:latest` | Container image for per-VM snapshot CronJobs (`scripts/snapshot-run.ts`) |
 | `KMC_RECOVERY_IMAGE`       | `ghcr.io/ianunruh/kmc-recovery:latest` | [Offline VM recovery](docs/vm-recovery.md) helper. Pin a trusted digest in production. |
 
-When a gateway terminates TLS, set `KMC_PUBLIC_URL` to the HTTPS origin that users open in their browsers. React Router checks form submissions against this origin. When unset, the production server derives request URLs from the incoming connection and Host header.
+When a gateway terminates TLS, set `KMC_PUBLIC_URL` to the HTTPS origin that users open in their browsers. React Router checks form submissions against this origin. The production server rejects a missing or insecure origin.
 
 ## Features (MVP)
 
@@ -578,7 +625,7 @@ Apply the updated `deploy/impersonator/rbac.yaml` so SA `kmc` can manage ConfigM
 ## Safety
 
 - **kubeconfig mode:** binds as a local console with no login. Do not expose beyond localhost.
-- **impersonate mode:** session cookie + GitHub OAuth. Still do not expose without TLS and a hardened deployment. Prefer smoke-test VMs when exercising delete/stop.
+- **impersonate mode** uses verified Dex identity in both deployments. Keep the HTTPS gateway and ingress restrictions in place. Prefer smoke-test VMs when exercising delete/stop.
 - Platform SA tokens and `console/config/clusters.yaml` are gitignored under `console/config/secrets/` / local overrides.
 
 ## Scripts

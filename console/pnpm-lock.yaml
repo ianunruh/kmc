@@ -64,6 +64,9 @@ importers:
       isbot:
         specifier: ^5.2.6
         version: 5.2.6
+      jose:
+        specifier: ^6.3.1
+        version: 6.3.1
       react:
         specifier: ^19.3.1
         version: 19.3.1

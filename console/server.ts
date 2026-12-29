@@ -11,6 +11,14 @@ import express from "express";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { attachPsqlConsoleWs } from "./app/databases/psql-console-ws.server";
+import { validateAuthConfig } from "./app/lib/auth/oidc.server";
+import { isEdgeOidc } from "./app/lib/auth/mode.server";
+import {
+  listClusterIds,
+  getSettingsClusterId,
+  requireClusterIdentity,
+  resolveClusterToken,
+} from "./app/lib/k8s/cluster-config.server";
 import { createConsoleListener } from "./app/lib/console-http.server";
 import { attachSerialConsoleWs } from "./app/vms/serial-console-ws.server";
 import { attachSshConsoleWs } from "./app/vms/ssh-console-ws.server";
@@ -22,10 +30,23 @@ const clientDir = path.resolve(__dirname, "build/client");
 
 process.env.NODE_ENV = process.env.NODE_ENV ?? "production";
 
+validateAuthConfig();
+if (isEdgeOidc()) {
+  for (const id of new Set([...listClusterIds(), getSettingsClusterId()])) {
+    const identity = requireClusterIdentity(id);
+    if (
+      URL.parse(identity.apiServer)?.protocol !== "https:" ||
+      !resolveClusterToken(identity)
+    )
+      throw new Error("Expected HTTPS and a platform credential for " + id);
+  }
+}
+
 const build: ServerBuild = await import(buildPath);
 
 const app = express();
 app.disable("x-powered-by");
+app.get("/healthz", (_req, res) => res.status(204).end());
 app.use(compression());
 app.use(
   "/assets",

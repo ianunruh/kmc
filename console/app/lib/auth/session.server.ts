@@ -1,5 +1,8 @@
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { parseCookie, stringifySetCookie } from "cookie";
+import { isEdgeOidc } from "./mode.server";
+import { edgeSession } from "./oidc.server";
+import { revoked } from "./revocation.server";
 import type { SessionUser } from "./types";
 
 export type { SessionUser, GithubTeam } from "./types";
@@ -8,6 +11,9 @@ export type SessionData = {
   user: SessionUser;
   exp: number;
   issuedAt?: number;
+  // Server only. Never serialize the session itself in loader data.
+  binding?: string;
+  sid?: string;
 };
 
 const COOKIE_NAME = "kmc_session";
@@ -19,6 +25,13 @@ function sessionTtlSeconds(): number {
   if (!raw) return DEFAULT_TTL_SECONDS;
   const n = Number(raw);
   return Number.isFinite(n) && n > 0 ? n : DEFAULT_TTL_SECONDS;
+}
+
+export function applicationKey(session: SessionData | null, purpose: string) {
+  if (!session?.binding || !session.user.githubId) throw new Error("Sign in again");
+  return createHmac("sha256", sessionSecret())
+    .update(JSON.stringify([purpose, session.user.githubId, session.binding]))
+    .digest();
 }
 
 function publicUrlIsHttps(): boolean {
@@ -33,7 +46,7 @@ function sessionSecret(): string {
   return secret;
 }
 
-function setCookie(name: string, value: string, maxAge: number): string {
+export function setCookie(name: string, value: string, maxAge: number): string {
   return stringifySetCookie({
     name,
     value,
@@ -71,7 +84,7 @@ function unseal(token: string): SessionData | null {
       Buffer.from(payload, "base64url").toString("utf8"),
     ) as SessionData;
     if (!data?.user?.email || typeof data.exp !== "number") return null;
-    if (Date.now() / 1000 > data.exp) return null;
+    if (Date.now() / 1000 >= data.exp) return null;
     return data;
   } catch {
     return null;
@@ -79,11 +92,17 @@ function unseal(token: string): SessionData | null {
 }
 
 export async function getSession(request: Request): Promise<SessionData | null> {
+  if (isEdgeOidc()) {
+    const session = await edgeSession(request);
+    return session && !revoked(session.binding) ? session : null;
+  }
   const header = request.headers.get("cookie");
   if (!header) return null;
   const token = parseCookie(header)[COOKIE_NAME];
   if (!token || (process.env.KMC_SESSION_SECRET?.trim().length ?? 0) < 32) return null;
-  return unseal(token);
+  const session = unseal(token);
+  const binding = createHash("sha256").update(token).digest("base64url");
+  return session && !revoked(binding) ? { ...session, binding } : null;
 }
 
 export async function createSessionCookie(user: SessionUser): Promise<string> {
@@ -95,7 +114,12 @@ export async function createSessionCookie(user: SessionUser): Promise<string> {
     );
   }
   const exp = Math.floor(Date.now() / 1000) + sessionTtlSeconds();
-  const token = seal({ user, exp, issuedAt: Math.floor(Date.now() / 1000) });
+  const token = seal({
+    user,
+    exp,
+    issuedAt: Math.floor(Date.now() / 1000),
+    sid: randomBytes(16).toString("hex"),
+  });
   return setCookie(COOKIE_NAME, token, sessionTtlSeconds());
 }
 

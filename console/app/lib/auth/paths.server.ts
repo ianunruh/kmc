@@ -6,13 +6,21 @@ export function appPathname(pathname: string): string {
   return pathname.replace(/\.data$/, "");
 }
 
-const PUBLIC_PREFIXES = ["/auth/"];
-const PUBLIC_EXACT = new Set(["/login"]);
+const GITHUB_PATHS = new Set([
+  "/login",
+  "/auth/github",
+  "/auth/callback",
+  "/auth/logout",
+]);
 
+export function isGithubPath(pathname: string): boolean {
+  return GITHUB_PATHS.has(appPathname(pathname));
+}
+
+// Omit console chrome and performance details on credential endpoints.
+// Actual access is gated by method and provider in authMiddleware.
 export function isPublicPath(pathname: string): boolean {
-  const path = appPathname(pathname);
-  if (PUBLIC_EXACT.has(path)) return true;
-  return PUBLIC_PREFIXES.some((p) => path.startsWith(p));
+  return isGithubPath(pathname) || pathname === "/auth/devbox-git";
 }
 
 /**
@@ -42,7 +50,7 @@ export function safeReturnTo(raw: string | null | undefined): string {
   const suffix = value.slice(pathEnd);
   const normalized = appPathname(pathOnly);
 
-  if (isPublicPath(normalized)) return "/";
+  if (normalized.startsWith("/auth/") || isPublicPath(normalized)) return "/";
   if (normalized === "/api" || normalized.startsWith("/api/")) return "/";
 
   const result = `${normalized}${suffix}`;

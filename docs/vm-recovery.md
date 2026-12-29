@@ -23,7 +23,11 @@ The volume named `root` must reference a dedicated KMC DataVolume with a same-na
 
 The main image workflow publishes `ghcr.io/ianunruh/kmc-recovery` from `recovery/Dockerfile`. Configure the console through **kcloud-ops** with a trusted `KMC_RECOVERY_IMAGE` digest available to the default ServiceAccount in the VM namespace. The helper can write the entire guest disk. The console image includes OpenSSL for generating salted SHA-512 crypt hashes. Local development needs `openssl passwd -6`.
 
-Use HTTPS, set `KMC_PUBLIC_URL` to the console origin and use `KMC_AUTH_MODE=impersonate`. Recovery requires a GitHub sign-in within the past 15 minutes. KMC checks a dedicated `recover` verb through a Kubernetes SelfSubjectAccessReview for the named VM. An owner annotation does not authorize recovery. The following rule can be added to an existing trusted operator role. Scope it to the intended VM names.
+Use HTTPS, set `KMC_PUBLIC_URL` to the console origin and use `KMC_AUTH_MODE=impersonate`. Recovery requires confirmation within the past 15 minutes. With local GitHub OAuth, sign in again. On an edge console, select **Confirm with Dex** on the recovery tab. Dex sends you through GitHub and asks you to approve KMC VM recovery. An existing GitHub session may satisfy GitHub’s part of this flow.
+
+KMC uses a separate `kmc-recovery` public client with an exact `/auth/recovery` callback, S256 PKCE, state, nonce, `prompt=login consent` and `max_age=0`. The five-minute challenge and resulting proof are encrypted and bound to the original verified console token. KMC verifies the recovery token’s signature, audience, code hash, current team, matching Dex session, email and GitHub ID. Its signed `auth_time` must fall within the challenge. Ordinary SSO can reuse an account-wide last login. Neither that timestamp nor a token’s issuance or refresh time unlocks recovery. Missing or stale proof denies the action.
+
+KMC checks a dedicated `recover` verb through a Kubernetes SelfSubjectAccessReview for the named VM. An owner annotation does not authorize recovery. The following rule can be added to an existing trusted operator role. Scope it to the intended VM names.
 
 ```yaml
 - apiGroups: ["kubevirt.io"]

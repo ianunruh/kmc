@@ -4,7 +4,7 @@ import * as k8s from "@kubernetes/client-node";
 import { getGlobalDispatcher, type Dispatcher } from "undici";
 import type { ClusterId } from "~/lib/types";
 import { getActor, type Actor } from "~/lib/auth/actor.server";
-import { getAuthMode } from "~/lib/auth/mode.server";
+import { getAuthMode, isEdgeOidc } from "~/lib/auth/mode.server";
 import {
   getClusterIdentity,
   getSettingsClusterId,
@@ -245,17 +245,20 @@ function installImpersonation(kc: k8s.KubeConfig, actor: Actor): void {
   };
 }
 
+function platformCredentials(cluster: ClusterId) {
+  // Local GitHub development can use impersonation on a kubeconfig context.
+  // Edge traffic, including access to application state, needs a registered SA.
+  return isEdgeOidc() || getClusterIdentity(cluster)
+    ? loadFromPlatformSa(cluster)
+    : loadKubeconfigContext(cluster);
+}
+
 export function getClusterClients(cluster: ClusterId): ClusterClients {
   const mode = getAuthMode();
   let kc: k8s.KubeConfig;
 
   if (mode === "impersonate") {
-    const identity = getClusterIdentity(cluster);
-    if (identity) {
-      kc = loadFromPlatformSa(cluster);
-    } else {
-      kc = loadKubeconfigContext(cluster);
-    }
+    kc = platformCredentials(cluster);
     const actor = getActor();
     if (!actor) {
       throw new Error(
@@ -293,12 +296,7 @@ export function getSettingsClusterClients(): ClusterClients {
   let kc: k8s.KubeConfig;
 
   if (mode === "impersonate") {
-    const identity = getClusterIdentity(cluster);
-    if (identity) {
-      kc = loadFromPlatformSa(cluster);
-    } else {
-      kc = loadKubeconfigContext(cluster);
-    }
+    kc = platformCredentials(cluster);
     // Deliberately no installImpersonation — platform SA must write kmc-system.
   } else {
     kc = loadKubeconfigContext(cluster);

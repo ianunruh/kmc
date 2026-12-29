@@ -10,16 +10,15 @@
  *
  * Attached alongside the VM console WS proxies (dev Vite plugin + prod server.ts).
  */
-import type { IncomingMessage, Server as HttpServer } from "node:http";
+import type { Server as HttpServer } from "node:http";
 import type { Duplex } from "node:stream";
 import { PassThrough } from "node:stream";
 import { Exec } from "@kubernetes/client-node";
 import WebSocket, { WebSocketServer } from "ws";
 import { formatError } from "~/lib/errors";
 import { getClusterClients } from "~/lib/k8s/clients.server";
-import { runWithActor, toActor } from "~/lib/auth/actor.server";
-import { isImpersonateMode } from "~/lib/auth/mode.server";
-import { getSession } from "~/lib/auth/session.server";
+import { runWithActor } from "~/lib/auth/actor.server";
+import { authorizeUpgrade } from "~/vms/console-auth.server";
 import type { ClusterId } from "~/lib/types";
 import { resolvePsqlSessionTarget } from "~/databases/databases.server";
 
@@ -96,35 +95,6 @@ function decodeParam(raw: string): string {
   } catch {
     return raw;
   }
-}
-
-async function authorizeUpgrade(req: IncomingMessage): Promise<
-  | {
-      ok: true;
-      actor: ReturnType<typeof toActor> | null;
-    }
-  | { ok: false; status: number; message: string }
-> {
-  const cookie = req.headers.cookie ?? "";
-  const fakeRequest = new Request("http://kmc.local/", {
-    headers: cookie ? { cookie } : {},
-  });
-
-  let session = null;
-  try {
-    session = await getSession(fakeRequest);
-  } catch {
-    session = null;
-  }
-
-  if (isImpersonateMode()) {
-    if (!session?.user) {
-      return { ok: false, status: 401, message: "Sign in required" };
-    }
-    return { ok: true, actor: toActor(session.user) };
-  }
-
-  return { ok: true, actor: null };
 }
 
 function toBuffer(data: WebSocket.RawData | string | Buffer): Buffer {
@@ -261,6 +231,7 @@ async function startPsqlSession(
   }
 
   const target = await resolvePsqlSessionTarget(cluster, namespace, name);
+  if (client.readyState !== WebSocket.OPEN) return;
   const { kc } = getClusterClients(cluster);
   const exec = new Exec(kc);
 
@@ -369,6 +340,11 @@ async function startPsqlSession(
       },
     );
 
+    if (parts.closed) {
+      parts.execWs.terminate();
+      return;
+    }
+
     client.on("message", (data, isBinary) => {
       if (parts.closed) return;
       touchIdle(parts);
@@ -438,7 +414,7 @@ export function attachPsqlConsoleWs(httpServer: HttpServer): void {
 
     void (async () => {
       try {
-        const auth = await authorizeUpgrade(req);
+        const auth = await authorizeUpgrade(req, socket);
         if (!auth.ok) {
           rejectUpgrade(socket, auth.status, auth.message);
           return;
@@ -476,6 +452,7 @@ export function attachPsqlConsoleWs(httpServer: HttpServer): void {
                 `[kmc:psql] client error ${cluster}/${namespace}/${name}: ${err.message}`,
               );
             });
+            auth.connected?.(client);
             wss.emit("connection", client, req);
             void runWithActor(auth.actor, () =>
               startPsqlSession(client, cluster, namespace, name),

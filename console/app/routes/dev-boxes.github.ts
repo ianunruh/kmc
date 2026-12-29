@@ -21,7 +21,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     throw new Response("Invalid Dev Box", { status: 400 });
   try {
     const result = back
-      ? beginAuthorization(request, app.client, back)
+      ? beginAuthorization(app.client, back)
       : await finishAuthorization(request, owner);
     headers.set("Set-Cookie", result.cookie);
     return redirect(result.url, { headers });

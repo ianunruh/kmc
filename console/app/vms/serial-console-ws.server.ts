@@ -357,7 +357,7 @@ export function attachSerialConsoleWs(httpServer: HttpServer): void {
 
     void (async () => {
       try {
-        const auth = await authorizeUpgrade(req);
+        const auth = await authorizeUpgrade(req, socket);
         if (!auth.ok) {
           rejectUpgrade(socket, auth.status, auth.message);
           return;
@@ -373,6 +373,7 @@ export function attachSerialConsoleWs(httpServer: HttpServer): void {
           rejectUpgrade(socket, 403, "Console access denied or key unavailable");
           return;
         }
+        if (socket.destroyed) return;
         // Open upstream first so browser "open" means guest console is live
         // (KubeVirt exclusive session is already held when the client connects).
         let upstream: WebSocket;
@@ -413,6 +414,7 @@ export function attachSerialConsoleWs(httpServer: HttpServer): void {
                 `[kmc:console] client error ${cluster}/${namespace}/${name}: ${err.message}`,
               );
             });
+            auth.connected?.(client);
             wss.emit("connection", client, req);
             pipeSockets(client, upstream);
           });
