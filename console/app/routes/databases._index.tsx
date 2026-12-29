@@ -59,7 +59,11 @@ import {
   formatAge,
 } from "~/lib/format";
 import { matchesQuery, useListFilters } from "~/lib/use-list-filters";
-import { deleteDatabase, listDatabases } from "~/databases/databases.server";
+import {
+  deleteDatabase,
+  isPsqlTerminalEnabled,
+  listDatabases,
+} from "~/databases/databases.server";
 import { useRefresh } from "~/lib/refresh";
 import type { BulkActionResult, DatabaseSummary } from "~/lib/types";
 import { resourceKey, useRowSelection } from "~/lib/use-row-selection";
@@ -70,7 +74,10 @@ export function meta(_args: Route.MetaArgs) {
   return [{ title: pageTitle("Databases") }];
 }
 
-export const loader = resourceListLoader(listDatabases);
+export const loader = resourceListLoader(async (cluster) => ({
+  ...(await listDatabases(cluster)),
+  psqlTerminalEnabled: isPsqlTerminalEnabled(),
+}));
 
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
@@ -379,19 +386,21 @@ export default function DatabasesPage({ loaderData }: Route.ComponentProps) {
                         <Menu.Item component={Link} to={databasePath(db)}>
                           Open
                         </Menu.Item>
-                        <Menu.Item
-                          component={Link}
-                          to={databaseTerminalPath(db)}
-                          leftSection={<IconTerminal2 size={14} />}
-                          disabled={!canOpenDatabaseTerminal(db)}
-                          title={
-                            canOpenDatabaseTerminal(db)
-                              ? "Open psql as the app user"
-                              : "psql requires a primary instance"
-                          }
-                        >
-                          Terminal
-                        </Menu.Item>
+                        {loaderData.psqlTerminalEnabled && (
+                          <Menu.Item
+                            component={Link}
+                            to={databaseTerminalPath(db)}
+                            leftSection={<IconTerminal2 size={14} />}
+                            disabled={!canOpenDatabaseTerminal(db)}
+                            title={
+                              canOpenDatabaseTerminal(db)
+                                ? "Open psql as the app user"
+                                : "psql requires a primary instance"
+                            }
+                          >
+                            Terminal
+                          </Menu.Item>
+                        )}
                         <Menu.Item
                           color="red"
                           leftSection={<IconTrash size={14} />}

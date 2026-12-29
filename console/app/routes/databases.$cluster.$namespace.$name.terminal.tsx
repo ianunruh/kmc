@@ -6,7 +6,7 @@ import type { Route } from "./+types/databases.$cluster.$namespace.$name.termina
 import { pageTitle } from "~/lib/brand";
 import { canOpenDatabaseTerminal, databasePath } from "~/lib/format";
 import { StatusBadge } from "~/ui/status-badge";
-import { getDatabase } from "~/databases/databases.server";
+import { getDatabase, isPsqlTerminalEnabled } from "~/databases/databases.server";
 
 /** Client-only terminal props (mirrored to avoid SSR import of xterm). */
 type PsqlConsoleStatus = "connecting" | "open" | "closed" | "error";
@@ -28,6 +28,9 @@ export function meta({ params }: Route.MetaArgs) {
 }
 
 export async function loader({ params }: Route.LoaderArgs) {
+  if (!isPsqlTerminalEnabled()) {
+    throw new Response("Not Found", { status: 404 });
+  }
   const { cluster, namespace, name } = params;
   if (!cluster || !namespace || !name) {
     throw new Response("Missing path params", { status: 400 });

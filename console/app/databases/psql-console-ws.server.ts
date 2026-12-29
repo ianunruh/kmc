@@ -20,7 +20,10 @@ import { getClusterClients } from "~/lib/k8s/clients.server";
 import { runWithActor } from "~/lib/auth/actor.server";
 import { authorizeUpgrade } from "~/vms/console-auth.server";
 import type { ClusterId } from "~/lib/types";
-import { resolvePsqlSessionTarget } from "~/databases/databases.server";
+import {
+  isPsqlTerminalEnabled,
+  resolvePsqlSessionTarget,
+} from "~/databases/databases.server";
 
 const PSQL_PATH_RE = /^\/api\/databases\/([^/]+)\/([^/]+)\/([^/]+)\/psql\/?$/;
 const EXEC_CONNECT_MS = 30_000;
@@ -400,6 +403,10 @@ export function attachPsqlConsoleWs(httpServer: HttpServer): void {
     if (!match) return;
 
     guardUpgradeSocket(socket, "upgrade");
+    if (!isPsqlTerminalEnabled()) {
+      rejectUpgrade(socket, 404, "Not Found");
+      return;
+    }
 
     const netSocket = socket as Duplex & {
       setTimeout?: (ms: number) => void;

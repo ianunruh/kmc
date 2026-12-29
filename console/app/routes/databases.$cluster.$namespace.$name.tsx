@@ -16,7 +16,11 @@ import {
   databaseTerminalPath,
   detailTabPath,
 } from "~/lib/format";
-import { deleteDatabase, getDatabase } from "~/databases/databases.server";
+import {
+  deleteDatabase,
+  getDatabase,
+  isPsqlTerminalEnabled,
+} from "~/databases/databases.server";
 import { hasClusterPrometheus } from "~/lib/k8s/cluster-config.server";
 import { useFetcherResult } from "~/lib/use-fetcher-result";
 
@@ -32,6 +36,7 @@ export async function loader({ params }: Route.LoaderArgs) {
   const db = await getDatabase(cluster, namespace, name);
   return {
     db,
+    psqlTerminalEnabled: isPsqlTerminalEnabled(),
     prometheusConfigured: hasClusterPrometheus(cluster),
   };
 }
@@ -123,20 +128,22 @@ export default function DatabaseDetailLayout({ loaderData }: Route.ComponentProp
           />
         </div>
         <Group gap="xs" wrap="wrap" justify="flex-end">
-          <Button
-            component={Link}
-            to={databaseTerminalPath(db)}
-            variant="default"
-            leftSection={<IconTerminal2 size={16} />}
-            disabled={!canOpenDatabaseTerminal(db)}
-            title={
-              canOpenDatabaseTerminal(db)
-                ? "Open psql as the app user"
-                : "psql requires a primary instance"
-            }
-          >
-            Terminal
-          </Button>
+          {loaderData.psqlTerminalEnabled && (
+            <Button
+              component={Link}
+              to={databaseTerminalPath(db)}
+              variant="default"
+              leftSection={<IconTerminal2 size={16} />}
+              disabled={!canOpenDatabaseTerminal(db)}
+              title={
+                canOpenDatabaseTerminal(db)
+                  ? "Open psql as the app user"
+                  : "psql requires a primary instance"
+              }
+            >
+              Terminal
+            </Button>
+          )}
           <Button
             color="red"
             variant="light"

@@ -349,6 +349,7 @@ Visit `/me` after login to verify `Impersonate-User` / groups match `kubectl aut
 | `KMC_USERNAME_PREFIX`      | `oidc:`                 | Match apiserver username prefix                                               |
 | `KMC_GROUPS_PREFIX`        | `oidc:`                 | Match apiserver groups prefix                                                 |
 | `KMC_CONSOLE_SSH_USER`     | `ubuntu`                | Guest username for browser SSH terminal                                       |
+| `KMC_PSQL_TERMINAL_ENABLED` | `false`                 | Set to `true` to enable the browser psql terminal for all databases. |
 | `KMC_DEVBOX_IMAGE`         | (prefers general-purpose Ubuntu) | Ubuntu cloud image for Dev Boxes (`name` or `namespace/name`) |
 | `KMC_SNAPSHOT_JOB_IMAGE`   | `ghcr.io/ianunruh/kmc:latest` | Container image for per-VM snapshot CronJobs (`scripts/snapshot-run.ts`) |
 | `KMC_RECOVERY_IMAGE`       | `ghcr.io/ianunruh/kmc-recovery:latest` | [Offline VM recovery](docs/vm-recovery.md) helper. Pin a trusted digest in production. |

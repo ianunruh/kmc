@@ -459,6 +459,10 @@ export async function deleteDatabase(
   }
 }
 
+export function isPsqlTerminalEnabled(): boolean {
+  return process.env.KMC_PSQL_TERMINAL_ENABLED === "true";
+}
+
 /**
  * Resolve primary pod + app credentials for an in-pod `psql` session.
  * Used by the browser terminal WebSocket proxy.

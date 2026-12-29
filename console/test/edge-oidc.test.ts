@@ -19,6 +19,7 @@ import { createSessionCookie, getSession } from "~/lib/auth/session.server";
 import { getClusterClients, getSettingsClusterClients } from "~/lib/k8s/clients.server";
 import { action as logout } from "~/routes/auth.logout";
 import { action as git } from "~/routes/auth.devbox-git";
+import { loader as psqlTerminal } from "~/routes/databases.$cluster.$namespace.$name.terminal";
 import { authorizeUpgrade } from "~/vms/console-auth.server";
 import { recentLogin } from "~/vms/recovery-action.server";
 import { attachSshConsoleWs } from "~/vms/ssh-console-ws.server";
@@ -285,6 +286,7 @@ void test("only the exact machine POST reaches the Git broker without a browser 
 
 void test("all terminal handlers require the exact browser origin and bearer before Kubernetes authorization", async (t) => {
   const { issue } = fixture(t);
+  delete process.env.KMC_PSQL_TERMINAL_ENABLED;
   const dir = mkdtempSync(join(tmpdir(), "kmc-edge-"));
   const config = join(dir, "clusters.yaml");
   writeFileSync(
@@ -313,11 +315,8 @@ void test("all terminal handlers require the exact browser origin and bearer bef
   assert(address && typeof address !== "string");
   const authorization = "Bearer " + (await issue());
   const cookie = (await createSessionCookie(user)).split(";")[0];
-  for (const path of [
-    "/api/vms/c/ns/v/ssh",
-    "/api/vms/c/ns/v/serial",
-    "/api/databases/c/ns/d/psql",
-  ]) {
+  const psqlPath = "/api/databases/c/ns/d/psql";
+  for (const path of ["/api/vms/c/ns/v/ssh", "/api/vms/c/ns/v/serial", psqlPath]) {
     const attempt = (headers: Record<string, string>) =>
       new Promise<number>((resolve, reject) => {
         const ws = new WebSocket("ws://127.0.0.1:" + address.port + path, {
@@ -335,6 +334,16 @@ void test("all terminal handlers require the exact browser origin and bearer bef
         });
       });
     const before = reads.length;
+    if (path === psqlPath) {
+      const params = { cluster: "c", namespace: "ns", name: "d" };
+      await assert.rejects(
+        psqlTerminal({ params } as Parameters<typeof psqlTerminal>[0]),
+        (error: unknown) => error instanceof Response && error.status === 404,
+      );
+      assert.equal(await attempt({ authorization, origin }), 404);
+      assert.equal(reads.length, before);
+      process.env.KMC_PSQL_TERMINAL_ENABLED = "true";
+    }
     assert.equal(await attempt({ origin, cookie }), 401);
     assert.equal(await attempt({ authorization }), 403);
     assert.equal(await attempt({ authorization, origin: origin + ".evil" }), 403);
