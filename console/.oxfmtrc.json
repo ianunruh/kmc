@@ -15,6 +15,7 @@
     "pnpm-lock.yaml",
     "public/",
     "config/clusters.yaml",
+    "config/app-catalog.yaml",
     "config/secrets/",
     "*.log",
     ".agents/"

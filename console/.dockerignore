@@ -10,5 +10,6 @@ README.md
 .env.*
 config/secrets
 config/clusters.yaml
+config/app-catalog.yaml
 **/*.md
 *.tsbuildinfo

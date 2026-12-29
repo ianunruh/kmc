@@ -1,0 +1,42 @@
+statusUrl: https://status.example.com
+apps:
+  - name: Video
+    description: Watch movies and shows
+    category: Media
+    icon: player-play
+    color: yellow
+    prod:
+      url: https://video.example.com:32400/web/
+      access: public
+      sso: plex
+
+  - name: Metrics
+    description: Explore dashboards
+    category: Operations
+    icon: chart-histogram
+    color: orange
+    prod:
+      url: https://metrics.example.com
+      access: vpn
+      sso: github
+    homelab:
+      url: https://metrics.home.example.com
+      access: vpn
+      sso: github
+
+  - name: Archive
+    description: Browse recordings
+    category: Media
+    prod:
+      url: https://archive.example.com
+      access: public
+    homelab:
+      url: https://archive.home.example.com
+      access: vpn
+
+  - name: Lab
+    description: Manage experiments
+    category: Research
+    homelab:
+      url: https://lab.home.example.com
+      access: vpn

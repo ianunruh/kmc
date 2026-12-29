@@ -7,9 +7,10 @@ console/.react-router/
 console/build/
 console/**/*.tsbuildinfo
 
-# Auth secrets / local cluster registry (console)
+# Auth secrets and local console configuration
 console/config/secrets/
 console/config/clusters.yaml
+console/config/app-catalog.yaml
 
 # Controller (Go)
 /bin/

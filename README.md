@@ -29,7 +29,7 @@ Networking control plane is the Go controller and CRDs under `kmc.ianunruh.com/v
 ```
 console/                 # web console (Node)
   app/                   # routes, domain modules, UI
-  config/                # clusters.example.yaml; secrets gitignored
+  config/                # cluster and app catalog examples, local overrides ignored
   scripts/               # snapshot-run CronJob entrypoint
   Dockerfile             # image: ghcr.io/ianunruh/kmc
 api/v1alpha1/            # CRD Go types (IPAddress, VPC, pools, FIP, PF, …)
@@ -290,6 +290,7 @@ Visit `/me` after login to verify `Impersonate-User` / groups match `kubectl aut
 | -------------------------- | ----------------------- | ----------------------------------------------------------------------------- |
 | `KMC_AUTH_MODE`            | `kubeconfig`            | `kubeconfig` \| `impersonate`                                                 |
 | `KMC_CLUSTERS_CONFIG`      | `config/clusters.yaml`  | Cluster identity registry (relative to console CWD)                           |
+| `KMC_APP_CATALOG_CONFIG`   | `config/app-catalog.yaml` | YAML file for `/apps`, relative to the console working directory |
 | `KMC_SETTINGS_CLUSTER`     | first cluster in YAML   | Cluster for app-level prefs (SSH keys ConfigMaps in `kmc-system`)             |
 | `KMC_CONTEXTS`             | `prod-sjc1,homelab`     | Fallback cluster list when YAML missing (kubeconfig mode)                     |
 | `KMC_IMAGE_NAMESPACE`      | `vm-images`             | Namespace for golden images (list/import + Launch VM PVC scan)                |
@@ -312,7 +313,9 @@ When a gateway terminates TLS, set `KMC_PUBLIC_URL` to the HTTPS origin that use
 See [Connect a Dev Box to Codex](docs/devbox-codex.md) for the web setup, GitHub App configuration and personal Tailscale access. The [agent workspace proposal](docs/agent-workspaces.md) builds on Dev Boxes to give coding agents isolated, time-limited environments.
 
 - **App Catalog** (`/apps`) shows public production apps by default. Selecting **Homelab** switches to **All access** because every homelab app requires private network connectivity. To see both regions including VPN apps, use `/apps?region=all&access=all&group=region`. Search, grouping, network access and SSO filters are bookmarkable. **Public** apps can still require sign-in.
-  - Maintain destinations in [catalog.server.ts](console/app/apps/catalog.server.ts). Check the HTTPRoute's Gateway and its address pool in `kcloud-ops` when updating access. Both homelab Gateways are private. Check the route's active SecurityPolicy and the app's own sign-in options before assigning an SSO provider. A registered Dex callback alone does not establish that SSO is active.
+  - Edit `kcloud-ops/k8s/kmc/base/app-catalog.yaml` for both consoles. Kustomize generates the `kmc-app-catalog` ConfigMap. After merging, re-promote the current Kargo Freight for `kmc-homelab` and then `kmc-prod`. Once Kubernetes updates the mounted file, reload `/apps` to see the change. Catalog edits require no image build or pod restart.
+  - For local development, run `KMC_APP_CATALOG_CONFIG=../../kcloud-ops/k8s/kmc/base/app-catalog.yaml pnpm dev` from `console/` or copy [the example](console/config/app-catalog.example.yaml) to `console/config/app-catalog.yaml`. Missing or invalid YAML makes only `/apps` unavailable. Check the console logs for the failing field.
+  - Each app needs a name, description, category and at least one regional destination with an HTTPS URL and `public` or `vpn` access. Check the Gateway address pool and the active SecurityPolicy or app sign-in options before setting `access` and optional `sso` (`github` or `plex`). New categories appear in file order. Omit `icon` and `color` for the defaults or reuse an [existing icon](console/app/routes/apps.tsx) and a theme color.
 - **Dev Boxes** (`/dev-boxes`) default to the **Codex** environment. Cloud-init installs the tools on an existing Ubuntu image. Finish setup in **Overview**. KCloud uses a private MetalLB address from `devbox.metallb.addressPool`. **My Tailscale** enrolls the guest through a browser approval and skips the LoadBalancer.
   - Select **Standard** for a Dev Box without Codex (`ubuntu`, `ubuntu-docker`, `ubuntu-docker-code`). The browser IDE template also creates an HTTPRoute and Envoy `SecurityPolicy`. Its per-box Dex `OAuth2Client` requires create/delete on `oauth2clients.dex.coreos.com` in the Dex namespace (see `deploy/controller/rbac/user-devbox-oidc-example.yaml`).
 - **Virtual machines** (home page `/` and `/vms`) — list, create, detail, edit (labels always; size / preference / run strategy when stopped), stop/start/restart/pause/unpause/delete, **snapshots / in-place restore** (KubeVirt `VirtualMachineSnapshot` / `VirtualMachineRestore` on the VM detail page), **snapshot schedules** (per-VM CronJob + retention on the Storage tab), **serial console** (boot/debug) and **SSH terminal** (browser shell via platform key + port-forward). Console-created VMs stamp `kmc.ianunruh.com/owner` from the GitHub session (claimable later if missing).

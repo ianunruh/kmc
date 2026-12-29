@@ -42,7 +42,7 @@ import {
 import { useState } from "react";
 import { useSearchParams } from "react-router";
 import type { Route } from "./+types/apps";
-import { catalog, type CatalogApp } from "~/apps/catalog.server";
+import { catalog, loadCatalog, type CatalogApp } from "~/apps/catalog.server";
 import { pageTitle } from "~/lib/brand";
 import { patchSearchParams } from "~/lib/search-params";
 import { useListFilters } from "~/lib/use-list-filters";
@@ -57,40 +57,49 @@ export function headers() {
   return { "Cache-Control": "private, no-store" };
 }
 
-export function loader({ request }: Route.LoaderArgs) {
-  return catalog(new URL(request.url).searchParams);
+export async function loader({ request }: Route.LoaderArgs) {
+  const config = await loadCatalog().catch((error: unknown) => {
+    console.error("[kmc] Cannot load app catalog", error);
+    throw new Response(
+      "The app catalog is unavailable. Check KMC_APP_CATALOG_CONFIG and the console logs.",
+      {
+        status: 503,
+        headers: headers(),
+      },
+    );
+  });
+  return catalog(new URL(request.url).searchParams, config);
 }
 
-const icons: Record<CatalogApp["name"], [typeof IconWorld, string]> = {
-  "Plex Portal": [IconDeviceTv, "grape"],
-  Ombi: [IconListCheck, "blue"],
-  Plex: [IconPlayerPlay, "yellow"],
-  GitLab: [IconBrandGitlab, "orange"],
-  Pyroscope: [IconChartArcs, "orange"],
-  Slipramp: [IconGitMerge, "teal"],
-  Alertmanager: [IconBellRinging, "red"],
-  "Argo CD": [IconRocket, "orange"],
-  Calico: [IconNetwork, "blue"],
-  Ceph: [IconDatabase, "red"],
-  Grafana: [IconChartHistogram, "orange"],
-  Infisical: [IconKey, "accent"],
-  Infrascope: [IconTopologyStar3, "cyan"],
-  Kargo: [IconPackages, "grape"],
-  Kiali: [IconChartDots, "blue"],
-  NetBox: [IconServer, "teal"],
-  "Policy Reporter": [IconShieldCheck, "indigo"],
-  Prometheus: [IconActivityHeartbeat, "orange"],
-  Scrutiny: [IconHeartRateMonitor, "teal"],
-  Bazarr: [IconSubtitles, "blue"],
-  NZBGet: [IconDownload, "green"],
-  Radarr: [IconMovie, "yellow"],
-  Sonarr: [IconDeviceTv, "cyan"],
-  Tautulli: [IconChartBar, "orange"],
+const icons: Record<string, typeof IconWorld> = {
+  "activity-heartbeat": IconActivityHeartbeat,
+  "bell-ringing": IconBellRinging,
+  "brand-gitlab": IconBrandGitlab,
+  "chart-arcs": IconChartArcs,
+  "chart-bar": IconChartBar,
+  "chart-dots": IconChartDots,
+  "chart-histogram": IconChartHistogram,
+  database: IconDatabase,
+  "device-tv": IconDeviceTv,
+  download: IconDownload,
+  "git-merge": IconGitMerge,
+  "heart-rate-monitor": IconHeartRateMonitor,
+  key: IconKey,
+  "list-check": IconListCheck,
+  movie: IconMovie,
+  network: IconNetwork,
+  packages: IconPackages,
+  "player-play": IconPlayerPlay,
+  rocket: IconRocket,
+  server: IconServer,
+  "shield-check": IconShieldCheck,
+  subtitles: IconSubtitles,
+  "topology-star3": IconTopologyStar3,
 };
 const regionLabels = { prod: "Prod", homelab: "Homelab" };
 
 function AppCard({ app, showCategory }: { app: CatalogApp; showCategory: boolean }) {
-  const [Icon, color] = icons[app.name];
+  const Icon = Object.hasOwn(icons, app.icon) ? icons[app.icon] : IconWorld;
   const vpn = app.access === "vpn";
   const NetworkIcon = vpn ? IconLock : IconWorld;
   const ProviderIcon = app.sso === "github" ? IconBrandGithub : IconPlayerPlay;
@@ -111,7 +120,7 @@ function AppCard({ app, showCategory }: { app: CatalogApp; showCategory: boolean
       }}
     >
       <Group gap={10} wrap="nowrap">
-        <ThemeIcon size={32} variant="light" color={color} aria-hidden>
+        <ThemeIcon size={32} variant="light" color={app.color} aria-hidden>
           <Icon size={20} stroke={1.8} />
         </ThemeIcon>
         <div>
@@ -142,7 +151,7 @@ function AppCard({ app, showCategory }: { app: CatalogApp; showCategory: boolean
 }
 
 export default function Apps({ loaderData }: Route.ComponentProps) {
-  const { region, access, sso, groupBy, groups, count } = loaderData;
+  const { statusUrl, region, access, sso, groupBy, groups, count } = loaderData;
   const { qDraft, setQ } = useListFilters();
   const [params, setParams] = useSearchParams();
   const scope = region === "all" ? "across all regions" : `in ${regionLabels[region]}`;
@@ -159,17 +168,19 @@ export default function Apps({ loaderData }: Route.ComponentProps) {
         title="App Catalog"
         description={`${count} ${count === 1 ? "app" : "apps"} ${scope}`}
         actions={
-          <Button
-            component="a"
-            href="https://status.kcloud.io"
-            target="_blank"
-            rel="noopener noreferrer"
-            variant="default"
-            leftSection={<IconActivityHeartbeat size={16} />}
-            rightSection={<IconArrowUpRight size={15} />}
-          >
-            Status
-          </Button>
+          statusUrl && (
+            <Button
+              component="a"
+              href={statusUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              variant="default"
+              leftSection={<IconActivityHeartbeat size={16} />}
+              rightSection={<IconArrowUpRight size={15} />}
+            >
+              Status
+            </Button>
+          )
         }
       />
       <div className="app-filters">
@@ -253,7 +264,9 @@ export default function Apps({ loaderData }: Route.ComponentProps) {
       {groups.map(({ key, apps }) => (
         <section key={key}>
           <h3 className="kmc-section-title">
-            {key === "prod" || key === "homelab" ? regionLabels[key] : key}
+            {groupBy === "region" && (key === "prod" || key === "homelab")
+              ? regionLabels[key]
+              : key}
             <span>{apps.length}</span>
           </h3>
           <div className="app-grid">

@@ -1,9 +1,18 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
-import { catalog } from "~/apps/catalog.server";
+import { catalog, loadCatalog, parseCatalog } from "~/apps/catalog.server";
+
+const source = readFileSync(
+  new URL("../config/app-catalog.example.yaml", import.meta.url),
+  "utf8",
+);
+const config = parseCatalog(source);
 
 function view(search = "") {
-  return catalog(new URLSearchParams(search));
+  return catalog(new URLSearchParams(search), config);
 }
 
 function apps(search: string) {
@@ -29,12 +38,12 @@ void test("Homelab defaults to All access without overriding an explicit filter"
   assert.equal(view("region=all").access, "public");
 });
 
-void test("All access restores VPN apps and leads with Media and Platform", () => {
+void test("All access restores VPN apps and follows category order in the file", () => {
   const all = view("access=all");
   assert.equal(all.count, view().count + view("access=vpn").count);
   assert.deepEqual(
-    all.groups.slice(0, 2).map((group) => group.key),
-    ["Media", "Platform"],
+    view("region=all&access=all").groups.map((group) => group.key),
+    ["Media", "Operations", "Research"],
   );
 });
 
@@ -65,50 +74,113 @@ void test("public access only includes public production endpoints", () => {
   const publicApps = apps("region=all&access=public&group=none");
   assert.deepEqual(
     publicApps.map((app) => app.name),
-    ["Bazarr", "NZBGet", "Ombi", "Plex", "Plex Portal", "Radarr", "Sonarr"],
+    ["Archive", "Video"],
   );
   assert.ok(publicApps.every((app) => app.region === "prod"));
   assert.deepEqual(view("region=homelab&access=public").groups, []);
   assert.equal(
-    publicApps.find((app) => app.name === "Plex")?.url,
-    "https://plex.kcloud.io:32400/web/",
+    publicApps.find((app) => app.name === "Video")?.url,
+    "https://video.example.com:32400/web/",
   );
 });
 
 void test("VPN access and SSO are independent in both regions", () => {
   for (const region of ["prod", "homelab"]) {
     const github = apps(`region=${region}&access=vpn&sso=github`);
-    for (const name of ["Alertmanager", "Calico", "Prometheus", "Infisical", "Grafana"]) {
-      assert.ok(
-        github.some((app) => app.name === name),
-        `${name} in ${region}`,
-      );
-    }
-    const local = apps(`region=${region}&access=vpn&sso=none`);
-    for (const name of ["GitLab", "Scrutiny", "Ceph", "Infrascope"]) {
-      assert.ok(
-        local.some((app) => app.name === name),
-        `${name} in ${region}`,
-      );
-    }
+    assert.deepEqual(
+      github.map((app) => app.name),
+      ["Metrics"],
+    );
+    const local = apps(`region=${region}&access=all&sso=none`);
+    assert.equal(
+      local.find((app) => app.name === "Archive")?.access,
+      region === "prod" ? "public" : "vpn",
+    );
   }
   assert.deepEqual(
-    apps("access=vpn&sso=plex").map((app) => app.name),
-    ["Tautulli"],
+    apps("access=public&sso=plex").map((app) => app.name),
+    ["Video"],
   );
 });
 
 void test("search combines with filters and drops empty groups", () => {
-  const result = view("region=all&q=PrOmEtHeUs&sso=github&access=vpn");
+  const result = view("region=all&q=MeTRiCs&sso=github&access=vpn");
   assert.equal(result.count, 2);
   assert.deepEqual(
     result.groups.map((group) => group.key),
-    ["Infrastructure"],
+    ["Operations"],
   );
   assert.deepEqual(
-    apps("region=all&access=all&q=gitlab.kcloud.zone").map((app) => app.region),
+    apps("region=all&access=all&q=metrics.home.example.com").map((app) => app.region),
     ["homelab"],
   );
-  assert.equal(view("q=subtitles&access=public").count, 1);
-  assert.equal(view("q=prometheus&access=public").count, 0);
+  assert.equal(view("q=movies&access=public").count, 1);
+  assert.equal(view("q=metrics&access=public").count, 0);
+});
+
+void test("new entries can omit presentation fields and use new categories", () => {
+  assert.equal(view().statusUrl, "https://status.example.com");
+  const [archive, video] = apps("");
+  assert.deepEqual([archive.icon, archive.color], ["world", "accent"]);
+  assert.deepEqual([video.icon, video.color], ["player-play", "yellow"]);
+  const empty = catalog(new URLSearchParams(), parseCatalog("apps: []"));
+  assert.equal(empty.statusUrl, undefined);
+  assert.equal(empty.count, 0);
+});
+
+void test("rejects unsafe links, ambiguous destinations and malformed entries", () => {
+  assert.throws(() => parseCatalog("apps: {}"), /apps must be a list/);
+  assert.throws(() => parseCatalog("apps: ["), /YAML|sequence/i);
+  assert.throws(
+    () => parseCatalog(source.replace("https://status.example.com", "javascript:bad")),
+    /statusUrl/,
+  );
+  assert.throws(
+    () => parseCatalog(source.replace("https://video", "http://video")),
+    /prod.url/,
+  );
+  assert.throws(
+    () => parseCatalog(source.replace("https://video", "https://user@video")),
+    /credentials/,
+  );
+  assert.throws(
+    () =>
+      parseCatalog(source.replace("metrics.home.example.com", "metrics.example.com/")),
+    /duplicates/,
+  );
+  assert.throws(
+    () => parseCatalog(source.replace("access: public", "access: true")),
+    /access/,
+  );
+  assert.throws(() => parseCatalog(source.replace("sso: plex", "sso: other")), /sso/);
+  assert.throws(
+    () => parseCatalog(source.replace("prod:", "production:")),
+    /Unknown field/,
+  );
+  assert.throws(() => parseCatalog(source.replace("name: Lab", "name: ''")), /name/);
+  assert.throws(() => parseCatalog(source.split("    prod:")[0]), /destination/);
+});
+
+void test("reads replacements at the same mount path and recovers from invalid YAML", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "kmc-catalog-"));
+  const path = join(dir, "app-catalog.yaml");
+  const original = process.env.KMC_APP_CATALOG_CONFIG;
+  t.after(() => {
+    if (original === undefined) delete process.env.KMC_APP_CATALOG_CONFIG;
+    else process.env.KMC_APP_CATALOG_CONFIG = original;
+    rmSync(dir, { recursive: true, force: true });
+  });
+  process.env.KMC_APP_CATALOG_CONFIG = path;
+  await assert.rejects(loadCatalog(), { code: "ENOENT" });
+  writeFileSync(path, source);
+  assert.deepEqual(await loadCatalog(), config);
+  writeFileSync(path + ".new", source.replace("name: Lab", "name: Hub"));
+  renameSync(path + ".new", path);
+  const updated = await loadCatalog();
+  assert.ok(updated.apps.some((app) => app.name === "Hub"));
+  assert.ok(!updated.apps.some((app) => app.name === "Lab"));
+  writeFileSync(path, "apps: invalid");
+  await assert.rejects(loadCatalog(), /apps must be a list/);
+  writeFileSync(path, source);
+  assert.deepEqual(await loadCatalog(), config);
 });

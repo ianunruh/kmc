@@ -1,205 +1,121 @@
+import { readFile } from "node:fs/promises";
+import { parse as parseYaml } from "yaml";
 import { matchesQuery } from "~/lib/use-list-filters";
 
-// Keep the destinations in the authenticated loader. Network reachability and
-// sign-in are independent, even for apps behind the same Gateway.
 const regions = ["prod", "homelab"] as const;
-const categories = ["Media", "Platform", "Infrastructure", "Media Admin"] as const;
-type Region = (typeof regions)[number];
-type Category = (typeof categories)[number];
 
-type Destination = {
-  url: `https://${string}`;
+export type CatalogApp = {
+  name: string;
+  description: string;
+  category: string;
+  icon: string;
+  color: string;
+  region: (typeof regions)[number];
+  url: string;
   access: "public" | "vpn";
   sso?: "github" | "plex";
 };
 
-type Application = {
-  name: string;
-  description: string;
-  category: Category;
-  prod?: Destination;
-  homelab?: Destination;
-};
-
-const applications = [
-  {
-    name: "Plex Portal",
-    description: "Read Plex updates and report issues",
-    category: "Media",
-    prod: { url: "https://portal.kcloud.io", access: "public", sso: "plex" },
-  },
-  {
-    name: "Ombi",
-    description: "Request movies and TV shows",
-    category: "Media",
-    prod: { url: "https://ombi.kcloud.io", access: "public", sso: "plex" },
-  },
-  {
-    name: "Plex",
-    description: "Watch movies and TV shows",
-    category: "Media",
-    prod: { url: "https://plex.kcloud.io:32400/web/", access: "public", sso: "plex" },
-  },
-  {
-    name: "GitLab",
-    description: "Host code and review changes",
-    category: "Platform",
-    prod: { url: "https://gitlab.kcloud.io", access: "vpn" },
-    homelab: { url: "https://gitlab.kcloud.zone", access: "vpn" },
-  },
-  {
-    name: "Pyroscope",
-    description: "Explore application profiles",
-    category: "Platform",
-    homelab: { url: "https://pyroscope.k8s.kcloud.zone", access: "vpn", sso: "github" },
-  },
-  {
-    name: "Slipramp",
-    description: "Run deployments and automation",
-    category: "Platform",
-    prod: { url: "https://slipramp.k8s.kcloud.io", access: "vpn", sso: "github" },
-  },
-  {
-    name: "Alertmanager",
-    description: "Review and silence alerts",
-    category: "Infrastructure",
-    prod: { url: "https://alertmanager.k8s.kcloud.io", access: "vpn", sso: "github" },
-    homelab: {
-      url: "https://alertmanager.k8s.kcloud.zone",
-      access: "vpn",
-      sso: "github",
-    },
-  },
-  {
-    name: "Argo CD",
-    description: "Manage Kubernetes deployments",
-    category: "Infrastructure",
-    prod: { url: "https://argocd.k8s.kcloud.io", access: "vpn", sso: "github" },
-    homelab: { url: "https://argocd.k8s.kcloud.zone", access: "vpn", sso: "github" },
-  },
-  {
-    name: "Calico",
-    description: "Inspect Kubernetes network traffic",
-    category: "Infrastructure",
-    prod: { url: "https://calico.k8s.kcloud.io", access: "vpn", sso: "github" },
-    homelab: { url: "https://calico.k8s.kcloud.zone", access: "vpn", sso: "github" },
-  },
-  {
-    name: "Ceph",
-    description: "Manage storage pools and health",
-    category: "Infrastructure",
-    prod: { url: "https://ceph.k8s.kcloud.io", access: "vpn" },
-    homelab: { url: "https://ceph.k8s.kcloud.zone", access: "vpn" },
-  },
-  {
-    name: "Grafana",
-    description: "View dashboards and explore metrics",
-    category: "Infrastructure",
-    prod: { url: "https://grafana.k8s.kcloud.io", access: "vpn", sso: "github" },
-    homelab: { url: "https://grafana.k8s.kcloud.zone", access: "vpn", sso: "github" },
-  },
-  {
-    name: "Infisical",
-    description: "Manage secrets and credentials",
-    category: "Infrastructure",
-    prod: { url: "https://infisical.k8s.kcloud.io", access: "vpn", sso: "github" },
-    homelab: { url: "https://infisical.k8s.kcloud.zone", access: "vpn", sso: "github" },
-  },
-  {
-    name: "Infrascope",
-    description: "Explore infrastructure dependencies",
-    category: "Infrastructure",
-    prod: { url: "https://infrascope.k8s.kcloud.io", access: "vpn" },
-    homelab: { url: "https://infrascope.k8s.kcloud.zone", access: "vpn" },
-  },
-  {
-    name: "Kargo",
-    description: "Promote application releases",
-    category: "Infrastructure",
-    prod: { url: "https://kargo.k8s.kcloud.io", access: "vpn", sso: "github" },
-  },
-  {
-    name: "Kiali",
-    description: "Inspect Istio service mesh traffic",
-    category: "Infrastructure",
-    prod: { url: "https://kiali.k8s.kcloud.io", access: "vpn", sso: "github" },
-    homelab: { url: "https://kiali.k8s.kcloud.zone", access: "vpn", sso: "github" },
-  },
-  {
-    name: "NetBox",
-    description: "Track devices and IP addresses",
-    category: "Infrastructure",
-    prod: { url: "https://netbox.k8s.kcloud.io", access: "vpn" },
-  },
-  {
-    name: "Policy Reporter",
-    description: "Review Kubernetes policy violations",
-    category: "Infrastructure",
-    prod: { url: "https://policy-reporter.k8s.kcloud.io", access: "vpn", sso: "github" },
-  },
-  {
-    name: "Prometheus",
-    description: "Query metrics and inspect targets",
-    category: "Infrastructure",
-    prod: { url: "https://prometheus.k8s.kcloud.io", access: "vpn", sso: "github" },
-    homelab: { url: "https://prometheus.k8s.kcloud.zone", access: "vpn", sso: "github" },
-  },
-  {
-    name: "Scrutiny",
-    description: "Check disk health and SMART data",
-    category: "Infrastructure",
-    prod: { url: "https://scrutiny.k8s.kcloud.io", access: "vpn" },
-    homelab: { url: "https://scrutiny.k8s.kcloud.zone", access: "vpn" },
-  },
-  {
-    name: "Bazarr",
-    description: "Find and manage subtitles",
-    category: "Media Admin",
-    prod: { url: "https://bazarr.kcloud.io", access: "public", sso: "github" },
-  },
-  {
-    name: "NZBGet",
-    description: "Manage Usenet downloads",
-    category: "Media Admin",
-    prod: { url: "https://nzbget.kcloud.io", access: "public", sso: "github" },
-  },
-  {
-    name: "Radarr",
-    description: "Manage the movie library",
-    category: "Media Admin",
-    prod: { url: "https://radarr.kcloud.io", access: "public", sso: "github" },
-  },
-  {
-    name: "Sonarr",
-    description: "Manage the TV library",
-    category: "Media Admin",
-    prod: { url: "https://sonarr.kcloud.io", access: "public", sso: "github" },
-  },
-  {
-    name: "Tautulli",
-    description: "Analyze Plex viewing history",
-    category: "Media Admin",
-    prod: { url: "https://tautulli.k8s.kcloud.io", access: "vpn", sso: "plex" },
-  },
-] as const satisfies Application[];
-
-export type CatalogApp = Destination & {
-  name: (typeof applications)[number]["name"];
-  description: string;
-  category: Category;
-  region: Region;
-};
-
-const apps: CatalogApp[] = [];
-for (const app of applications) {
-  const { name, description, category } = app;
-  const destinations: Application = app;
-  for (const region of regions) {
-    const destination = destinations[region];
-    if (destination) apps.push({ name, description, category, region, ...destination });
+function fields(value: unknown, path: string, allowed: string[]) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error(`${path} must be a mapping`);
   }
+  for (const key of Object.keys(value)) {
+    if (!allowed.includes(key)) throw new Error(`Unknown field ${path}.${key}`);
+  }
+  return value as Record<string, unknown>;
 }
-apps.sort((a, b) => a.name.localeCompare(b.name, "en"));
+
+function requiredString(value: unknown, path: string) {
+  if (typeof value !== "string" || !value.trim()) {
+    throw new Error(`${path} must be a nonempty string`);
+  }
+  return value.trim();
+}
+
+function httpsUrl(value: unknown, path: string) {
+  const url = requiredString(value, path);
+  if (!url.startsWith("https://") || !URL.canParse(url)) {
+    throw new Error(`${path} must be an HTTPS URL`);
+  }
+  const parsed = new URL(url);
+  if (parsed.username || parsed.password) {
+    throw new Error(`${path} must not contain credentials`);
+  }
+  return url;
+}
+
+export function parseCatalog(source: string) {
+  const doc = fields(
+    parseYaml(source, { maxAliasCount: 0, prettyErrors: false }),
+    "catalog",
+    ["statusUrl", "apps"],
+  );
+  const statusUrl =
+    doc.statusUrl === undefined ? undefined : httpsUrl(doc.statusUrl, "statusUrl");
+  if (!Array.isArray(doc.apps)) throw new Error("apps must be a list");
+
+  const apps: CatalogApp[] = [];
+  const categories = new Set<string>();
+  const urls = new Set<string>();
+  for (const [index, raw] of doc.apps.entries()) {
+    const path = `apps[${index}]`;
+    const app = fields(raw, path, [
+      "name",
+      "description",
+      "category",
+      "icon",
+      "color",
+      ...regions,
+    ]);
+    const name = requiredString(app.name, `${path}.name`);
+    const description = requiredString(app.description, `${path}.description`);
+    const category = requiredString(app.category, `${path}.category`);
+    const icon =
+      app.icon === undefined ? "world" : requiredString(app.icon, `${path}.icon`);
+    const color =
+      app.color === undefined ? "accent" : requiredString(app.color, `${path}.color`);
+    if (!/^[a-z]+$/.test(color)) throw new Error(`${path}.color must be a color name`);
+    categories.add(category);
+
+    if (app.prod === undefined && app.homelab === undefined) {
+      throw new Error(`${path} needs a prod or homelab destination`);
+    }
+    for (const region of regions) {
+      if (app[region] === undefined) continue;
+      const dest = `${path}.${region}`;
+      const {
+        url: rawUrl,
+        access,
+        sso,
+      } = fields(app[region], dest, ["url", "access", "sso"]);
+      const url = httpsUrl(rawUrl, `${dest}.url`);
+      const href = new URL(url).href;
+      if (urls.has(href)) throw new Error(`${dest}.url duplicates another destination`);
+      urls.add(href);
+      if (access !== "public" && access !== "vpn") {
+        throw new Error(`${dest}.access must be public or vpn`);
+      }
+      if (sso !== undefined && sso !== "github" && sso !== "plex") {
+        throw new Error(`${dest}.sso must be github or plex when set`);
+      }
+      apps.push({ name, description, category, icon, color, region, url, access, sso });
+    }
+  }
+  apps.sort((a, b) => a.name.localeCompare(b.name, "en"));
+  return { apps, categories: [...categories], statusUrl };
+}
+
+type Catalog = ReturnType<typeof parseCatalog>;
+let cached: { source: string; catalog: Catalog } | undefined;
+
+export async function loadCatalog() {
+  const path = process.env.KMC_APP_CATALOG_CONFIG ?? "config/app-catalog.yaml";
+  // Reopen the path for each request so projected ConfigMap replacements are visible.
+  const source = await readFile(path, "utf8");
+  if (cached?.source !== source) cached = { source, catalog: parseCatalog(source) };
+  return cached.catalog;
+}
 
 function choice<T extends string>(
   value: string | null,
@@ -209,7 +125,10 @@ function choice<T extends string>(
   return options.find((option) => option === value) ?? fallback;
 }
 
-export function catalog(params: URLSearchParams) {
+export function catalog(
+  params: URLSearchParams,
+  { apps, categories, statusUrl }: Catalog,
+) {
   const groupBy = choice(params.get("group"), ["category", "region", "none"]);
   const region = choice(params.get("region"), [...regions, "all"]);
   const access = choice(
@@ -236,5 +155,13 @@ export function catalog(params: URLSearchParams) {
     }))
     .filter((group) => group.apps.length > 0);
 
-  return { region, access, sso, groupBy, groups, count: filtered.length } as const;
+  return {
+    statusUrl,
+    region,
+    access,
+    sso,
+    groupBy,
+    groups,
+    count: filtered.length,
+  } as const;
 }
