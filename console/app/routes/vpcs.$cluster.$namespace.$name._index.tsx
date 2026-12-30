@@ -37,7 +37,6 @@ import {
   portForwardCreatePath,
   portForwardDetailPath,
   portForwardsListPath,
-  routerPath,
   vmPath,
   vpcPath,
   vpcRouterCreatePath,
@@ -181,15 +180,7 @@ export default function VpcOverviewTab() {
       <DetailSection title="Router">
         {vpc.router ? (
           <Stack gap="sm">
-            <SimpleGrid cols={2} spacing="sm">
-              <DetailField
-                label="Name"
-                value={
-                  <ResourceLink to={routerPath(vpc.router)}>
-                    {vpc.router.name}
-                  </ResourceLink>
-                }
-              />
+            <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="sm">
               <DetailField
                 label="Agent"
                 value={

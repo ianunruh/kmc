@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Stack, Text } from "@mantine/core";
+import { Alert, Button, Stack, Text } from "@mantine/core";
 import { IconPencil, IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
 import { Link, Outlet, redirect, useFetcher } from "react-router";
@@ -11,10 +11,17 @@ import {
   PageHeader,
   PageHeaderFact,
   ResourceFacts,
+  ResourceLink,
 } from "~/ui";
 import { notifyActionError, notifyActionSuccess } from "~/lib/action-feedback";
 import { actionFailure } from "~/lib/errors";
-import { detailTabPath, vpcEditPath, vpcPath, vpcsListPath } from "~/lib/format";
+import {
+  detailTabPath,
+  routerPath,
+  vpcEditPath,
+  vpcPath,
+  vpcsListPath,
+} from "~/lib/format";
 import { useRefresh } from "~/lib/refresh";
 import { useFetcherResult } from "~/lib/use-fetcher-result";
 import {
@@ -213,30 +220,16 @@ export default function VpcDetailLayout({ loaderData }: Route.ComponentProps) {
       <PageHeader
         back={{ label: "VPCs", to: vpcsListPath() }}
         title={vpc.name}
-        badges={
-          <>
-            <Badge variant="light" color="accent" ff="monospace">
-              VLAN {vpc.vlan}
-            </Badge>
-            {vpc.cidr ? (
-              <Badge variant="light" color="gray">
-                IPAM
-              </Badge>
-            ) : (
-              <Badge variant="light" color="gray">
-                L2 only
-              </Badge>
-            )}
-            {vpc.router && (
-              <Badge variant="light" color="violet">
-                Router
-              </Badge>
-            )}
-          </>
-        }
         facts={
           <ResourceFacts resource={vpc} listPath={vpcsListPath}>
             <PageHeaderFact label="Owner">{vpc.owner}</PageHeaderFact>
+            <PageHeaderFact label="VLAN">{vpc.vlan}</PageHeaderFact>
+            <PageHeaderFact label="Mode">{vpc.cidr ? "IPAM" : "L2 only"}</PageHeaderFact>
+            {vpc.router && (
+              <PageHeaderFact label="Router">
+                <ResourceLink to={routerPath(vpc.router)}>{vpc.router.name}</ResourceLink>
+              </PageHeaderFact>
+            )}
           </ResourceFacts>
         }
         actions={

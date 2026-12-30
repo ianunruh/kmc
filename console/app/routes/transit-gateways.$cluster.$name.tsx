@@ -1,4 +1,4 @@
-import { Alert, Badge, Stack } from "@mantine/core";
+import { Alert, Stack } from "@mantine/core";
 import { Outlet } from "react-router";
 import type { Route } from "./+types/transit-gateways.$cluster.$name";
 import { pageTitle } from "~/lib/brand";
@@ -34,19 +34,13 @@ export default function TransitGatewayDetailLayout({ loaderData }: Route.Compone
       <PageHeader
         back={{ label: "Transit Gateways", to: transitGatewaysListPath() }}
         title={tgw.name}
-        badges={
-          <>
-            <ResourceStatus resource={tgw} listPath={transitGatewaysListPath} />
-            {tgw.bgp?.enabled ? (
-              <Badge variant="light" color="cyan">
-                BGP
-              </Badge>
-            ) : null}
-          </>
-        }
+        status={<ResourceStatus resource={tgw} listPath={transitGatewaysListPath} />}
         facts={
           <ResourceFacts resource={tgw} listPath={transitGatewaysListPath}>
             <PageHeaderFact label="Kind">TransitGateway</PageHeaderFact>
+            <PageHeaderFact label="BGP">
+              {tgw.bgp?.enabled ? "Enabled" : "Disabled"}
+            </PageHeaderFact>
           </ResourceFacts>
         }
       />

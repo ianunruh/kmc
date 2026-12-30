@@ -1,5 +1,8 @@
 const STATUS_COLORS: Record<string, string> = {
   Running: "teal",
+  Accepted: "teal",
+  "Not accepted": "orange",
+  Missing: "orange",
   Ready: "teal",
   Established: "teal",
   Succeeded: "teal",

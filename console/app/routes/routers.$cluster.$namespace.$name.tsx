@@ -1,4 +1,4 @@
-import { Alert, Anchor, Badge, Button, Stack } from "@mantine/core";
+import { Alert, Anchor, Button, Stack } from "@mantine/core";
 import { IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
 import { Link, Outlet, redirect, useFetcher } from "react-router";
@@ -9,6 +9,7 @@ import {
   ConfirmDeleteModal,
   DetailTabs,
   PageHeader,
+  PageHeaderFact,
   ResourceFacts,
   StatusBadge,
 } from "~/ui";
@@ -288,6 +289,11 @@ export default function RouterDetailLayout({ loaderData }: Route.ComponentProps)
   const [deleteOpen, setDeleteOpen] = useState(false);
   const busy = fetcher.state !== "idle";
   const base = routerPath(router);
+  const features = [
+    router.hasExternal && "External gateway",
+    router.hasTailscale && "Tailscale",
+    router.hasBGP && "BGP",
+  ].filter(Boolean);
 
   useFetcherResult(fetcher, (data) => {
     if (data.error) {
@@ -317,41 +323,28 @@ export default function RouterDetailLayout({ loaderData }: Route.ComponentProps)
       <PageHeader
         back={{ label: "Routers", to: routersListPath() }}
         title={router.name}
-        badges={
+        status={
           <>
             {router.agentStatus && (
               <StatusBadge status={router.agentStatus} prefix="Agent" />
             )}
             {router.vmMissing ? (
-              <Badge variant="light" color="orange">
-                VM missing
-              </Badge>
+              <StatusBadge status="Missing" prefix="VM" />
             ) : (
               router.vmStatus && <StatusBadge status={router.vmStatus} prefix="VM" />
             )}
-            {router.hasExternal && (
-              <Badge variant="light" color="teal">
-                External
-              </Badge>
-            )}
-            {router.hasTailscale && (
-              <Badge variant="light" color="indigo">
-                Tailscale
-              </Badge>
-            )}
-            {router.hasBGP && (
-              <Badge variant="light" color="cyan">
-                BGP
-              </Badge>
-            )}
-            {router.vmRestartRequired && (
-              <Badge variant="light" color="yellow">
-                Restart required
-              </Badge>
-            )}
           </>
         }
-        facts={<ResourceFacts resource={router} listPath={routersListPath} />}
+        facts={
+          <ResourceFacts resource={router} listPath={routersListPath}>
+            {features.length > 0 && (
+              <PageHeaderFact label="Features">{features.join(", ")}</PageHeaderFact>
+            )}
+            {router.vmRestartRequired && (
+              <PageHeaderFact label="VM restart">Required</PageHeaderFact>
+            )}
+          </ResourceFacts>
+        }
         actions={
           <Button
             color="red"

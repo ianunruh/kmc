@@ -1,11 +1,18 @@
-import { Alert, Badge, Button, Code, Stack } from "@mantine/core";
+import { Alert, Button, Code, Stack } from "@mantine/core";
 import { IconPencil, IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
 import { Link, Outlet, redirect, useFetcher } from "react-router";
 import type { Route } from "./+types/http-routes.$cluster.$namespace.$name";
 import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
-import { ConfirmDeleteModal, DetailTabs, PageHeader, ResourceFacts } from "~/ui";
+import {
+  ConfirmDeleteModal,
+  DetailTabs,
+  PageHeader,
+  PageHeaderFact,
+  ResourceFacts,
+  StatusBadge,
+} from "~/ui";
 import { notifyActionError, notifyActionSuccess } from "~/lib/action-feedback";
 import { actionFailure } from "~/lib/errors";
 import {
@@ -75,39 +82,33 @@ export default function HttpRouteDetailLayout({ loaderData }: Route.ComponentPro
       <PageHeader
         back={{ label: "HTTP Routes", to: httpRoutesListPath() }}
         title={route.name}
-        badges={
-          <>
-            {route.backend?.membership && (
-              <Badge variant="light" color="gray">
-                {membershipModeLabel(route.backend.membership)}
-              </Badge>
-            )}
+        status={
+          route.accepted != null && (
+            <StatusBadge status={route.accepted ? "Accepted" : "Not accepted"} />
+          )
+        }
+        facts={
+          <ResourceFacts resource={route} listPath={httpRoutesListPath}>
             {parent && (
-              <Badge variant="light" color="gray" title="Gateway">
+              <PageHeaderFact label="Gateway">
                 {parent.namespace && parent.namespace !== route.namespace
                   ? `${parent.namespace}/`
                   : ""}
                 {parent.name}
-              </Badge>
+              </PageHeaderFact>
             )}
-            {route.accepted === true && (
-              <Badge variant="light" color="teal">
-                Accepted
-              </Badge>
-            )}
-            {route.accepted === false && (
-              <Badge variant="light" color="orange">
-                Not accepted
-              </Badge>
+            {route.backend?.membership && (
+              <PageHeaderFact label="Membership">
+                {membershipModeLabel(route.backend.membership)}
+              </PageHeaderFact>
             )}
             {route.endpointsTotal != null && (
-              <Badge variant="light" color="gray">
-                {route.endpointsReady ?? 0}/{route.endpointsTotal} endpoints ready
-              </Badge>
+              <PageHeaderFact label="Endpoints ready">
+                {route.endpointsReady ?? 0}/{route.endpointsTotal}
+              </PageHeaderFact>
             )}
-          </>
+          </ResourceFacts>
         }
-        facts={<ResourceFacts resource={route} listPath={httpRoutesListPath} />}
         actions={
           <>
             <Button

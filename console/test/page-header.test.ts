@@ -5,6 +5,7 @@ import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import {
+  databasesListPath,
   imagesListPath,
   kubeClustersListPath,
   transitGatewaysListPath,
@@ -22,7 +23,7 @@ function renderHeader(
 ) {
   const header = createElement(PageHeader, {
     title: "atlas",
-    badges: createElement(ResourceStatus, props),
+    status: createElement(ResourceStatus, props),
     facts: createElement(ResourceFacts, props),
   });
   const clock = {
@@ -48,9 +49,26 @@ void test("cluster status and phase sit beside the title, outside the facts", ()
   assert.match(heading, />atlas<\/h2>.*>Ready<\/span>.*>Provisioned<\/span>/);
   assert.ok(heading.includes('href="/clusters?cluster=west&amp;status=Ready"'));
   assert.doesNotMatch(facts, /Status|Phase|Ready|Provisioned/);
+  assert.doesNotMatch(facts, /Ownership/);
   assert.ok(facts.includes('href="/clusters?cluster=west"'));
   assert.ok(facts.includes('href="/clusters?cluster=west&amp;namespace=dev"'));
   assert.match(facts, />2d<\/time>/);
+});
+
+void test("ownership is a fact for managed and external resources", () => {
+  const owner = { label: "Database owner", children: "app" };
+  for (const managedByKmc of [true, false]) {
+    const html = renderHeader({
+      resource: { ...resource, managedByKmc, status: "Ready" },
+      listPath: databasesListPath,
+      children: createElement(PageHeaderFact, owner),
+    });
+    const [heading, facts] = html.split("<dl");
+    const ownership = managedByKmc ? "kmc" : "external";
+    assert.ok(!heading.includes(`>${ownership}<`));
+    assert.ok(facts.includes(`<dt>Ownership</dt><dd>${ownership}</dd>`));
+    assert.ok(facts.includes("<dt>Database owner</dt><dd>app</dd>"));
+  }
 });
 
 void test("matching status and phase share one linked badge", () => {

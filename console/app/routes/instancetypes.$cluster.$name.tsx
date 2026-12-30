@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Stack } from "@mantine/core";
+import { Alert, Button, Stack } from "@mantine/core";
 import { IconPencil, IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
 import { Link, Outlet, redirect, useFetcher } from "react-router";
@@ -80,21 +80,13 @@ export default function InstanceTypeDetailLayout({ loaderData }: Route.Component
       <PageHeader
         back={{ label: "Instance Types", to: instanceTypesListPath() }}
         title={it.name}
-        badges={
-          it.builtin ? (
-            <Badge variant="light" color="blue">
-              Built-in
-            </Badge>
-          ) : (
-            <Badge variant="light" color="gray">
-              Custom
-            </Badge>
-          )
-        }
         facts={
           <ResourceFacts resource={it} listPath={instanceTypesListPath}>
             <PageHeaderFact label="Kind">
               VirtualMachineClusterInstancetype
+            </PageHeaderFact>
+            <PageHeaderFact label="Source">
+              {it.builtin ? "Built-in" : "Custom"}
             </PageHeaderFact>
             {it.class && (
               <PageHeaderFact label="Class">

@@ -1,4 +1,4 @@
-import { Badge, Button, Stack } from "@mantine/core";
+import { Button, Stack } from "@mantine/core";
 import { IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
 import { Outlet, redirect, useFetcher } from "react-router";
@@ -81,20 +81,7 @@ export default function ObjectStorageDetailLayout({ loaderData }: Route.Componen
       <PageHeader
         back={{ label: "Object Storage", to: objectStorageListPath() }}
         title={bucket.name}
-        badges={
-          <>
-            <ResourceStatus resource={bucket} listPath={objectStorageListPath} />
-            {bucket.managedByKmc ? (
-              <Badge size="sm" variant="light" color="accent">
-                kmc
-              </Badge>
-            ) : (
-              <Badge size="sm" variant="outline" color="gray">
-                external
-              </Badge>
-            )}
-          </>
-        }
+        status={<ResourceStatus resource={bucket} listPath={objectStorageListPath} />}
         facts={<ResourceFacts resource={bucket} listPath={objectStorageListPath} />}
         actions={
           <Button

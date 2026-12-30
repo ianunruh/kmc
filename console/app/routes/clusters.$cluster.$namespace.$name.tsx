@@ -28,7 +28,7 @@ export default function ClusterDetailLayout({ loaderData }: Route.ComponentProps
       <PageHeader
         back={{ label: "Kubernetes", to: kubeClustersListPath() }}
         title={kubeCluster.name}
-        badges={<ResourceStatus resource={kubeCluster} listPath={kubeClustersListPath} />}
+        status={<ResourceStatus resource={kubeCluster} listPath={kubeClustersListPath} />}
         facts={<ResourceFacts resource={kubeCluster} listPath={kubeClustersListPath} />}
       />
 

@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Group, Stack } from "@mantine/core";
+import { Alert, Button, Stack } from "@mantine/core";
 import { IconPencil, IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
 import { Link, Outlet, redirect, useFetcher } from "react-router";
@@ -7,9 +7,10 @@ import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
 import {
   ConfirmDeleteModal,
-  CopyButton,
+  CopyableValue,
   DetailTabs,
   PageHeader,
+  PageHeaderFact,
   ResourceFacts,
 } from "~/ui";
 import { notifyActionError, notifyActionSuccess } from "~/lib/action-feedback";
@@ -80,34 +81,26 @@ export default function LoadBalancerDetailLayout({ loaderData }: Route.Component
       <PageHeader
         back={{ label: "Load Balancers", to: loadBalancersListPath() }}
         title={lb.name}
-        badges={
-          <>
-            <Badge variant="light" color="teal">
-              LoadBalancer
-            </Badge>
-            <Badge variant="light" color="gray">
+        facts={
+          <ResourceFacts resource={lb} listPath={loadBalancersListPath}>
+            <PageHeaderFact label="External address">
+              {lb.externalAddress ? (
+                <CopyableValue value={lb.externalAddress} label="Copy VIP" code={false} />
+              ) : (
+                "Pending"
+              )}
+            </PageHeaderFact>
+            <PageHeaderFact label="Service type">{lb.serviceType}</PageHeaderFact>
+            <PageHeaderFact label="Membership">
               {membershipModeLabel(lb.membership)}
-            </Badge>
-            {lb.externalAddress ? (
-              <Group gap={4} wrap="nowrap">
-                <Badge variant="light" color="green">
-                  {lb.externalAddress}
-                </Badge>
-                <CopyButton value={lb.externalAddress} label="Copy VIP" size="xs" />
-              </Group>
-            ) : (
-              <Badge variant="light" color="yellow">
-                VIP pending
-              </Badge>
-            )}
+            </PageHeaderFact>
             {lb.endpointsTotal != null && (
-              <Badge variant="light" color="gray">
-                {lb.endpointsReady ?? 0}/{lb.endpointsTotal} endpoints ready
-              </Badge>
+              <PageHeaderFact label="Endpoints ready">
+                {lb.endpointsReady ?? 0}/{lb.endpointsTotal}
+              </PageHeaderFact>
             )}
-          </>
+          </ResourceFacts>
         }
-        facts={<ResourceFacts resource={lb} listPath={loadBalancersListPath} />}
         actions={
           <>
             <Button

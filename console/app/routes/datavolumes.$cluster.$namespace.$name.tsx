@@ -76,7 +76,7 @@ export default function DataVolumeDetailLayout({ loaderData }: Route.ComponentPr
       <PageHeader
         back={{ label: "Data Volumes", to: dataVolumesListPath() }}
         title={dv.name}
-        badges={<ResourceStatus resource={dv} listPath={dataVolumesListPath} />}
+        status={<ResourceStatus resource={dv} listPath={dataVolumesListPath} />}
         facts={
           <ResourceFacts resource={dv} listPath={dataVolumesListPath}>
             <PageHeaderFact label="Owner">

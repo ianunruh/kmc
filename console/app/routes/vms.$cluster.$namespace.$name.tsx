@@ -1,7 +1,6 @@
 import {
   Alert,
   Anchor,
-  Badge,
   Button,
   Group,
   Menu,
@@ -308,16 +307,7 @@ export default function VmDetailLayout({ loaderData }: Route.ComponentProps) {
       <PageHeader
         back={{ label: isDevBox ? "Dev Boxes" : "Virtual Machines", to: backPath }}
         title={vm.name}
-        badges={
-          <>
-            <ResourceStatus resource={vm} listPath={vmsListPath} />
-            {vm.ready && (
-              <Badge size="sm" variant="outline" color="teal">
-                ready
-              </Badge>
-            )}
-          </>
-        }
+        status={<ResourceStatus resource={vm} listPath={vmsListPath} />}
         facts={
           <ResourceFacts resource={vm} listPath={vmsListPath}>
             <PageHeaderFact label="Owner">
@@ -337,6 +327,7 @@ export default function VmDetailLayout({ loaderData }: Route.ComponentProps) {
                 </Button>
               ) : null}
             </PageHeaderFact>
+            <PageHeaderFact label="Ready">{vm.ready ? "Yes" : "No"}</PageHeaderFact>
           </ResourceFacts>
         }
         actions={

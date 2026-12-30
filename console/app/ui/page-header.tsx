@@ -6,14 +6,15 @@ import { Link } from "react-router";
 export function PageHeader({
   back,
   title,
-  badges,
+  status,
   description,
   facts,
   actions,
 }: {
   back?: { label: string; to: string };
   title: string;
-  badges?: ReactNode;
+  /** Resource status and phase. Descriptive fields belong in facts. */
+  status?: ReactNode;
   description?: ReactNode;
   facts?: ReactNode;
   actions?: ReactNode;
@@ -35,7 +36,7 @@ export function PageHeader({
         )}
         <Group gap="sm">
           <Title order={2}>{title}</Title>
-          {badges}
+          {status}
         </Group>
         {description != null && (
           <Text size="sm" c="dimmed">

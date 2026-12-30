@@ -1,4 +1,4 @@
-import { Badge, Button, Stack } from "@mantine/core";
+import { Button, Stack } from "@mantine/core";
 import { IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
 import { Outlet, redirect, useFetcher } from "react-router";
@@ -9,6 +9,7 @@ import {
   ConfirmDeleteModal,
   DetailTabs,
   PageHeader,
+  PageHeaderFact,
   ResourceFacts,
   StatusBadge,
 } from "~/ui";
@@ -86,15 +87,12 @@ export default function PortForwardDetailLayout({ loaderData }: Route.ComponentP
       <PageHeader
         back={{ label: "Port Forwards", to: portForwardsListPath() }}
         title={displayTitle}
-        badges={
-          <>
-            <Badge size="sm" variant="light" color="blue">
-              {pf.protocol.toUpperCase()}
-            </Badge>
-            {pf.phase && <StatusBadge status={pf.phase} title="Phase" />}
-          </>
+        status={pf.phase && <StatusBadge status={pf.phase} title="Phase" />}
+        facts={
+          <ResourceFacts resource={pf} listPath={portForwardsListPath}>
+            <PageHeaderFact label="Protocol">{pf.protocol.toUpperCase()}</PageHeaderFact>
+          </ResourceFacts>
         }
-        facts={<ResourceFacts resource={pf} listPath={portForwardsListPath} />}
         actions={
           <Button
             color="red"

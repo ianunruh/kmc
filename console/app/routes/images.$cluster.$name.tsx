@@ -77,7 +77,7 @@ export default function ImageDetailLayout({ loaderData }: Route.ComponentProps) 
       <PageHeader
         back={{ label: "Images", to: imagesListPath() }}
         title={image.name}
-        badges={<ResourceStatus resource={image} listPath={imagesListPath} />}
+        status={<ResourceStatus resource={image} listPath={imagesListPath} />}
         facts={
           <ResourceFacts
             resource={image}

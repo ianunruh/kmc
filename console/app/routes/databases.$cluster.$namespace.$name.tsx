@@ -1,4 +1,4 @@
-import { Badge, Button, Stack } from "@mantine/core";
+import { Button, Stack } from "@mantine/core";
 import { IconTerminal2, IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
 import { Link, Outlet, redirect, useFetcher } from "react-router";
@@ -90,27 +90,12 @@ export default function DatabaseDetailLayout({ loaderData }: Route.ComponentProp
       <PageHeader
         back={{ label: "Databases", to: databasesListPath() }}
         title={db.name}
-        badges={
-          <>
-            <ResourceStatus resource={db} listPath={databasesListPath} />
-            {db.managedByKmc ? (
-              <Badge size="sm" variant="light" color="accent">
-                kmc
-              </Badge>
-            ) : (
-              <Badge size="sm" variant="outline" color="gray">
-                external
-              </Badge>
-            )}
-            {db.sizePreset ? (
-              <Badge size="sm" variant="light" color="gray">
-                {db.sizePreset}
-              </Badge>
-            ) : null}
-          </>
-        }
+        status={<ResourceStatus resource={db} listPath={databasesListPath} />}
         facts={
           <ResourceFacts resource={db} listPath={databasesListPath}>
+            {db.sizePreset && (
+              <PageHeaderFact label="Size preset">{db.sizePreset}</PageHeaderFact>
+            )}
             <PageHeaderFact label="Database owner">{db.owner}</PageHeaderFact>
           </ResourceFacts>
         }

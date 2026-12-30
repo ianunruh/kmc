@@ -4,12 +4,12 @@ import { PageHeaderFact } from "./page-header";
 import { RelativeTime } from "./relative-time";
 
 export function ResourceFacts({
-  resource: { cluster, namespace, age },
+  resource: { cluster, namespace, age, managedByKmc },
   listPath,
   linkNamespace = true,
   children,
 }: {
-  resource: { cluster: string; namespace?: string; age: string };
+  resource: { cluster: string; namespace?: string; age: string; managedByKmc?: boolean };
   listPath: (filters: { cluster: string; namespace?: string }) => string;
   linkNamespace?: boolean;
   children?: ReactNode;
@@ -26,6 +26,11 @@ export function ResourceFacts({
           ) : (
             namespace
           )}
+        </PageHeaderFact>
+      )}
+      {managedByKmc != null && (
+        <PageHeaderFact label="Ownership">
+          {managedByKmc ? "kmc" : "external"}
         </PageHeaderFact>
       )}
       {children}

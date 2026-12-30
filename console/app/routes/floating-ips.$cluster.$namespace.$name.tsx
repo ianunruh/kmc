@@ -1,4 +1,4 @@
-import { Badge, Button, Code, Stack } from "@mantine/core";
+import { Button, Code, Stack } from "@mantine/core";
 import { IconLink, IconTrash, IconUnlink } from "@tabler/icons-react";
 import { useState } from "react";
 import { Link, Outlet, redirect, useFetcher } from "react-router";
@@ -9,6 +9,7 @@ import {
   ConfirmActionModal,
   DetailTabs,
   PageHeader,
+  PageHeaderFact,
   ResourceFacts,
   StatusBadge,
 } from "~/ui";
@@ -127,21 +128,16 @@ export default function FloatingIpDetailLayout({ loaderData }: Route.ComponentPr
       <PageHeader
         back={{ label: "Floating IPs", to: floatingIpsListPath() }}
         title={displayTitle}
-        badges={
-          <>
+        status={fip.phase && <StatusBadge status={fip.phase} title="Phase" />}
+        facts={
+          <ResourceFacts resource={fip} listPath={floatingIpsListPath}>
             {fip.phase?.toLowerCase() !== fip.state && (
-              <Badge
-                size="sm"
-                variant="light"
-                color={fip.state === "associated" ? "teal" : "yellow"}
-              >
-                {fip.state}
-              </Badge>
+              <PageHeaderFact label="Association">
+                {fip.state === "associated" ? "Associated" : "Held"}
+              </PageHeaderFact>
             )}
-            {fip.phase && <StatusBadge status={fip.phase} title="Phase" />}
-          </>
+          </ResourceFacts>
         }
-        facts={<ResourceFacts resource={fip} listPath={floatingIpsListPath} />}
         actions={
           <>
             {fip.state === "held" ? (

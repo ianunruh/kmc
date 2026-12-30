@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Stack } from "@mantine/core";
+import { Alert, Button, Stack } from "@mantine/core";
 import { IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
 import { Outlet, redirect, useFetcher } from "react-router";
@@ -11,6 +11,7 @@ import {
   PageHeader,
   PageHeaderFact,
   ResourceFacts,
+  StatusBadge,
 } from "~/ui";
 import { notifyActionError } from "~/lib/action-feedback";
 import { actionFailure } from "~/lib/errors";
@@ -72,18 +73,7 @@ export default function NamespaceDetailLayout({ loaderData }: Route.ComponentPro
       <PageHeader
         back={{ label: "Namespaces", to: namespacesListPath() }}
         title={ns.name}
-        badges={
-          <>
-            <Badge variant="light" color={ns.phase === "Active" ? "teal" : "gray"}>
-              {ns.phase}
-            </Badge>
-            {ns.managedByKmc && (
-              <Badge variant="light" color="gray">
-                kmc
-              </Badge>
-            )}
-          </>
-        }
+        status={<StatusBadge status={ns.phase} title="Phase" />}
         facts={
           <ResourceFacts resource={ns} listPath={namespacesListPath}>
             <PageHeaderFact label="Kind">Namespace</PageHeaderFact>
