@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { redirect } from "react-router";
+import { MantineProvider } from "@mantine/core";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter, redirect } from "react-router";
+import { SESSION_ENDED, SESSION_UNVERIFIED } from "~/lib/auth/session-error";
 import { describeRouteError } from "~/lib/route-error";
+import { RouteError } from "~/ui/route-error";
 import { vmClientAction } from "~/vms/vm-action";
 
 function rejection(body: unknown) {
@@ -34,6 +39,32 @@ void test("route errors use text and structured response messages without dumpin
   );
 });
 
+void test("only a failed console session offers gateway sign-in, with retry for uncertain failures", () => {
+  function render(message: string) {
+    const error = { ...rejection(message), status: 401 };
+    return renderToStaticMarkup(
+      createElement(
+        MantineProvider,
+        null,
+        createElement(
+          MemoryRouter,
+          { initialEntries: ["/vms?cluster=west"] },
+          createElement(RouteError, { error }),
+        ),
+      ),
+    );
+  }
+  const ended = render(SESSION_ENDED);
+  assert.match(ended, /Your session has ended/);
+  assert.match(ended, /href="\/logout"/);
+  assert.doesNotMatch(ended, /Try again|401 Bad Request|Reload page/);
+  const unverified = render(SESSION_UNVERIFIED);
+  assert.match(unverified, /Try again/);
+  assert.match(unverified, /href="\/vms\?cluster=west"/);
+  assert.match(unverified, /href="\/logout"/);
+  assert.doesNotMatch(render("GitHub key access required"), /href="\/logout"/);
+});
+
 function startRequest() {
   return new Request("https://console.example/vms", {
     method: "POST",
@@ -59,15 +90,19 @@ void test("a rejected VM submission retains the action, status and reason", asyn
   });
 });
 
-void test("VM actions leave sign-in redirects to the router", async () => {
-  const login = redirect("/login");
-  await assert.rejects(
-    vmClientAction({
-      request: startRequest(),
-      async serverAction() {
-        throw login;
-      },
-    }),
-    (error: unknown) => error === login,
-  );
+void test("VM actions leave sign-in redirects and session prompts to the router", async () => {
+  for (const login of [
+    redirect("/login"),
+    { ...rejection(SESSION_ENDED), status: 401 },
+  ]) {
+    await assert.rejects(
+      vmClientAction({
+        request: startRequest(),
+        async serverAction() {
+          throw login;
+        },
+      }),
+      (error: unknown) => error === login,
+    );
+  }
 });

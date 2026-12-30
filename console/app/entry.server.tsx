@@ -30,6 +30,8 @@ export default function handleRequest(
   headers: Headers,
   context: EntryContext,
 ) {
+  // React Router does not forward headers from errors thrown by middleware.
+  if (status === 401) headers.set("Cache-Control", "no-store");
   if (request.method === "HEAD") return new Response(null, { status, headers });
 
   return new Promise<Response>((resolve, reject) => {

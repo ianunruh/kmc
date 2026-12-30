@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
-import { createRemoteJWKSet, jwtVerify } from "jose";
+import { createRemoteJWKSet, errors, jwtVerify } from "jose";
 import { isEdgeOidc, isImpersonateMode } from "./mode.server";
+import { revoked } from "./revocation.server";
 import type { SessionUser } from "./types";
 
 function httpsOrigin(name: string) {
@@ -60,6 +61,8 @@ export function validateAuthConfig() {
 }
 
 let jwks: { issuer: string; keys: ReturnType<typeof createRemoteJWKSet> } | undefined;
+
+class SessionEnded extends Error {}
 
 // The configured Dex issuer is the only source of signing keys and session state.
 // Never follow token-supplied URLs or redirects with credentials.
@@ -163,14 +166,14 @@ export async function verifyDexToken(token: string, recoveryCode?: string) {
     sub?: string;
     ext?: { sid?: string };
   };
+  if (status.active === false || p.exp * 1000 <= Date.now()) throw new SessionEnded();
   if (
     status.active !== true ||
     status.client_id !== audience ||
     status.sub !== p.sub ||
-    status.ext?.sid !== p.sid ||
-    p.exp * 1000 <= Date.now()
+    status.ext?.sid !== p.sid
   )
-    throw new Error("Inactive Dex session");
+    throw new Error("Invalid Dex session response");
   return {
     user,
     exp: p.exp,
@@ -185,12 +188,16 @@ export async function edgeSession(request: Request) {
   const match = /^Bearer ([\w-]+\.[\w-]+\.[\w-]+)$/i.exec(
     request.headers.get("authorization") ?? "",
   );
-  if (!match) return null;
+  if (!match) return { session: null, ended: false };
   try {
     const { user, exp, binding, sid } = await verifyDexToken(match[1]);
-    return { user, exp, binding, sid };
-  } catch {
+    if (revoked(binding)) return { session: null, ended: true };
+    return { session: { user, exp, binding, sid }, ended: false };
+  } catch (error) {
     // jose errors can carry the decoded payload. Never log or return them.
-    return null;
+    return {
+      session: null,
+      ended: error instanceof errors.JWTExpired || error instanceof SessionEnded,
+    };
   }
 }

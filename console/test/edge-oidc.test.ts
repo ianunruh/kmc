@@ -15,6 +15,7 @@ import { getActor } from "~/lib/auth/actor.server";
 import { authMiddleware, getRequestSession } from "~/lib/auth/middleware.server";
 import { validateAuthConfig } from "~/lib/auth/oidc.server";
 import { confirmRecovery } from "~/lib/auth/recovery.server";
+import { SESSION_ENDED, SESSION_UNVERIFIED } from "~/lib/auth/session-error";
 import { createSessionCookie, getSession } from "~/lib/auth/session.server";
 import { getClusterClients, getSettingsClusterClients } from "~/lib/k8s/clients.server";
 import { action as logout } from "~/routes/auth.logout";
@@ -67,7 +68,14 @@ function fixture(t: TestContext) {
   t.after(() => {
     process.env = env;
   });
-  const state = { rotated: false, fetches: 0, active: true, codeToken: "", verifier: "" };
+  const state = {
+    rotated: false,
+    fetches: 0,
+    active: true,
+    unavailable: false,
+    codeToken: "",
+    verifier: "",
+  };
   t.mock.method(globalThis, "fetch", async (url: URL | string, init: RequestInit) => {
     if (String(url) === issuer + "/keys") {
       state.fetches++;
@@ -83,6 +91,7 @@ function fixture(t: TestContext) {
       return Response.json({ id_token: state.codeToken });
     }
     assert.equal(url, issuer + "/token/introspect");
+    if (state.unavailable) return new Response("private Dex error", { status: 503 });
     const token = decodeJwt(init.body.get("token")!);
     return Response.json({
       active: state.active,
@@ -190,6 +199,55 @@ void test("edge rejects malformed or unauthorized identities, no unsigned header
   }
   state.active = false;
   assert.equal(await getSession(requestFor(good)), null);
+});
+
+void test("edge session prompts distinguish ended sessions from failed verification", async (t) => {
+  const { issue, state } = fixture(t);
+  const token = await issue();
+  const expired = await issue({ exp: now() - 1, iat: now() - 60 });
+  const blocked = async () => assert.fail("protected route reached");
+  async function check(bearer: string, message: string) {
+    const document = requestFor(bearer, "", "/vms?cluster=west");
+    // Document errors go through the root boundary. Data requests return the
+    // same message directly, including for an action or a single fetcher.
+    await assert.rejects(
+      authMiddleware({ request: document }, blocked),
+      (error) =>
+        error instanceof Response &&
+        error.status === 401 &&
+        !error.headers.has("Location"),
+    );
+    for (const method of ["GET", "POST"]) {
+      const request = new Request(origin + "/vms.data?cluster=west", {
+        method,
+        headers: document.headers,
+      });
+      const response = await authMiddleware({ request }, blocked);
+      assert.equal(response.status, 401);
+      assert.equal(response.headers.get("Cache-Control"), "no-store");
+      assert.equal(response.headers.get("Location"), null);
+      assert.equal(await response.text(), message);
+    }
+  }
+  await check(expired, SESSION_ENDED);
+  state.active = false;
+  await check(token, SESSION_ENDED);
+  state.unavailable = true;
+  await check(token, SESSION_UNVERIFIED);
+  await check("malformed", SESSION_UNVERIFIED);
+});
+
+void test("credential callbacks offer manual sign-in without replaying their query", async (t) => {
+  fixture(t);
+  for (const path of ["/auth/recovery", "/dev-boxes/github"]) {
+    const request = new Request(origin + path + "?code=private&state=private");
+    const response = await authMiddleware({ request }, async () => assert.fail());
+    assert.equal(response.status, 401);
+    assert.equal(response.headers.get("Referrer-Policy"), "no-referrer");
+    const html = await response.text();
+    assert.match(html, /href="\/logout">Sign in again/);
+    assert.doesNotMatch(html, /private|Try again/);
+  }
 });
 
 void test("JWKS are cached and a new Dex kid reloads keys after the bounded cooldown", async (t) => {

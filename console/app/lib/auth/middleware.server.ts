@@ -4,7 +4,8 @@ import { runWithActor, toActor } from "./actor.server";
 import { orgAccessDeniedMessage, sessionUserPassesOrgFilter } from "./github.server";
 import { isEdgeOidc, isImpersonateMode } from "./mode.server";
 import { isGithubPath, safeReturnTo } from "./paths.server";
-import { clearSessionCookie, getSession, type SessionData } from "./session.server";
+import { SESSION_ENDED, SESSION_UNVERIFIED } from "./session-error";
+import { checkSession, clearSessionCookie, type SessionData } from "./session.server";
 
 const currentSessionStorage = new AsyncLocalStorage<SessionData | null>();
 
@@ -26,12 +27,11 @@ export async function authMiddleware(
   const machine = url.pathname === "/auth/devbox-git" && request.method === "POST";
   const publicRoute = machine || (!edge && isGithubPath(url.pathname));
 
-  let session: SessionData | null = null;
-  try {
-    if (!machine) session = await getSession(request);
-  } catch {
-    session = null;
-  }
+  const anonymous = { session: null, ended: false };
+  const checked = machine
+    ? anonymous
+    : await checkSession(request).catch(() => anonymous);
+  let { session } = checked;
 
   // Drop sessions that no longer pass the org allowlist (e.g. KMC_GITHUB_ORGS
   // tightened, or a legacy cookie from before the filter).
@@ -48,18 +48,23 @@ export async function authMiddleware(
 
   if (isImpersonateMode() && !publicRoute && !session?.user) {
     if (edge) {
-      // No automatic retry: a gateway with stale cookies or a broken policy
-      // must never send the browser into an authorization loop.
-      return new Response(
-        'Console session unavailable. <a href="/logout">Restart sign-in</a>',
-        {
+      // Keep recovery manual. Stale gateway cookies must never trigger a loop.
+      const message = checked.ended ? SESSION_ENDED : SESSION_UNVERIFIED;
+      const headers = new Headers({ "Cache-Control": "no-store" });
+      // Return the same 401 to every data consumer, including leaf-only fetchers.
+      if (url.pathname.endsWith(".data"))
+        return new Response(message, { status: 401, headers });
+      // Credential callbacks have no React error boundary. Never retry their URL.
+      if (url.pathname.startsWith("/auth/") || url.pathname === "/dev-boxes/github") {
+        headers.set("Content-Type", "text/html; charset=utf-8");
+        headers.set("Referrer-Policy", "no-referrer");
+        return new Response(`<p>${message}. <a href="/logout">Sign in again</a></p>`, {
           status: 401,
-          headers: {
-            "Cache-Control": "no-store",
-            "Content-Type": "text/html; charset=utf-8",
-          },
-        },
-      );
+          headers,
+        });
+      }
+      // Throw for document requests so React Router renders the recovery screen.
+      throw new Response(message, { status: 401, headers });
     }
     const returnTo = safeReturnTo(`${url.pathname}${url.search}`);
     throw redirect(`/login?returnTo=${encodeURIComponent(returnTo)}`);

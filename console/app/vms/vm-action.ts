@@ -1,4 +1,5 @@
 import { data, isRouteErrorResponse, type ClientActionFunctionArgs } from "react-router";
+import { sessionError } from "~/lib/auth/session-error";
 import { formText } from "~/lib/form";
 import { describeRouteError } from "~/lib/route-error";
 import type { BulkActionResult } from "~/lib/types";
@@ -19,7 +20,8 @@ export async function vmClientAction({
   try {
     return await serverAction<VmDetailActionResult | BulkActionResult>();
   } catch (error) {
-    if (request.signal.aborted || error instanceof Response) throw error;
+    if (request.signal.aborted || error instanceof Response || sessionError(error))
+      throw error;
     const form = await submission.formData();
     const { title, message } = describeRouteError(error);
     const http = isRouteErrorResponse(error);

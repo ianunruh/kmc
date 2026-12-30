@@ -226,6 +226,15 @@ const NAV_SECTIONS: NavSection[] = [
   },
 ];
 
+export function AuthLayout({ children }: { children: ReactNode }) {
+  return (
+    <Box component="main" className="kmc-auth" mih="100dvh" px="md">
+      <ThemeSelector />
+      {children}
+    </Box>
+  );
+}
+
 export function AppChrome({
   children,
   clusters = [],
@@ -245,10 +254,7 @@ export function AppChrome({
     return (
       <>
         <TopLoadingBar />
-        <Box className="kmc-auth" mih="100dvh" px="md">
-          <ThemeSelector />
-          {children}
-        </Box>
+        <AuthLayout>{children}</AuthLayout>
       </>
     );
   }

@@ -92,10 +92,15 @@ function unseal(token: string): SessionData | null {
 }
 
 export async function getSession(request: Request): Promise<SessionData | null> {
-  if (isEdgeOidc()) {
-    const session = await edgeSession(request);
-    return session && !revoked(session.binding) ? session : null;
-  }
+  return (await checkSession(request)).session;
+}
+
+export async function checkSession(request: Request) {
+  if (isEdgeOidc()) return edgeSession(request);
+  return { session: cookieSession(request), ended: false };
+}
+
+function cookieSession(request: Request): SessionData | null {
   const header = request.headers.get("cookie");
   if (!header) return null;
   const token = parseCookie(header)[COOKIE_NAME];

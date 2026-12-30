@@ -1,10 +1,14 @@
 import { Alert, Button, Group, Stack, Text } from "@mantine/core";
 import { IconAlertCircle, IconRefresh } from "@tabler/icons-react";
 import { Link, useLocation } from "react-router";
+import { sessionError } from "~/lib/auth/session-error";
 import { describeRouteError } from "~/lib/route-error";
+import { SessionPrompt } from "./session-prompt";
 
 export function RouteError({ error }: { error: unknown }) {
   const { pathname, search, hash } = useLocation();
+  const prompt = sessionError(error);
+  if (prompt) return <SessionPrompt title={prompt} />;
   const { title, message } = describeRouteError(error);
   return (
     <Stack gap="sm" maw="42rem" mx="auto" my="lg" style={{ overflowWrap: "anywhere" }}>

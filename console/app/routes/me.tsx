@@ -16,7 +16,7 @@ export async function loader(_args: Route.LoaderArgs) {
   const displayActor = session?.user ? toActor(session.user) : null;
   return {
     mode,
-    provider: isEdgeOidc() ? "Dex (edge SSO)" : "GitHub OAuth",
+    edge: isEdgeOidc(),
     session: session
       ? {
           githubId: session.user.githubId,
@@ -33,7 +33,7 @@ export async function loader(_args: Route.LoaderArgs) {
 }
 
 export default function MePage({ loaderData }: Route.ComponentProps) {
-  const { mode, session, actor } = loaderData;
+  const { mode, edge, session, actor } = loaderData;
 
   return (
     <Stack gap="md">
@@ -45,7 +45,10 @@ export default function MePage({ loaderData }: Route.ComponentProps) {
       <ConsolePaper>
         <Stack gap="sm">
           <Text size="sm">
-            Auth mode: <Badge variant="light">{mode}</Badge>
+            Auth mode:{" "}
+            <Badge component="span" variant="light">
+              {mode}
+            </Badge>
           </Text>
 
           {!session ? (
@@ -57,7 +60,7 @@ export default function MePage({ loaderData }: Route.ComponentProps) {
             </Text>
           ) : (
             <>
-              <Title order={5}>{loaderData.provider}</Title>
+              <Title order={5}>{edge ? "Dex (edge SSO)" : "GitHub OAuth"}</Title>
               <Table.ScrollContainer
                 className="kmc-table-scroll"
                 minWidth={320}
@@ -120,9 +123,15 @@ export default function MePage({ loaderData }: Route.ComponentProps) {
                       </Table.Td>
                     </Table.Tr>
                     <Table.Tr>
-                      <Table.Td>Expires</Table.Td>
+                      <Table.Td>{edge ? "ID token expires" : "Session expires"}</Table.Td>
                       <Table.Td>
                         <RelativeTime value={session.exp * 1000} />
+                        {edge && (
+                          <Text size="sm" c="dimmed">
+                            Your session can end sooner. Using the console doesn’t reset
+                            the Dex idle timer.
+                          </Text>
+                        )}
                       </Table.Td>
                     </Table.Tr>
                   </Table.Tbody>

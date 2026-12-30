@@ -5,7 +5,9 @@ import { Notifications } from "@mantine/notifications";
 import type { Route } from "./+types/root";
 import { consoleVariables, theme } from "./theme";
 import { RouteError } from "~/ui/route-error";
-import { AppChrome } from "./shell/app-chrome";
+import { AppChrome, AuthLayout } from "./shell/app-chrome";
+import { sessionError } from "./lib/auth/session-error";
+import { SessionPrompt } from "./ui/session-prompt";
 import { listClusters } from "./lib/k8s/cluster-health.server";
 import { RefreshProvider } from "./lib/refresh";
 import { readTimeZone } from "./lib/time";
@@ -103,6 +105,14 @@ export default function App({ loaderData }: Route.ComponentProps) {
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  const title = sessionError(error);
+  if (title) {
+    return (
+      <AuthLayout>
+        <SessionPrompt title={title} fullPage />
+      </AuthLayout>
+    );
+  }
   return (
     <main style={{ padding: 24 }}>
       <RouteError error={error} />

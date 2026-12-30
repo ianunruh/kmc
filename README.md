@@ -207,8 +207,15 @@ Envoy handles the browser redirect and sends the ID token in
 authorization-code ID token claims, then checks the session at
 `/token/introspect`. Signing keys are cached for five minutes with a
 five-second cooldown on unknown signing keys. Keep the issuer reachable from
-the web pod. Invalid credentials or a failed session check return 401 with
-a manual restart link. Edge mode ignores login cookies and unsigned identity
+the web pod. Invalid credentials or a failed session check return 401.
+Use **Sign in again** to restart gateway sign-in and return to the current
+page. If KMC couldn’t verify the session, **Try again** checks it without
+clearing gateway cookies. Neither action resubmits a form.
+
+The deployed Dex sessions expire after one hour without Dex activity or
+24 hours total. Using the console doesn’t reset the Dex idle timer, so the
+session can end before the ID token expiry shown on `/me`.
+Edge mode ignores login cookies and unsigned identity
 headers and requires a registered platform account for every cluster.
 
 The GitHub connector supplies the verified email, `preferred_username` and
