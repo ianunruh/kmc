@@ -52,10 +52,6 @@ export default function ObjectStorageOverviewTab() {
               ) : undefined
             }
           />
-          <DetailField
-            label="Ownership"
-            value={bucket.managedByKmc ? "kmc" : "external"}
-          />
         </SimpleGrid>
       </DetailSection>
     </Stack>

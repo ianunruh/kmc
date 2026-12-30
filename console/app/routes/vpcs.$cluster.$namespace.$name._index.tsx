@@ -119,7 +119,6 @@ export default function VpcOverviewTab() {
       <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
         <DetailSection title="Overview">
           <SimpleGrid cols={2} spacing="sm">
-            <DetailField label="VLAN" value={<Code>{vpc.vlan}</Code>} />
             <DetailField
               label="VLAN pool"
               value={vpc.vlanPoolId ? <Code>{vpc.vlanPoolId}</Code> : "—"}

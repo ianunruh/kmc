@@ -83,7 +83,7 @@ export default function HttpRouteDetailLayout({ loaderData }: Route.ComponentPro
               </Badge>
             )}
             {parent && (
-              <Badge variant="light" color="gray">
+              <Badge variant="light" color="gray" title="Gateway">
                 {parent.namespace && parent.namespace !== route.namespace
                   ? `${parent.namespace}/`
                   : ""}

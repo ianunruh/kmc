@@ -1,7 +1,6 @@
 import { Badge, Code, SimpleGrid, Stack, Text } from "@mantine/core";
 import { useRouteLoaderData } from "react-router";
 import {
-  CopyableValue,
   DetailField,
   DetailSection,
   ResourceLink,
@@ -10,7 +9,7 @@ import {
   Table,
 } from "~/ui";
 import { vmPath } from "~/lib/format";
-import { formatLabelSelector, membershipModeLabel } from "~/backends/membership";
+import { formatLabelSelector } from "~/backends/membership";
 import type { loader as detailLoader } from "./load-balancers.$cluster.$namespace.$name";
 
 const LAYOUT_ID = "routes/load-balancers.$cluster.$namespace.$name";
@@ -24,91 +23,65 @@ export default function LoadBalancerOverviewTab() {
 
   return (
     <Stack gap="md">
-      <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
-        <DetailSection title="Overview">
-          <SimpleGrid cols={2} spacing="sm">
+      <DetailSection title="Overview">
+        <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }} spacing="sm">
+          <DetailField
+            label="Traffic policy"
+            value={lb.externalTrafficPolicy ?? "Cluster"}
+          />
+
+          {membership.mode === "single-vm" && (
             <DetailField
-              label="External address"
+              label="Target VM"
               value={
-                lb.externalAddress ? (
-                  <CopyableValue value={lb.externalAddress} />
+                membership.vmName ? (
+                  <ResourceLink
+                    to={vmPath({
+                      cluster: lb.cluster,
+                      namespace: lb.namespace,
+                      name: membership.vmName,
+                    })}
+                  >
+                    {membership.vmName}
+                  </ResourceLink>
                 ) : (
-                  "Pending"
+                  "—"
                 )
               }
             />
-            <DetailField
-              label="Traffic policy"
-              value={lb.externalTrafficPolicy ?? "Cluster"}
-            />
-          </SimpleGrid>
-        </DetailSection>
+          )}
 
-        <DetailSection title="Backend">
-          <SimpleGrid cols={2} spacing="sm">
+          {membership.mode === "group" && (
+            <DetailField label="Group id" value={membership.groupId} />
+          )}
+
+          {membership.mode === "labels" && (
             <DetailField
-              label="Membership"
+              label="Match labels"
               value={
-                <Badge size="sm" variant="light" color="gray">
-                  {membershipModeLabel(membership)}
-                </Badge>
+                <Code style={{ whiteSpace: "pre-wrap", wordBreak: "break-all" }}>
+                  {formatLabelSelector(membership.matchLabels) || "—"}
+                </Code>
               }
             />
-            <DetailField label="Service type" value={lb.serviceType} />
+          )}
 
-            {membership.mode === "single-vm" && (
-              <DetailField
-                label="Target VM"
-                value={
-                  membership.vmName ? (
-                    <ResourceLink
-                      to={vmPath({
-                        cluster: lb.cluster,
-                        namespace: lb.namespace,
-                        name: membership.vmName,
-                      })}
-                    >
-                      {membership.vmName}
-                    </ResourceLink>
-                  ) : (
-                    "—"
-                  )
-                }
-              />
-            )}
-
-            {membership.mode === "group" && (
-              <DetailField label="Group id" value={membership.groupId} />
-            )}
-
-            {membership.mode === "labels" && (
-              <DetailField
-                label="Match labels"
-                value={
-                  <Code style={{ whiteSpace: "pre-wrap", wordBreak: "break-all" }}>
-                    {formatLabelSelector(membership.matchLabels) || "—"}
-                  </Code>
-                }
-              />
-            )}
-
-            <DetailField
-              label="Selector"
-              value={
-                selectorText ? (
-                  <Code style={{ whiteSpace: "pre-wrap", wordBreak: "break-all" }}>
-                    {selectorText}
-                  </Code>
-                ) : (
-                  <Text size="sm" c="dimmed">
-                    (none)
-                  </Text>
-                )
-              }
-            />
-          </SimpleGrid>
-        </DetailSection>
-      </SimpleGrid>
+          <DetailField
+            label="Selector"
+            value={
+              selectorText ? (
+                <Code style={{ whiteSpace: "pre-wrap", wordBreak: "break-all" }}>
+                  {selectorText}
+                </Code>
+              ) : (
+                <Text size="sm" c="dimmed">
+                  (none)
+                </Text>
+              )
+            }
+          />
+        </SimpleGrid>
+      </DetailSection>
 
       <DetailSection
         title={`Matched VMs${matchedVms.length ? ` (${matchedVms.length})` : ""}`}

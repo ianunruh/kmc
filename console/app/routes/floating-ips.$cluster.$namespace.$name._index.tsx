@@ -27,24 +27,30 @@ export default function FloatingIpOverviewTab() {
               label="Programmed"
               value={fip.programmed == null ? "—" : fip.programmed ? "Yes" : "No"}
             />
-            <DetailField label="Name" value={<Code>{fip.name}</Code>} />
+            {fip.public && <DetailField label="Name" value={<Code>{fip.name}</Code>} />}
+            <DetailField
+              label="Agent"
+              value={fip.agentStatus ? <StatusBadge status={fip.agentStatus} /> : "—"}
+            />
+            <DetailField
+              label="Agent heartbeat"
+              value={<RelativeTime value={fip.agentHeartbeatAt} />}
+            />
+            <DetailField
+              label="Policy ConfigMap"
+              value={fip.policyConfigMap ? <Code>{fip.policyConfigMap}</Code> : "—"}
+            />
+            {fip.observedGeneration != null ? (
+              <DetailField
+                label="Observed generation"
+                value={String(fip.observedGeneration)}
+              />
+            ) : null}
           </SimpleGrid>
         </DetailSection>
 
         <DetailSection title="Addresses">
           <SimpleGrid cols={2} spacing="sm">
-            <DetailField
-              label="Public"
-              value={
-                fip.public ? (
-                  <Code>
-                    {fip.public}/{fip.prefix}
-                  </Code>
-                ) : (
-                  "—"
-                )
-              }
-            />
             <DetailField
               label="Private"
               value={fip.private ? <Code>{fip.private}</Code> : "—"}
@@ -104,14 +110,6 @@ export default function FloatingIpOverviewTab() {
               }
             />
             <DetailField
-              label="Agent"
-              value={fip.agentStatus ? <StatusBadge status={fip.agentStatus} /> : "—"}
-            />
-            <DetailField
-              label="Agent heartbeat"
-              value={<RelativeTime value={fip.agentHeartbeatAt} />}
-            />
-            <DetailField
               label="Pool"
               value={
                 fip.poolRef ? (
@@ -123,16 +121,6 @@ export default function FloatingIpOverviewTab() {
                 )
               }
             />
-            <DetailField
-              label="Policy ConfigMap"
-              value={fip.policyConfigMap ? <Code>{fip.policyConfigMap}</Code> : "—"}
-            />
-            {fip.observedGeneration != null ? (
-              <DetailField
-                label="Observed generation"
-                value={String(fip.observedGeneration)}
-              />
-            ) : null}
           </SimpleGrid>
           {fip.state === "held" ? (
             <Text size="sm" c="dimmed" mt="sm">

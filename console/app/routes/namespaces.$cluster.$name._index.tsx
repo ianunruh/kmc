@@ -16,7 +16,6 @@ export default function NamespaceOverviewTab() {
     <Stack gap="md">
       <DetailSection title="Overview">
         <SimpleGrid cols={2} spacing="sm">
-          <DetailField label="Name" value={ns.name} />
           <DetailField
             label="Virtual Machines"
             value={

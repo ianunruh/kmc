@@ -120,9 +120,7 @@ export default function FloatingIpDetailLayout({ loaderData }: Route.ComponentPr
     }
   });
 
-  const displayTitle = fip.public
-    ? `${fip.public}${fip.prefix ? `/${fip.prefix}` : ""}`
-    : fip.name;
+  const displayTitle = fip.public ? `${fip.public}/${fip.prefix}` : fip.name;
 
   return (
     <Stack gap="md">

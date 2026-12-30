@@ -11,7 +11,7 @@ import {
   Table,
 } from "~/ui";
 import { httpRouteHostUrl, loadBalancerPath, vmPath } from "~/lib/format";
-import { formatLabelSelector, membershipModeLabel } from "~/backends/membership";
+import { formatLabelSelector } from "~/backends/membership";
 import type { loader as detailLoader } from "./http-routes.$cluster.$namespace.$name";
 
 const LAYOUT_ID = "routes/http-routes.$cluster.$namespace.$name";
@@ -23,18 +23,13 @@ export default function HttpRouteOverviewTab() {
   const selectorText = backend ? formatLabelSelector(backend.selector) : "";
   const matchedVms = backend?.matchedVms ?? [];
   const membership = backend?.membership;
-  const parent = route.parentRefs[0];
-  const parentLabel = parent
-    ? `${parent.namespace && parent.namespace !== route.namespace ? `${parent.namespace}/` : ""}${parent.name}`
-    : undefined;
 
   return (
     <Stack gap="md">
       <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
         <DetailSection title="Overview">
           <SimpleGrid cols={2} spacing="sm">
-            <DetailField label="Gateway" value={parentLabel} />
-            <DetailField label="Listener" value={parent?.sectionName} />
+            <DetailField label="Listener" value={route.parentRefs[0]?.sectionName} />
             <DetailField
               label="Address"
               value={route.address ? <CopyableValue value={route.address} /> : undefined}
@@ -96,14 +91,6 @@ export default function HttpRouteOverviewTab() {
             </Text>
           ) : (
             <SimpleGrid cols={2} spacing="sm">
-              <DetailField
-                label="Membership"
-                value={
-                  <Badge size="sm" variant="light" color="gray">
-                    {membershipModeLabel(backend.membership)}
-                  </Badge>
-                }
-              />
               <DetailField label="Service type" value={backend.serviceType} />
 
               {membership?.mode === "single-vm" && (

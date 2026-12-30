@@ -1,4 +1,4 @@
-import { Badge, Code, SimpleGrid, Stack, Text } from "@mantine/core";
+import { Code, SimpleGrid, Stack, Text } from "@mantine/core";
 import { useRouteLoaderData } from "react-router";
 import {
   ConditionsSection,
@@ -24,35 +24,33 @@ export default function PortForwardOverviewTab() {
         <DetailSection title="Overview">
           <SimpleGrid cols={2} spacing="sm">
             <DetailField
-              label="Protocol"
-              value={
-                <Badge size="sm" variant="light" color="blue">
-                  {pf.protocol.toUpperCase()}
-                </Badge>
-              }
-            />
-            <DetailField
               label="Programmed"
               value={pf.programmed == null ? "—" : pf.programmed ? "Yes" : "No"}
             />
-            <DetailField label="Name" value={<Code>{pf.name}</Code>} />
+            {pf.public && <DetailField label="Name" value={<Code>{pf.name}</Code>} />}
+            <DetailField
+              label="Agent"
+              value={pf.agentStatus ? <StatusBadge status={pf.agentStatus} /> : "—"}
+            />
+            <DetailField
+              label="Agent heartbeat"
+              value={<RelativeTime value={pf.agentHeartbeatAt} />}
+            />
+            <DetailField
+              label="Policy ConfigMap"
+              value={pf.policyConfigMap ? <Code>{pf.policyConfigMap}</Code> : "—"}
+            />
+            {pf.observedGeneration != null ? (
+              <DetailField
+                label="Observed generation"
+                value={String(pf.observedGeneration)}
+              />
+            ) : null}
           </SimpleGrid>
         </DetailSection>
 
         <DetailSection title="Mapping">
           <SimpleGrid cols={2} spacing="sm">
-            <DetailField
-              label="Public"
-              value={
-                pf.public ? (
-                  <Code>
-                    {pf.public}:{pf.publicPort}
-                  </Code>
-                ) : (
-                  "—"
-                )
-              }
-            />
             <DetailField
               label="Private"
               value={
@@ -119,24 +117,6 @@ export default function PortForwardOverviewTab() {
                 )
               }
             />
-            <DetailField
-              label="Agent"
-              value={pf.agentStatus ? <StatusBadge status={pf.agentStatus} /> : "—"}
-            />
-            <DetailField
-              label="Agent heartbeat"
-              value={<RelativeTime value={pf.agentHeartbeatAt} />}
-            />
-            <DetailField
-              label="Policy ConfigMap"
-              value={pf.policyConfigMap ? <Code>{pf.policyConfigMap}</Code> : "—"}
-            />
-            {pf.observedGeneration != null ? (
-              <DetailField
-                label="Observed generation"
-                value={String(pf.observedGeneration)}
-              />
-            ) : null}
           </SimpleGrid>
           <Text size="sm" c="dimmed" mt="sm">
             Port forwards share a public address (router primary or a held floating IP)

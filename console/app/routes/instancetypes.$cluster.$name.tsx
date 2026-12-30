@@ -98,7 +98,7 @@ export default function InstanceTypeDetailLayout({ loaderData }: Route.Component
             </PageHeaderFact>
             {it.class && (
               <PageHeaderFact label="Class">
-                {instanceTypeClassLabel(it.class)}
+                <span title={it.class}>{instanceTypeClassLabel(it.class)}</span>
               </PageHeaderFact>
             )}
           </ResourceFacts>
