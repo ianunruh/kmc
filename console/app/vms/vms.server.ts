@@ -1,3 +1,4 @@
+import { createContext, type RouterContextProvider } from "react-router";
 import { revokeGitGrant } from "~/devboxes/git-broker.server";
 import { assertNotRecovering } from "./recovery";
 import { boxKeyForSession, forgetBoxKey } from "~/devboxes/identity.server";
@@ -799,6 +800,21 @@ function mapVmDetail(
     hasVmi: vmi != null,
     guestAgent: mapGuestAgent(vmi, guestOsInfo),
   };
+}
+
+// The detail layout and its active tab share one VM (including its UID) per
+// request. A tab-only navigation may run without the layout loader.
+const detailVm = createContext<Promise<VmDetail> | null>(null);
+
+export function loadDetailVm(
+  context: Readonly<RouterContextProvider>,
+  { cluster, namespace, name }: Pick<VmDetail, "cluster" | "namespace" | "name">,
+) {
+  const current = context.get(detailVm);
+  if (current) return current;
+  const vm = getVm(cluster, namespace, name);
+  context.set(detailVm, vm);
+  return vm;
 }
 
 export async function getVm(

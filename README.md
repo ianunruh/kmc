@@ -181,6 +181,11 @@ floating IP. Repeat for aliases. **Change target** switches the address without
 releasing the name. **Remove** releases just the name. The console uses the
 cluster's configured zones and rejects zone apexes and wildcards.
 
+**Overview → Connection Details** shows each hostname and its target. Copy
+the hostname directly or use **Manage DNS** to edit it. When the status
+changes from **Publishing** to **Configured**, you can also copy the SSH
+command. DNS caches may still need time to update.
+
 Each binding reserves one hostname across the cluster. Its immutable VM
 reference includes the namespace, name and UID. The target is an `IPAddress`
 or `FloatingIP` object in that namespace. KMC checks ownership and allocation

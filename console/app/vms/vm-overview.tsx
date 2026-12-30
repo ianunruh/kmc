@@ -12,6 +12,8 @@ import { sshConfig } from "~/devboxes/codex";
 import { vmTabPath } from "~/lib/format";
 import type { SeriesPoint, VmMetricsSnapshot } from "~/lib/prometheus/types";
 import { CopyableBlock, CopyableValue, CopyButton, DetailSection } from "~/ui";
+import { StatusBadge } from "~/ui/status-badge";
+import type { VmDnsBinding } from "./dns.server";
 import { vmConnectionAddresses } from "./vm-addresses";
 import { useVmDetail } from "./vm-detail-shared";
 import { usageLabels, useVmMetrics } from "./vm-metrics";
@@ -107,28 +109,52 @@ function Endpoint({
   label,
   address,
   user,
+  dns,
 }: {
   label: string;
   address: string;
   user: string;
+  dns?: VmDnsBinding;
 }) {
-  const ssh = `ssh ${user}@${address}`;
+  const sshPrefix = `ssh ${user}@`;
   return (
     <div className="vm-endpoint">
       <Text size="xs" fw={500} c="dimmed">
         {label}
+        {dns?.address && ` · ${dns.address}`}
       </Text>
       <Group wrap="nowrap" gap={6}>
-        <Text ff="monospace" fw={600} size="lg">
+        <Text
+          ff="monospace"
+          fw={600}
+          size="lg"
+          className={dns ? "vm-hostname" : undefined}
+        >
           {address}
         </Text>
-        <CopyButton value={address} label={`Copy ${label} address`} />
+        <CopyButton
+          value={address}
+          label={dns ? `Copy hostname ${address}` : `Copy ${label} address`}
+        />
       </Group>
-      <div className="vm-command">
-        <IconTerminal2 size={16} aria-hidden />
-        <code>{ssh}</code>
-        <CopyButton value={ssh} label={`Copy SSH command for ${label}`} />
-      </div>
+      {dns && !dns.configured ? (
+        <Group>
+          <StatusBadge status={dns.status} />
+        </Group>
+      ) : (
+        <div className="vm-command">
+          <IconTerminal2 size={16} aria-hidden />
+          <code>
+            {sshPrefix}
+            <wbr />
+            {address}
+          </code>
+          <CopyButton
+            value={sshPrefix + address}
+            label={`Copy SSH command for ${dns ? address : label}`}
+          />
+        </div>
+      )}
     </div>
   );
 }
@@ -136,6 +162,7 @@ function Endpoint({
 type ConnectionProps = {
   user: string;
   address?: string;
+  bindings: VmDnsBinding[];
   workspace: string;
   personal: boolean;
   devBox: boolean;
@@ -148,6 +175,7 @@ type ConnectionProps = {
 function ConnectionDetails({
   user,
   address,
+  bindings,
   workspace,
   personal,
   devBox,
@@ -161,7 +189,22 @@ function ConnectionDetails({
   const config = !devBox && address && sshConfig(alias, address, user);
   const remote = `vscode-remote/ssh-remote+${user}@${address}${workspace.startsWith("/") ? workspace : "/" + workspace}`;
   return (
-    <DetailSection title="Connection Details">
+    <DetailSection
+      title="Connection Details"
+      actions={
+        bindings.length > 0 && (
+          <Button
+            component={Link}
+            to={vmTabPath(vm, "networking") + "#dns-names"}
+            size="compact-xs"
+            variant="subtle"
+            rightSection={<IconArrowUpRight size={14} />}
+          >
+            Manage DNS
+          </Button>
+        )
+      }
+    >
       <Stack gap="sm">
         <div className="vm-endpoints">
           {address && (
@@ -171,15 +214,32 @@ function ConnectionDetails({
               user={user}
             />
           )}
+          {bindings.map((binding) => (
+            <Endpoint
+              key={binding.uid}
+              label={
+                binding.target.kind === "FloatingIP"
+                  ? "DNS · Floating IP"
+                  : "DNS · Allocated IPv4"
+              }
+              address={binding.hostname}
+              dns={binding}
+              user={user}
+            />
+          ))}
           {endpoints.map((endpoint) => (
             <Endpoint key={endpoint.address} {...endpoint} user={user} />
           ))}
         </div>
-        {!endpoints.length && !address && !tailscaleSetup && (!devBox || personal) && (
-          <Text size="sm" c="dimmed">
-            No address reported
-          </Text>
-        )}
+        {!bindings.length &&
+          !endpoints.length &&
+          !address &&
+          !tailscaleSetup &&
+          (!devBox || personal) && (
+            <Text size="sm" c="dimmed">
+              No address reported
+            </Text>
+          )}
         {tailscaleSetup}
         {devBox && !personal && !address && (
           <Text size="sm" c="dimmed">

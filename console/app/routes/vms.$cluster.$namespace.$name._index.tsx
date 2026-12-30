@@ -10,8 +10,10 @@ import {
 } from "~/lib/k8s/constants";
 import { getConsoleSshUser } from "~/vms/console-ssh-key.server";
 import { loadDevBoxAccess } from "~/devboxes/access.server";
+import { loadVmDnsConnections } from "~/vms/dns.server";
 import { useVmDetail } from "~/vms/vm-detail-shared";
 import { VmOverview } from "~/vms/vm-overview";
+import { loadDetailVm } from "~/vms/vms.server";
 import { DEVBOX_TEMPLATES, type DevBoxTemplateId } from "~/devboxes/options";
 
 import {
@@ -153,12 +155,15 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 }
 
-export async function loader({ params, request }: Route.LoaderArgs) {
+export async function loader({ params, request, context }: Route.LoaderArgs) {
   const { cluster, namespace, name } = params;
   if (!cluster || !namespace || !name) {
     throw new Response("Missing path params", { status: 400 });
   }
-  const access = await loadDevBoxAccess(cluster, namespace, name);
+  const [access, dns] = await Promise.all([
+    loadDevBoxAccess(cluster, namespace, name),
+    loadDetailVm(context, params).then(loadVmDnsConnections),
+  ]);
   const grant = readGrant(request);
   const github = githubAppConfig();
   return {
@@ -166,13 +171,14 @@ export async function loader({ params, request }: Route.LoaderArgs) {
       ? { slug: github.slug, connected: Boolean(grant && "token" in grant) }
       : null,
     access,
+    dns,
     sshUser: getConsoleSshUser(),
   };
 }
 
 export default function VmOverviewTab({ loaderData }: Route.ComponentProps) {
   const { vm } = useVmDetail();
-  const { access, sshUser } = loaderData;
+  const { access, dns, sshUser } = loaderData;
   const isDevBox = vm.resource === KMC_RESOURCE_DEVBOX;
   const template = vm.template as DevBoxTemplateId | undefined;
   const codeServer = template ? DEVBOX_TEMPLATES[template]?.codeServer === true : false;
@@ -187,6 +193,7 @@ export default function VmOverviewTab({ loaderData }: Route.ComponentProps) {
     return (
       <VmOverview
         address={connection.address}
+        bindings={dns && dns.vmUid === vm.uid ? dns.bindings : []}
         workspace={connection.workspace ?? workspace}
         tailscaleSetup={connection.tailscaleSetup}
         user={sshUser}

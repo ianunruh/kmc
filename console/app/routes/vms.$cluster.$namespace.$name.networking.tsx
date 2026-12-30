@@ -65,7 +65,7 @@ import {
   listFloatingIpsForVm,
   listPortForwardsForVm,
 } from "~/vpcs/vpcs.server";
-import { getVm } from "~/vms/vms.server";
+import { getVm, loadDetailVm } from "~/vms/vms.server";
 import { changeVmDns, loadVmDns } from "~/vms/dns.server";
 import { VmDnsSection } from "~/vms/vm-dns";
 import {
@@ -85,14 +85,13 @@ import {
   type VmDetailActionResult,
 } from "~/vms/vm-detail-shared";
 
-export async function loader({ params }: Route.LoaderArgs) {
+export async function loader({ params, context }: Route.LoaderArgs) {
   const { cluster, namespace, name } = params;
   if (!cluster || !namespace || !name) {
     throw new Response("Missing path params", { status: 400 });
   }
 
-  // Parent layout also loads the VM; re-fetch for FIP matching + VPC prefill.
-  const vm = await getVm(cluster, namespace, name);
+  const vm = await loadDetailVm(context, params);
   // Dev Box SSH services have their own resource label and lifecycle. Keep
   // them separate from user-managed load balancers and their delete actions.
   const access =
@@ -430,7 +429,11 @@ export default function VmNetworkingTab({ loaderData }: Route.ComponentProps) {
         )}
       </DetailSection>
 
-      {loaderData.dns && <VmDnsSection dns={loaderData.dns} key={vm.uid} />}
+      {loaderData.dns && (
+        <div id="dns-names">
+          <VmDnsSection dns={loaderData.dns} key={vm.uid} />
+        </div>
+      )}
       <ExposureGuide vpcPrefill={vpcPrefill} hasPodNetwork={hasPodNetwork} />
 
       {vpcPrefill && (

@@ -16,15 +16,14 @@ import { notifyActionError, notifyActionSuccess } from "~/lib/action-feedback";
 import { useFetcherResult } from "~/lib/use-fetcher-result";
 import { ConfirmActionModal, CopyableValue, DetailSection, ResourceTable } from "~/ui";
 import { StatusBadge } from "~/ui/status-badge";
-import type { loadVmDns } from "./dns.server";
+import type { loadVmDns, VmDnsBinding } from "./dns.server";
 import type { VmDetailActionResult } from "./vm-detail-shared";
 
 type Dns = NonNullable<Awaited<ReturnType<typeof loadVmDns>>>;
-type Binding = NonNullable<Dns["bindings"]>[number];
 
 export function VmDnsSection({ dns }: { dns: Dns }) {
-  const [editing, setEditing] = useState<Binding | "new" | null>(null);
-  const [removing, setRemoving] = useState<Binding | null>(null);
+  const [editing, setEditing] = useState<VmDnsBinding | "new" | null>(null);
+  const [removing, setRemoving] = useState<VmDnsBinding | null>(null);
   const fetcher = useFetcher<VmDetailActionResult>();
   const busy = fetcher.state !== "idle";
   useFetcherResult(fetcher, (data) => {
@@ -35,7 +34,7 @@ export function VmDnsSection({ dns }: { dns: Dns }) {
       setRemoving(null);
       notifyActionSuccess(
         "DNS names",
-        data.intent === "remove-dns" ? "Binding removed" : "Binding saved",
+        data.intent === "remove-dns" ? "Name removed" : "Changes saved",
       );
     }
   });
@@ -87,8 +86,8 @@ export function VmDnsSection({ dns }: { dns: Dns }) {
                   <CopyableValue value={binding.hostname} />
                 </Table.Td>
                 <Table.Td>
-                  {binding.status?.address ? (
-                    <CopyableValue value={binding.status.address} />
+                  {binding.address ? (
+                    <CopyableValue value={binding.address} />
                   ) : (
                     <Code>{binding.target.name}</Code>
                   )}
@@ -99,12 +98,7 @@ export function VmDnsSection({ dns }: { dns: Dns }) {
                   </Text>
                 </Table.Td>
                 <Table.Td>
-                  <StatusBadge status={binding.status?.phase ?? "Pending"} />
-                  {binding.status?.message && (
-                    <Text size="xs" c="dimmed" maw={300}>
-                      {binding.status.message}
-                    </Text>
-                  )}
+                  <StatusBadge status={binding.status} />
                 </Table.Td>
                 <Table.Td>
                   <Group gap="xs" justify="flex-end">
@@ -133,7 +127,7 @@ export function VmDnsSection({ dns }: { dns: Dns }) {
         )}
         {!targets.length ? (
           <Text size="sm" c="dimmed">
-            Binding a name requires a KMC IPv4 allocation or an associated floating IP.
+            Assign an IPv4 address or a floating IP to this VM first.
           </Text>
         ) : (
           !bindings.length && (

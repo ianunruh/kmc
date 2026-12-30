@@ -29,6 +29,10 @@ const resource = {
   plural: PLURAL_VM_DNS_BINDINGS,
 };
 
+function supportsVmDns(vm: Guest): vm is Guest & { uid: string } {
+  return !!vm.uid && vm.labels[KMC_LABEL_ROLE] !== KMC_ROLE_ROUTER;
+}
+
 async function dnsZones(cluster: string) {
   try {
     const config = await getClusterClients(cluster).core.readNamespacedConfigMap({
@@ -45,6 +49,10 @@ async function dnsZones(cluster: string) {
   }
 }
 
+function inDnsZone(name: string, zones: string[]) {
+  return zones.some((zone) => zone.includes(".") && name.endsWith(`.${zone}`));
+}
+
 export function dnsHostname(input: string, zones?: string[]) {
   const name = input.trim().toLowerCase().replace(/\.$/, "");
   const labels = name.split(".");
@@ -55,7 +63,7 @@ export function dnsHostname(input: string, zones?: string[]) {
   ) {
     throw new Error("Enter a full hostname without a wildcard, port or URL.");
   }
-  if (zones && !zones.some((zone) => zone.includes(".") && name.endsWith(`.${zone}`))) {
+  if (zones && !inDnsZone(name, zones)) {
     throw new Error(`Choose a hostname under ${zones.join(", ")}.`);
   }
   return name;
@@ -166,31 +174,73 @@ function matchesVM(vm: Guest, binding: VmDnsBindingCr) {
   return ref.namespace === vm.namespace && ref.name === vm.name && ref.uid === vm.uid;
 }
 
-export async function loadVmDns(vm: Guest, floats?: Promise<FloatingIpCr[]>) {
-  if (!vm.uid || vm.labels[KMC_LABEL_ROLE] === KMC_ROLE_ROUTER) return null;
-  try {
-    const zones = await dnsZones(vm.cluster);
-    if (!zones.length) return null;
-    const [list, targets] = await Promise.all([
-      getClusterClients(vm.cluster).custom.listClusterCustomObject(resource) as Promise<{
-        items: VmDnsBindingCr[];
-      }>,
-      loadTargets(vm, floats),
-    ]);
-    const bindings = list.items
-      .filter((b) => matchesVM(vm, b))
-      .map(({ metadata, spec, status }) => ({
+// Use the same short labels on both tabs, even for records from older controllers.
+function dnsStatusLabel(phase: string | undefined, name: string, zones: string[]) {
+  switch (phase) {
+    case "Pending":
+      return "Waiting for IP";
+    case "Submitted":
+      return "Publishing";
+    case "Observed":
+      return "Configured";
+    case "Conflict":
+      return "Name in use";
+    case "Error":
+      return inDnsZone(name, zones) ? "Update failed" : "Unsupported domain";
+    default:
+      return "Pending";
+  }
+}
+
+async function listVmBindings(vm: Guest, zones: string[]) {
+  const list = (await getClusterClients(vm.cluster).custom.listClusterCustomObject(
+    resource,
+  )) as { items: VmDnsBindingCr[] };
+  return list.items
+    .filter((b) => !b.metadata.deletionTimestamp && matchesVM(vm, b))
+    .map(({ metadata, spec, status }) => {
+      const current =
+        status?.observedGeneration === metadata.generation ? status : undefined;
+      return {
         hostname: metadata.name,
         uid: metadata.uid,
         target: spec.targetRef,
-        status: status?.observedGeneration === metadata.generation ? status : undefined,
-      }));
+        address: current?.address,
+        status: dnsStatusLabel(current?.phase, metadata.name, zones),
+        configured: current?.phase === "Observed" && !!current.address,
+      };
+    });
+}
+
+export type VmDnsBinding = Awaited<ReturnType<typeof listVmBindings>>[number];
+
+// Overview only needs the bindings. Avoid fetching the IP and floating IP
+// inventories used by the Networking tab's target picker.
+export async function loadVmDnsConnections(vm: Guest) {
+  if (!supportsVmDns(vm)) return null;
+  try {
+    const zones = await dnsZones(vm.cluster);
+    if (!zones.length) return null;
+    const bindings = await listVmBindings(vm, zones);
+    return { vmUid: vm.uid, bindings };
+  } catch {
+    // Optional DNS permissions must not prevent access to other addresses.
+    return null;
+  }
+}
+
+export async function loadVmDns(vm: Guest, floats?: Promise<FloatingIpCr[]>) {
+  if (!supportsVmDns(vm)) return null;
+  try {
+    const zones = await dnsZones(vm.cluster);
+    if (!zones.length) return null;
+    const [bindings, targets] = await Promise.all([
+      listVmBindings(vm, zones),
+      loadTargets(vm, floats),
+    ]);
     return { zones, bindings, targets, vmUid: vm.uid };
   } catch {
-    return {
-      error:
-        "Could not load VM DNS. Check the DNS binding API and your read permissions.",
-    };
+    return { error: "Couldn’t load DNS names. Try refreshing the page." };
   }
 }
 
@@ -199,11 +249,7 @@ export async function changeVmDns(
   intent: "bind-dns" | "change-dns" | "remove-dns",
   form: FormData,
 ) {
-  if (
-    !vm.uid ||
-    vm.uid !== formText(form, "vmUid") ||
-    vm.labels[KMC_LABEL_ROLE] === KMC_ROLE_ROUTER
-  ) {
+  if (!supportsVmDns(vm) || vm.uid !== formText(form, "vmUid")) {
     throw new Error("The VM changed or is unavailable for DNS. Refresh the page.");
   }
   const { custom } = getClusterClients(vm.cluster);

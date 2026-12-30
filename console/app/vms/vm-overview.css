@@ -15,6 +15,14 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
 }
 
+.vm-endpoints:has(.vm-hostname) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+}
+
+.vm-endpoint .vm-hostname {
+  font-size: clamp(14px, 5.6cqi, var(--mantine-font-size-lg));
+}
+
 .vm-endpoints:empty {
   display: none;
 }

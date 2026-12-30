@@ -61,12 +61,12 @@ func (r *VMDNSBindingReconciler) Reconcile(ctx context.Context, req ctrl.Request
 	if err != nil && !apierrors.IsNotFound(err) {
 		return ctrl.Result{}, err
 	}
-	status := kmc.VMDNSBindingStatus{Phase: "Pending", Message: "Waiting for an address bound to this VM."}
+	status := kmc.VMDNSBindingStatus{Phase: "Pending", Message: "Waiting for an IP address."}
 	switch {
 	case !allowedDNSName(binding.Name, config.Data["zones"]):
-		status.Phase, status.Message = "Error", "Hostname is outside the configured VM DNS zones."
+		status.Phase, status.Message = "Error", "Choose a name in a supported domain."
 	case vm.GetLabels()[kmc.LabelRole] == kmc.RoleRouter:
-		status.Phase, status.Message = "Error", "Router appliances cannot have VM DNS bindings."
+		status.Phase, status.Message = "Error", "Routers don't support DNS names."
 	default:
 		status.Address, err = r.resolveAddress(ctx, binding.Spec)
 		if err != nil {
@@ -75,7 +75,7 @@ func (r *VMDNSBindingReconciler) Reconcile(ctx context.Context, req ctrl.Request
 	}
 	err = r.syncEndpoint(ctx, &binding, &status)
 	if err != nil {
-		status = kmc.VMDNSBindingStatus{Phase: "Error", Message: "Cannot reconcile the ExternalDNS endpoint. Check the CRD and controller permissions."}
+		status = kmc.VMDNSBindingStatus{Phase: "Error", Message: "Could not update DNS."}
 	}
 	status.ObservedGeneration = binding.Generation
 	if binding.Status != status {
@@ -184,7 +184,7 @@ func (r *VMDNSBindingReconciler) syncEndpoint(ctx context.Context, binding *kmc.
 		return err
 	}
 	if !missing && !metav1.IsControlledBy(ep, binding) {
-		*status = kmc.VMDNSBindingStatus{Phase: "Conflict", Message: "A different resource owns this DNS endpoint."}
+		*status = kmc.VMDNSBindingStatus{Phase: "Conflict", Message: "This name is already in use."}
 		return nil
 	}
 	if status.Address == "" {
@@ -199,7 +199,7 @@ func (r *VMDNSBindingReconciler) syncEndpoint(ctx context.Context, binding *kmc.
 		"dnsName": binding.Name, "recordType": "A", "recordTTL": int64(60),
 		"targets": []any{status.Address},
 	}}}
-	status.Phase, status.Message = "Submitted", "Waiting for ExternalDNS to read the record."
+	status.Phase, status.Message = "Submitted", "Publishing DNS changes."
 	labels := ep.GetLabels()
 	if missing {
 		if err := controllerutil.SetControllerReference(binding, ep, r.Scheme()); err != nil {
@@ -220,7 +220,7 @@ func (r *VMDNSBindingReconciler) syncEndpoint(ctx context.Context, binding *kmc.
 	}
 	observed, found, _ := unstructured.NestedInt64(ep.Object, "status", "observedGeneration")
 	if found && observed == ep.GetGeneration() {
-		status.Phase, status.Message = "Observed", "ExternalDNS has read the record. DNS resolution is unverified."
+		status.Phase, status.Message = "Observed", "DNS configured."
 	}
 	return nil
 }

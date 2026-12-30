@@ -1,12 +1,18 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createServer } from "node:http";
+import { createServer, type RequestListener } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
 import type { IpAddressCr, VmDnsBindingCr } from "~/lib/k8s/networking-cr.server";
-import { changeVmDns, dnsHostname, dnsTargets, loadVmDns } from "~/vms/dns.server";
+import {
+  changeVmDns,
+  dnsHostname,
+  dnsTargets,
+  loadVmDns,
+  loadVmDnsConnections,
+} from "~/vms/dns.server";
 
 const vm = { cluster: "test", namespace: "dev", name: "web", uid: "vm-1", labels: {} };
 const floating = {
@@ -81,44 +87,11 @@ void test("only current guest claims and matching floating IP associations are e
   }
 });
 
-void test("VM DNS creates, retargets and deletes only this VM's binding using the Kubernetes API", async (t) => {
+async function mockKubernetes(t: TestContext, handler: RequestListener) {
   const dir = mkdtempSync(join(tmpdir(), "kmc-vm-dns-"));
   const config = join(dir, "kubeconfig");
   const env = process.env;
-  const names = "/apis/kmc.ianunruh.com/v1alpha1/vmdnsbindings";
-  let binding: VmDnsBindingCr | undefined;
-  let deletion: unknown;
-  const server = createServer(async (req, res) => {
-    const path = req.url?.split("?")[0];
-    let body = "";
-    req.setEncoding("utf8");
-    for await (const chunk of req) body += chunk;
-    function send(value: unknown, code = 200) {
-      res.writeHead(code, { "content-type": "application/json" });
-      res.end(JSON.stringify(value));
-    }
-    if (path === "/api/v1/namespaces/kmc-system/configmaps/kmc-vm-dns")
-      return send({ data: { zones: "example.com" } });
-    if (path?.endsWith("/dev/ipaddresses")) return send({ items: [guest, publicIp] });
-    if (path?.endsWith("/dev/floatingips")) return send({ items: [floating] });
-    if (path === names && req.method === "GET")
-      return send({ items: binding ? [binding] : [] });
-    if (path === names && req.method === "POST") {
-      if (binding) return send({ code: 409, message: "Already exists" }, 409);
-      const created = JSON.parse(body) as VmDnsBindingCr;
-      binding = {
-        ...created,
-        metadata: { ...created.metadata, uid: "binding-1", resourceVersion: "1" },
-      };
-      return send(binding, 201);
-    }
-    if (path === names + "/web.example.com" && binding) {
-      if (req.method === "PUT") binding = JSON.parse(body) as VmDnsBindingCr;
-      if (req.method === "DELETE") deletion = JSON.parse(body);
-      return send(binding);
-    }
-    send({ code: 404 }, 404);
-  });
+  const server = createServer(handler);
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(() => {
@@ -151,6 +124,129 @@ void test("VM DNS creates, retargets and deletes only this VM's binding using th
     KMC_AUTH_MODE: "kubeconfig",
     KMC_AUTH_PROVIDER: "github",
   };
+}
+
+void test("Connection Details reads current VM names without needing the target picker", async (t) => {
+  const paths: string[] = [];
+  const vmRef = { namespace: vm.namespace, name: vm.name, uid: vm.uid };
+  const status = {
+    phase: "Observed",
+    address: "192.0.2.1",
+    observedGeneration: 1,
+    message: "Internal controller details",
+  };
+  const active = {
+    metadata: { name: "web.example.com", uid: "a", generation: 1 },
+    spec: { vmRef, targetRef: { kind: "FloatingIP", name: "float" } },
+    status,
+  };
+  const alias = {
+    metadata: { name: "alt.example.com", uid: "b", generation: 2 },
+    spec: { vmRef, targetRef: { kind: "IPAddress", name: "10-0-0-2" } },
+    status,
+  };
+  const deleting = {
+    ...active,
+    metadata: { ...active.metadata, deletionTimestamp: "2026-01-01T00:00:00Z" },
+  };
+  let forbidden = false;
+  await mockKubernetes(t, (req, res) => {
+    const path = req.url?.split("?")[0] ?? "";
+    paths.push(path);
+    res.setHeader("content-type", "application/json");
+    if (path.endsWith("/kmc-vm-dns"))
+      return res.end(JSON.stringify({ data: { zones: "example.com" } }));
+    if (forbidden) {
+      res.statusCode = 403;
+      return res.end(JSON.stringify({ code: 403 }));
+    }
+    res.end(JSON.stringify({ items: [active, alias, deleting] }));
+  });
+  assert.deepEqual(await loadVmDnsConnections(vm), {
+    vmUid: vm.uid,
+    bindings: [
+      {
+        hostname: "web.example.com",
+        uid: "a",
+        target: active.spec.targetRef,
+        address: status.address,
+        status: "Configured",
+        configured: true,
+      },
+      {
+        hostname: "alt.example.com",
+        uid: "b",
+        target: alias.spec.targetRef,
+        address: undefined,
+        status: "Pending",
+        configured: false,
+      },
+    ],
+  });
+  assert.deepEqual(paths, [
+    "/api/v1/namespaces/kmc-system/configmaps/kmc-vm-dns",
+    "/apis/kmc.ianunruh.com/v1alpha1/vmdnsbindings",
+  ]);
+  for (const [phase, label] of [
+    ["Pending", "Waiting for IP"],
+    ["Submitted", "Publishing"],
+    ["Conflict", "Name in use"],
+    ["Error", "Update failed"],
+  ]) {
+    status.phase = phase;
+    const binding = (await loadVmDnsConnections(vm))?.bindings[0];
+    assert.equal(binding?.status, label);
+    assert.equal(binding.configured, false);
+  }
+  active.metadata.name = "web.example.org";
+  assert.equal(
+    (await loadVmDnsConnections(vm))?.bindings[0].status,
+    "Unsupported domain",
+  );
+  assert.deepEqual(
+    (await loadVmDnsConnections({ ...vm, uid: "replacement" }))?.bindings,
+    [],
+  );
+  assert.equal(await loadVmDnsConnections({ ...vm, uid: undefined }), null);
+  forbidden = true;
+  assert.equal(await loadVmDnsConnections(vm), null);
+});
+
+void test("VM DNS creates, retargets and deletes only this VM's binding using the Kubernetes API", async (t) => {
+  const names = "/apis/kmc.ianunruh.com/v1alpha1/vmdnsbindings";
+  let binding: VmDnsBindingCr | undefined;
+  let deletion: unknown;
+  await mockKubernetes(t, async (req, res) => {
+    const path = req.url?.split("?")[0];
+    let body = "";
+    req.setEncoding("utf8");
+    for await (const chunk of req) body += chunk;
+    function send(value: unknown, code = 200) {
+      res.writeHead(code, { "content-type": "application/json" });
+      res.end(JSON.stringify(value));
+    }
+    if (path === "/api/v1/namespaces/kmc-system/configmaps/kmc-vm-dns")
+      return send({ data: { zones: "example.com" } });
+    if (path?.endsWith("/dev/ipaddresses")) return send({ items: [guest, publicIp] });
+    if (path?.endsWith("/dev/floatingips")) return send({ items: [floating] });
+    if (path === names && req.method === "GET")
+      return send({ items: binding ? [binding] : [] });
+    if (path === names && req.method === "POST") {
+      if (binding) return send({ code: 409, message: "Already exists" }, 409);
+      const created = JSON.parse(body) as VmDnsBindingCr;
+      binding = {
+        ...created,
+        metadata: { ...created.metadata, uid: "binding-1", resourceVersion: "1" },
+      };
+      return send(binding, 201);
+    }
+    if (path === names + "/web.example.com" && binding) {
+      if (req.method === "PUT") binding = JSON.parse(body) as VmDnsBindingCr;
+      if (req.method === "DELETE") deletion = JSON.parse(body);
+      return send(binding);
+    }
+    send({ code: 404 }, 404);
+  });
   const form = new FormData();
   form.set("vmUid", vm.uid);
   form.set("hostname", "Web.Example.com.");
