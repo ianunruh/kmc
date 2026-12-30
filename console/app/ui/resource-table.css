@@ -1,0 +1,184 @@
+.kmc-table-scroll:not(.kmc-vm-list) {
+  container: resource-table / inline-size;
+}
+
+.kmc-select-all {
+  display: none;
+}
+
+@container resource-table (max-width: 800px) {
+  .kmc-table-scroll > .mantine-TableScrollContainer-scrollContainerInner {
+    min-width: 0;
+  }
+
+  .kmc-table-scroll :is(table, thead, tbody, tr, td, th) {
+    display: block;
+  }
+
+  .kmc-table-scroll tr :is(td, th) {
+    /* Some desktop columns have fixed widths and no-wrap styles inline. */
+    width: auto !important;
+    white-space: normal !important;
+    min-width: 0;
+    max-width: 100%;
+    padding: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .kmc-table thead:not(:has(.kmc-select-all)),
+  .kmc-table th:not(:has(.kmc-select-all)) {
+    display: none;
+  }
+
+  .kmc-table thead th:has(.kmc-select-all) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px var(--panel-gutter);
+  }
+
+  .kmc-select-all {
+    display: inline;
+    cursor: pointer;
+  }
+
+  .kmc-table tbody tr {
+    --cell-gutter: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    padding-bottom: 12px;
+  }
+
+  .kmc-panel:has(> .kmc-filters) .kmc-table tbody tr {
+    --cell-gutter: var(--panel-gutter);
+  }
+
+  .kmc-panel:not(:has(> .kmc-filters)) .kmc-table tbody tr:last-child {
+    padding-bottom: 0;
+  }
+
+  /* Break after the title, selection, status and menu, regardless of which exist. */
+  .kmc-table tbody tr::before {
+    content: "";
+    order: -1;
+    flex-basis: 100%;
+  }
+
+  .kmc-table-scroll .kmc-table tbody td {
+    padding-inline: var(--cell-gutter);
+  }
+
+  .kmc-table tbody td {
+    flex: 1 1 max(6.75rem, calc(100% / 3));
+    padding-top: 10px;
+  }
+
+  .kmc-table
+    td[data-label]:not(
+      [data-label=""],
+      [data-label="Name"],
+      [data-column="status"]
+    )::before {
+    display: block;
+    content: attr(data-label);
+    color: var(--mantine-color-dimmed);
+    margin-bottom: 2px;
+  }
+
+  .kmc-table tbody td[data-column] {
+    /* Menus belong in the header. Full-size action buttons follow the details. */
+    &:where(:not([data-column="actions"]), :has(.mantine-ActionIcon-root)) {
+      order: -2;
+      flex: none;
+      align-self: stretch;
+      align-content: center;
+      padding-block: 9px;
+      background: var(--kmc-row-header);
+      border-bottom: 1px solid var(--kmc-border);
+    }
+
+    &[data-column="select"] {
+      padding-inline-end: 0;
+    }
+
+    &[data-column="primary"] {
+      flex: 1 1 0;
+
+      &,
+      .kmc-resource-link {
+        font-size: 15px;
+        font-weight: 600;
+        color: var(--mantine-color-text);
+      }
+    }
+
+    &[data-column="status"] {
+      max-width: 40%;
+      text-align: right;
+    }
+
+    &[data-column="actions"] {
+      text-align: right;
+
+      &:has(.mantine-ActionIcon-root) {
+        padding-inline-start: 0;
+      }
+
+      &:not(:has(.mantine-ActionIcon-root)) {
+        align-self: flex-end;
+      }
+
+      &:empty {
+        display: none;
+      }
+    }
+  }
+
+  .kmc-table td .kmc-status {
+    white-space: normal;
+    max-width: 100%;
+  }
+
+  .kmc-table td:is([data-label="Message"], [data-label="Detail"]) {
+    flex-basis: 100%;
+  }
+
+  /* Give short fields only the room they need and keep identifiers together. */
+  .kmc-table td:is([data-label="Age"], [data-label="Reason"], [data-label="Object"]),
+  .kmc-table td:not([data-column]):has(code, .kmc-mono, .kmc-table-value) {
+    flex-basis: max-content;
+  }
+
+  /* Let the copy button move below a long value before splitting the value. */
+  .kmc-table-scroll td :is(code, .kmc-mono, .kmc-table-value) {
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .kmc-table-scroll td .mantine-Group-root {
+    flex-wrap: wrap;
+  }
+
+  .kmc-table-scroll td .mantine-Group-root > code {
+    font-size: clamp(10px, 4cqi - 1.5px, 12px);
+  }
+
+  .kmc-identity-table tr {
+    padding: 10px var(--panel-gutter);
+  }
+
+  .kmc-identity-table tr td {
+    border: 0;
+  }
+
+  .kmc-identity-table td:first-child {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    color: var(--mantine-color-dimmed);
+    margin-bottom: 2px;
+  }
+}

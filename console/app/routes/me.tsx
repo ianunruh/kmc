@@ -66,7 +66,7 @@ export default function MePage({ loaderData }: Route.ComponentProps) {
                 minWidth={320}
                 type="native"
               >
-                <Table withTableBorder withColumnBorders>
+                <Table className="kmc-identity-table" withTableBorder withColumnBorders>
                   <Table.Tbody>
                     <Table.Tr>
                       <Table.Td w={140}>Login</Table.Td>
@@ -147,7 +147,7 @@ export default function MePage({ loaderData }: Route.ComponentProps) {
                   minWidth={320}
                   type="native"
                 >
-                  <Table withTableBorder withColumnBorders>
+                  <Table className="kmc-identity-table" withTableBorder withColumnBorders>
                     <Table.Tbody>
                       <Table.Tr>
                         <Table.Td w={140}>Impersonate-User</Table.Td>

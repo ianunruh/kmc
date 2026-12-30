@@ -33,7 +33,7 @@
     grid-template-columns: repeat(12, minmax(0, 1fr));
     align-items: center;
     gap: 10px 6px;
-    padding: 14px var(--panel-gutter);
+    padding: 0 var(--panel-gutter) 12px;
   }
 
   .kmc-vm-table thead tr {
@@ -59,11 +59,33 @@
     cursor: pointer;
   }
 
+  /* Paint one continuous header behind the first row of grid cells. */
+  .kmc-vm-table tbody tr::before {
+    content: "";
+    grid-column: 1 / -1;
+    grid-row: 1;
+    align-self: stretch;
+    margin-inline: calc(-1 * var(--panel-gutter));
+    background: var(--kmc-row-header);
+    border-bottom: 1px solid var(--kmc-border);
+  }
+
+  .kmc-vm-table tbody td:first-child {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .kmc-vm-table tbody td:not([data-label]) {
+    margin-block: 9px;
+  }
+
   .kmc-vm-name {
-    grid-column: span 6;
+    grid-column: 2 / 8;
+    grid-row: 1;
   }
 
   .kmc-vm-table .kmc-vm-name .kmc-resource-link {
+    font-size: 15px;
     white-space: normal;
   }
 
@@ -102,17 +124,11 @@
 
   .kmc-vm-table td[data-label]::before {
     content: attr(data-label);
-    font-size: 11px;
-    font-weight: 500;
     color: var(--mantine-color-dimmed);
   }
 
   .kmc-vm-table td[data-label] > * {
     min-width: 0;
-  }
-
-  .kmc-vm-table td[data-label="IPv4"] > * {
-    overflow-x: auto;
   }
 
   .kmc-vm-table td[data-label="IPv4"]:has(.kmc-table-values) {

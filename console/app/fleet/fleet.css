@@ -666,6 +666,11 @@
   }
   .fleet td:first-child {
     grid-column: 1 / -1;
+    margin: -12px -12px 0;
+    padding: 10px 12px;
+    background: var(--kmc-row-header);
+    border-bottom: 1px solid var(--line);
+    font-size: 15px;
     font-weight: 600;
   }
   .fleet td > .fl-tag {
@@ -674,7 +679,6 @@
   .fleet td:not(:first-child)::before {
     content: attr(data-label);
     color: var(--muted);
-    font-size: 11px;
   }
 }
 @container fleet (max-width:450px) {

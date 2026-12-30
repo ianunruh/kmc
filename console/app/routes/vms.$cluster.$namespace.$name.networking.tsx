@@ -28,6 +28,7 @@ import {
   DetailSection,
   RelativeTime,
   ResourceLink,
+  ResourceTable,
   TableValues,
 } from "~/ui";
 import { StatusBadge } from "~/ui/status-badge";
@@ -297,100 +298,86 @@ export default function VmNetworkingTab({ loaderData }: Route.ComponentProps) {
             This VM uses the default pod network.
           </Text>
         ) : (
-          <Table.ScrollContainer
-            className="kmc-table-scroll"
+          <ResourceTable
+            compact
             minWidth={560}
-            type="native"
+            headers={["Name", "Guest NIC", "Attachment", "Binding", "MAC", "IPs"]}
           >
-            <Table className="kmc-table" verticalSpacing="xs" withRowBorders>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Name</Table.Th>
-                  <Table.Th>Guest NIC</Table.Th>
-                  <Table.Th>Attachment</Table.Th>
-                  <Table.Th>Binding</Table.Th>
-                  <Table.Th>MAC</Table.Th>
-                  <Table.Th>IPs</Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {networks.map((net) => (
-                  <Table.Tr key={net.name}>
-                    <Table.Td>
-                      {net.name}
-                      {net.linkState ? (
-                        <Text size="xs" c="dimmed">
-                          {net.linkState}
+            {networks.map((net) => (
+              <Table.Tr key={net.name}>
+                <Table.Td>
+                  {net.name}
+                  {net.linkState ? (
+                    <Text size="xs" c="dimmed">
+                      {net.linkState}
+                    </Text>
+                  ) : null}
+                </Table.Td>
+                <Table.Td>
+                  <Text size="sm" c="dimmed">
+                    {net.guestInterfaceName ?? "—"}
+                  </Text>
+                </Table.Td>
+                <Table.Td>
+                  {net.multusNetworkName ? (
+                    net.vpc ? (
+                      <Group gap={4} wrap="nowrap">
+                        <Text size="sm" component="span">
+                          VPC ·
                         </Text>
-                      ) : null}
-                    </Table.Td>
-                    <Table.Td>
-                      <Text size="sm" c="dimmed">
-                        {net.guestInterfaceName ?? "—"}
-                      </Text>
-                    </Table.Td>
-                    <Table.Td>
-                      {net.multusNetworkName ? (
-                        net.vpc ? (
-                          <Group gap={4} wrap="nowrap">
-                            <Text size="sm" component="span">
-                              VPC ·
-                            </Text>
-                            <ResourceLink to={vpcPath(net.vpc)}>
-                              {net.multusNetworkName}
-                            </ResourceLink>
-                          </Group>
-                        ) : (
-                          <span className="kmc-table-value">
-                            multus:{net.multusNetworkName}
-                          </span>
-                        )
-                      ) : net.pod ? (
-                        "Pod network"
-                      ) : (
-                        "—"
+                        <ResourceLink to={vpcPath(net.vpc)}>
+                          {net.multusNetworkName}
+                        </ResourceLink>
+                      </Group>
+                    ) : (
+                      <span className="kmc-table-value">
+                        multus:{net.multusNetworkName}
+                      </span>
+                    )
+                  ) : net.pod ? (
+                    "Pod network"
+                  ) : (
+                    "—"
+                  )}
+                </Table.Td>
+                <Table.Td>
+                  <Text size="sm" c="dimmed">
+                    {net.binding ?? "—"}
+                  </Text>
+                </Table.Td>
+                <Table.Td>
+                  {net.mac ? (
+                    <CopyableValue value={net.mac} size="xs" />
+                  ) : (
+                    <Text size="sm" c="dimmed">
+                      —
+                    </Text>
+                  )}
+                </Table.Td>
+                <Table.Td>
+                  {net.ipAddresses?.length || net.allocatedIpv4 ? (
+                    <Stack gap={2}>
+                      {net.ipAddresses?.map((ip) => (
+                        <CopyableValue key={ip} value={ip} size="xs" />
+                      ))}
+                      {net.allocatedIpv4 && (
+                        <Group gap={4} wrap="nowrap">
+                          <CopyableValue value={net.allocatedIpv4} size="xs" />
+                          <Badge size="xs" variant="light" color="gray">
+                            Allocated
+                          </Badge>
+                        </Group>
                       )}
-                    </Table.Td>
-                    <Table.Td>
-                      <Text size="sm" c="dimmed">
-                        {net.binding ?? "—"}
-                      </Text>
-                    </Table.Td>
-                    <Table.Td>
-                      {net.mac ? (
-                        <CopyableValue value={net.mac} size="xs" />
-                      ) : (
-                        <Text size="sm" c="dimmed">
-                          —
-                        </Text>
-                      )}
-                    </Table.Td>
-                    <Table.Td>
-                      {net.ipAddresses?.length || net.allocatedIpv4 ? (
-                        <Stack gap={2}>
-                          {net.ipAddresses?.map((ip) => (
-                            <CopyableValue key={ip} value={ip} size="xs" />
-                          ))}
-                          {net.allocatedIpv4 && (
-                            <Group gap={4} wrap="nowrap">
-                              <CopyableValue value={net.allocatedIpv4} size="xs" />
-                              <Badge size="xs" variant="light" color="gray">
-                                Allocated
-                              </Badge>
-                            </Group>
-                          )}
-                        </Stack>
-                      ) : (
-                        <Text size="sm" c="dimmed">
-                          —
-                        </Text>
-                      )}
-                    </Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
+                    </Stack>
+                  ) : (
+                    <Text size="sm" c="dimmed">
+                      —
+                    </Text>
+                  )}
+                </Table.Td>
+              </Table.Tr>
+            ))}
+          </ResourceTable>
         )}
         {unassigned.length > 0 && (
           <Group gap="xs" mt="sm">
@@ -522,73 +509,60 @@ function VpcExposureSections({
             No floating IPs associated with this VM.
           </Text>
         ) : (
-          <Table.ScrollContainer
-            className="kmc-table-scroll"
+          <ResourceTable
+            compact
             minWidth={480}
-            type="native"
+            headers={["Public", "Private", "VPC", "Agent", ""]}
           >
-            <Table className="kmc-table" verticalSpacing="xs" withRowBorders>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Public</Table.Th>
-                  <Table.Th>Private</Table.Th>
-                  <Table.Th>VPC</Table.Th>
-                  <Table.Th>Agent</Table.Th>
-                  <Table.Th />
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {floatingIps.map((f) => (
-                  <Table.Tr key={`${f.vpcName}/${f.id}`}>
-                    <Table.Td>
-                      <Group gap={4} wrap="nowrap">
-                        <ResourceLink to={floatingIpDetailPath(f)}>
-                          <Code>
-                            {f.public}/{f.prefix}
-                          </Code>
-                        </ResourceLink>
-                        <CopyButton value={f.public} size="xs" />
-                      </Group>
-                    </Table.Td>
-                    <Table.Td>
-                      {f.private ? (
-                        <CopyableValue value={f.private} />
-                      ) : (
-                        <Text size="sm" c="dimmed">
-                          —
-                        </Text>
-                      )}
-                    </Table.Td>
-                    <Table.Td>
-                      <ResourceLink
-                        to={vpcPath({
-                          cluster: f.cluster,
-                          namespace: f.namespace,
-                          name: f.vpcName,
-                        })}
-                      >
-                        {f.vpcName}
-                      </ResourceLink>
-                    </Table.Td>
-                    <Table.Td>
-                      {f.agentStatus ? <StatusBadge status={f.agentStatus} /> : "—"}
-                    </Table.Td>
-                    <Table.Td>
-                      <Button
-                        size="compact-xs"
-                        variant="subtle"
-                        color="orange"
-                        disabled={busy}
-                        onClick={() => setDisassociateTarget(f)}
-                      >
-                        Disassociate
-                      </Button>
-                    </Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
+            {floatingIps.map((f) => (
+              <Table.Tr key={`${f.vpcName}/${f.id}`}>
+                <Table.Td>
+                  <Group gap={4} wrap="nowrap">
+                    <ResourceLink to={floatingIpDetailPath(f)}>
+                      <Code>
+                        {f.public}/{f.prefix}
+                      </Code>
+                    </ResourceLink>
+                    <CopyButton value={f.public} size="xs" />
+                  </Group>
+                </Table.Td>
+                <Table.Td>
+                  {f.private ? (
+                    <CopyableValue value={f.private} />
+                  ) : (
+                    <Text size="sm" c="dimmed">
+                      —
+                    </Text>
+                  )}
+                </Table.Td>
+                <Table.Td>
+                  <ResourceLink
+                    to={vpcPath({
+                      cluster: f.cluster,
+                      namespace: f.namespace,
+                      name: f.vpcName,
+                    })}
+                  >
+                    {f.vpcName}
+                  </ResourceLink>
+                </Table.Td>
+                <Table.Td>
+                  {f.agentStatus ? <StatusBadge status={f.agentStatus} /> : "—"}
+                </Table.Td>
+                <Table.Td>
+                  <Button
+                    size="compact-xs"
+                    variant="subtle"
+                    color="orange"
+                    disabled={busy}
+                    onClick={() => setDisassociateTarget(f)}
+                  >
+                    Disassociate
+                  </Button>
+                </Table.Td>
+              </Table.Tr>
+            ))}
+          </ResourceTable>
         )}
       </DetailSection>
 
@@ -631,76 +605,62 @@ function VpcExposureSections({
             No port forwards targeting this VM.
           </Text>
         ) : (
-          <Table.ScrollContainer
-            className="kmc-table-scroll"
+          <ResourceTable
+            compact
             minWidth={520}
-            type="native"
+            headers={["Public", "Protocol", "Private", "VPC", "Agent", ""]}
           >
-            <Table className="kmc-table" verticalSpacing="xs" withRowBorders>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Public</Table.Th>
-                  <Table.Th>Protocol</Table.Th>
-                  <Table.Th>Private</Table.Th>
-                  <Table.Th>VPC</Table.Th>
-                  <Table.Th>Agent</Table.Th>
-                  <Table.Th />
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {portForwards.map((pf) => (
-                  <Table.Tr key={`${pf.vpcName}/${pf.id}`}>
-                    <Table.Td>
-                      <Group gap={4} wrap="nowrap">
-                        <ResourceLink to={portForwardDetailPath(pf)}>
-                          <Code>
-                            {pf.public}:{pf.publicPort}
-                          </Code>
-                        </ResourceLink>
-                        <CopyButton value={`${pf.public}:${pf.publicPort}`} size="xs" />
-                      </Group>
-                    </Table.Td>
-                    <Table.Td>
-                      <Badge size="sm" variant="light" color="blue">
-                        {pf.protocol.toUpperCase()}
-                      </Badge>
-                    </Table.Td>
-                    <Table.Td>
-                      <CopyableValue
-                        value={`${pf.private}:${pf.privatePort}`}
-                        display={`${pf.private}:${pf.privatePort}`}
-                      />
-                    </Table.Td>
-                    <Table.Td>
-                      <ResourceLink
-                        to={vpcPath({
-                          cluster: pf.cluster,
-                          namespace: pf.namespace,
-                          name: pf.vpcName,
-                        })}
-                      >
-                        {pf.vpcName}
-                      </ResourceLink>
-                    </Table.Td>
-                    <Table.Td>
-                      {pf.agentStatus ? <StatusBadge status={pf.agentStatus} /> : "—"}
-                    </Table.Td>
-                    <Table.Td>
-                      <Button
-                        size="compact-xs"
-                        variant="subtle"
-                        color="red"
-                        disabled={busy}
-                        onClick={() => setDeletePfTarget(pf)}
-                      >
-                        Delete
-                      </Button>
-                    </Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
+            {portForwards.map((pf) => (
+              <Table.Tr key={`${pf.vpcName}/${pf.id}`}>
+                <Table.Td>
+                  <Group gap={4} wrap="nowrap">
+                    <ResourceLink to={portForwardDetailPath(pf)}>
+                      <Code>
+                        {pf.public}:{pf.publicPort}
+                      </Code>
+                    </ResourceLink>
+                    <CopyButton value={`${pf.public}:${pf.publicPort}`} size="xs" />
+                  </Group>
+                </Table.Td>
+                <Table.Td>
+                  <Badge size="sm" variant="light" color="blue">
+                    {pf.protocol.toUpperCase()}
+                  </Badge>
+                </Table.Td>
+                <Table.Td>
+                  <CopyableValue
+                    value={`${pf.private}:${pf.privatePort}`}
+                    display={`${pf.private}:${pf.privatePort}`}
+                  />
+                </Table.Td>
+                <Table.Td>
+                  <ResourceLink
+                    to={vpcPath({
+                      cluster: pf.cluster,
+                      namespace: pf.namespace,
+                      name: pf.vpcName,
+                    })}
+                  >
+                    {pf.vpcName}
+                  </ResourceLink>
+                </Table.Td>
+                <Table.Td>
+                  {pf.agentStatus ? <StatusBadge status={pf.agentStatus} /> : "—"}
+                </Table.Td>
+                <Table.Td>
+                  <Button
+                    size="compact-xs"
+                    variant="subtle"
+                    color="red"
+                    disabled={busy}
+                    onClick={() => setDeletePfTarget(pf)}
+                  >
+                    Delete
+                  </Button>
+                </Table.Td>
+              </Table.Tr>
+            ))}
+          </ResourceTable>
         )}
       </DetailSection>
 
@@ -834,99 +794,85 @@ function PodExposureSections({
             No HTTP routes point to this VM.
           </Text>
         ) : (
-          <Table.ScrollContainer
-            className="kmc-table-scroll"
+          <ResourceTable
+            compact
             minWidth={480}
-            type="native"
+            headers={["Name", "Hosts", "Endpoints", "Age", ""]}
           >
-            <Table className="kmc-table" verticalSpacing="xs" withRowBorders>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Name</Table.Th>
-                  <Table.Th>Hosts</Table.Th>
-                  <Table.Th>Endpoints</Table.Th>
-                  <Table.Th>Age</Table.Th>
-                  <Table.Th />
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {httpRoutes.map((route) => (
-                  <Table.Tr key={route.name}>
-                    <Table.Td>
-                      <ResourceLink to={httpRoutePath(route)}>{route.name}</ResourceLink>
-                      {route.address ? (
-                        <CopyableValue value={route.address} size="xs" />
-                      ) : null}
-                    </Table.Td>
-                    <Table.Td>
-                      {route.hosts.length === 0 ? (
-                        <Text size="sm" c="dimmed">
-                          —
-                        </Text>
-                      ) : (
-                        <Group gap="xs" wrap="wrap">
-                          {route.hosts.map((host) => {
-                            const https = route.httpsHosts.includes(host);
-                            const url = httpRouteHostUrl(host, route.httpsHosts);
-                            return (
-                              <Group key={host} gap={2} wrap="nowrap">
-                                <Anchor
-                                  className="kmc-table-value"
-                                  href={url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  size="sm"
-                                >
-                                  {host}
-                                  {https ? (
-                                    <Text component="span" size="xs" c="dimmed" ml={4}>
-                                      (HTTPS)
-                                    </Text>
-                                  ) : null}
-                                </Anchor>
-                                <CopyButton value={url} label="Copy URL" size="xs" />
-                              </Group>
-                            );
-                          })}
-                        </Group>
-                      )}
-                    </Table.Td>
-                    <Table.Td>
-                      <Text
-                        size="sm"
-                        c={
-                          route.endpointsTotal != null &&
-                          (route.endpointsReady ?? 0) === 0
-                            ? "orange"
-                            : "dimmed"
-                        }
-                      >
-                        {route.endpointsTotal != null
-                          ? `${route.endpointsReady ?? 0}/${route.endpointsTotal}`
-                          : "—"}
-                      </Text>
-                    </Table.Td>
-                    <Table.Td>
-                      <Text size="sm" c="dimmed">
-                        <RelativeTime value={route.age} age />
-                      </Text>
-                    </Table.Td>
-                    <Table.Td>
-                      <Button
-                        size="compact-xs"
-                        variant="subtle"
-                        color="red"
-                        disabled={busy}
-                        onClick={() => setDeleteRouteTarget(route)}
-                      >
-                        Delete
-                      </Button>
-                    </Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
+            {httpRoutes.map((route) => (
+              <Table.Tr key={route.name}>
+                <Table.Td>
+                  <ResourceLink to={httpRoutePath(route)}>{route.name}</ResourceLink>
+                  {route.address ? (
+                    <CopyableValue value={route.address} size="xs" />
+                  ) : null}
+                </Table.Td>
+                <Table.Td>
+                  {route.hosts.length === 0 ? (
+                    <Text size="sm" c="dimmed">
+                      —
+                    </Text>
+                  ) : (
+                    <Group gap="xs" wrap="wrap">
+                      {route.hosts.map((host) => {
+                        const https = route.httpsHosts.includes(host);
+                        const url = httpRouteHostUrl(host, route.httpsHosts);
+                        return (
+                          <Group key={host} gap={2} wrap="nowrap">
+                            <Anchor
+                              className="kmc-table-value"
+                              href={url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              size="sm"
+                            >
+                              {host}
+                              {https ? (
+                                <Text component="span" size="xs" c="dimmed" ml={4}>
+                                  (HTTPS)
+                                </Text>
+                              ) : null}
+                            </Anchor>
+                            <CopyButton value={url} label="Copy URL" size="xs" />
+                          </Group>
+                        );
+                      })}
+                    </Group>
+                  )}
+                </Table.Td>
+                <Table.Td>
+                  <Text
+                    size="sm"
+                    c={
+                      route.endpointsTotal != null && (route.endpointsReady ?? 0) === 0
+                        ? "orange"
+                        : "dimmed"
+                    }
+                  >
+                    {route.endpointsTotal != null
+                      ? `${route.endpointsReady ?? 0}/${route.endpointsTotal}`
+                      : "—"}
+                  </Text>
+                </Table.Td>
+                <Table.Td>
+                  <Text size="sm" c="dimmed">
+                    <RelativeTime value={route.age} age />
+                  </Text>
+                </Table.Td>
+                <Table.Td>
+                  <Button
+                    size="compact-xs"
+                    variant="subtle"
+                    color="red"
+                    disabled={busy}
+                    onClick={() => setDeleteRouteTarget(route)}
+                  >
+                    Delete
+                  </Button>
+                </Table.Td>
+              </Table.Tr>
+            ))}
+          </ResourceTable>
         )}
       </DetailSection>
 
@@ -968,81 +914,67 @@ function PodExposureSections({
             No user-managed load balancers select this VM.
           </Text>
         ) : (
-          <Table.ScrollContainer
-            className="kmc-table-scroll"
+          <ResourceTable
+            compact
             minWidth={480}
-            type="native"
+            headers={["Name", "External", "Ports", "Endpoints", "Age", ""]}
           >
-            <Table className="kmc-table" verticalSpacing="xs" withRowBorders>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Name</Table.Th>
-                  <Table.Th>External</Table.Th>
-                  <Table.Th>Ports</Table.Th>
-                  <Table.Th>Endpoints</Table.Th>
-                  <Table.Th>Age</Table.Th>
-                  <Table.Th />
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {loadBalancers.map((lb) => (
-                  <Table.Tr key={lb.name}>
-                    <Table.Td>
-                      <ResourceLink to={loadBalancerPath(lb)}>{lb.name}</ResourceLink>
-                    </Table.Td>
-                    <Table.Td>
-                      {lb.externalAddress ? (
-                        <CopyableValue value={lb.externalAddress} />
-                      ) : (
-                        <Badge size="sm" variant="light" color="yellow">
-                          Pending
-                        </Badge>
+            {loadBalancers.map((lb) => (
+              <Table.Tr key={lb.name}>
+                <Table.Td>
+                  <ResourceLink to={loadBalancerPath(lb)}>{lb.name}</ResourceLink>
+                </Table.Td>
+                <Table.Td>
+                  {lb.externalAddress ? (
+                    <CopyableValue value={lb.externalAddress} />
+                  ) : (
+                    <Badge size="sm" variant="light" color="yellow">
+                      Pending
+                    </Badge>
+                  )}
+                </Table.Td>
+                <Table.Td>
+                  <Text size="sm" c="dimmed">
+                    <TableValues
+                      values={lb.ports.map(
+                        (p) => `${p.port}→${p.targetPort}/${p.protocol ?? "TCP"}`,
                       )}
-                    </Table.Td>
-                    <Table.Td>
-                      <Text size="sm" c="dimmed">
-                        <TableValues
-                          values={lb.ports.map(
-                            (p) => `${p.port}→${p.targetPort}/${p.protocol ?? "TCP"}`,
-                          )}
-                        />
-                      </Text>
-                    </Table.Td>
-                    <Table.Td>
-                      <Text
-                        size="sm"
-                        c={
-                          lb.endpointsTotal != null && (lb.endpointsReady ?? 0) === 0
-                            ? "orange"
-                            : "dimmed"
-                        }
-                      >
-                        {lb.endpointsTotal != null
-                          ? `${lb.endpointsReady ?? 0}/${lb.endpointsTotal}`
-                          : "—"}
-                      </Text>
-                    </Table.Td>
-                    <Table.Td>
-                      <Text size="sm" c="dimmed">
-                        <RelativeTime value={lb.age} age />
-                      </Text>
-                    </Table.Td>
-                    <Table.Td>
-                      <Button
-                        size="compact-xs"
-                        variant="subtle"
-                        color="red"
-                        disabled={busy}
-                        onClick={() => setDeleteLbTarget(lb)}
-                      >
-                        Delete
-                      </Button>
-                    </Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
+                    />
+                  </Text>
+                </Table.Td>
+                <Table.Td>
+                  <Text
+                    size="sm"
+                    c={
+                      lb.endpointsTotal != null && (lb.endpointsReady ?? 0) === 0
+                        ? "orange"
+                        : "dimmed"
+                    }
+                  >
+                    {lb.endpointsTotal != null
+                      ? `${lb.endpointsReady ?? 0}/${lb.endpointsTotal}`
+                      : "—"}
+                  </Text>
+                </Table.Td>
+                <Table.Td>
+                  <Text size="sm" c="dimmed">
+                    <RelativeTime value={lb.age} age />
+                  </Text>
+                </Table.Td>
+                <Table.Td>
+                  <Button
+                    size="compact-xs"
+                    variant="subtle"
+                    color="red"
+                    disabled={busy}
+                    onClick={() => setDeleteLbTarget(lb)}
+                  >
+                    Delete
+                  </Button>
+                </Table.Td>
+              </Table.Tr>
+            ))}
+          </ResourceTable>
         )}
       </DetailSection>
 

@@ -1,9 +1,9 @@
-import { Badge, Code, Group, SimpleGrid, Stack, Table, Text } from "@mantine/core";
+import { Badge, Code, Group, SimpleGrid, Stack, Text } from "@mantine/core";
 import {
   ClampedText,
+  ConditionsSection,
   DetailField,
   DetailSection,
-  RelativeTime,
   ResourceLink,
 } from "~/ui";
 import { instanceTypePath, sizeLabel } from "~/lib/format";
@@ -134,64 +134,7 @@ export default function VmDetailsTab() {
         </DetailSection>
       </SimpleGrid>
 
-      <DetailSection title="Conditions">
-        {vm.conditions.length === 0 ? (
-          <Text size="sm" c="dimmed">
-            No conditions
-          </Text>
-        ) : (
-          <Table.ScrollContainer
-            className="kmc-table-scroll"
-            minWidth={720}
-            type="native"
-          >
-            <Table className="kmc-table" verticalSpacing="xs" withRowBorders>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Type</Table.Th>
-                  <Table.Th>Status</Table.Th>
-                  <Table.Th>Reason</Table.Th>
-                  <Table.Th>Message</Table.Th>
-                  <Table.Th>Last transition</Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {vm.conditions.map((c) => (
-                  <Table.Tr key={c.type}>
-                    <Table.Td>{c.type}</Table.Td>
-                    <Table.Td>
-                      <Badge
-                        size="sm"
-                        variant="light"
-                        color={
-                          c.status === "True"
-                            ? "teal"
-                            : c.status === "False"
-                              ? "gray"
-                              : "yellow"
-                        }
-                      >
-                        {c.status}
-                      </Badge>
-                    </Table.Td>
-                    <Table.Td>{c.reason ?? "—"}</Table.Td>
-                    <Table.Td>
-                      <ClampedText size="sm" c="dimmed" maw={420} lineClamp={3}>
-                        {c.message ?? "—"}
-                      </ClampedText>
-                    </Table.Td>
-                    <Table.Td>
-                      <Text size="sm" c="dimmed">
-                        <RelativeTime value={c.lastTransitionTime} />
-                      </Text>
-                    </Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
-        )}
-      </DetailSection>
+      <ConditionsSection conditions={vm.conditions} />
     </Stack>
   );
 }

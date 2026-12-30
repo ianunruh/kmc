@@ -89,25 +89,7 @@ function EventTypeBadge({ type }: { type: string }) {
   const color =
     normalized === "Warning" ? "yellow" : normalized === "Error" ? "red" : "teal";
   return (
-    <Badge
-      size="sm"
-      variant="light"
-      color={color}
-      tt="uppercase"
-      styles={{
-        root: {
-          flexShrink: 0,
-          overflow: "visible",
-          textOverflow: "clip",
-          maxWidth: "none",
-        },
-        label: {
-          overflow: "visible",
-          textOverflow: "clip",
-          whiteSpace: "nowrap",
-        },
-      }}
-    >
+    <Badge size="sm" variant="light" color={color} tt="uppercase">
       {normalized}
     </Badge>
   );

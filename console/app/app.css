@@ -1,7 +1,9 @@
 @import "./ui/time-series-chart.css";
+@import "./ui/resource-table.css";
 
 :root {
   --kmc-panel: var(--mantine-color-body);
+  --kmc-row-header: color-mix(in srgb, var(--kmc-subtle) 75%, var(--kmc-panel));
   --kmc-accent: var(--mantine-color-accent-text);
   --kmc-accent-soft: var(--mantine-color-accent-light);
   --kmc-success: var(--mantine-color-teal-text);
@@ -61,10 +63,28 @@ kbd,
 }
 
 .mantine-Badge-root {
+  /* Reserve the full label in narrow table columns and alongside resource names. */
+  flex-shrink: 0;
+  width: max-content;
+  max-width: 100%;
+  height: auto;
+  min-height: var(--badge-height);
   border-radius: var(--mantine-radius-sm);
   font-weight: 600;
   text-transform: none;
   letter-spacing: 0;
+}
+
+.mantine-Badge-root,
+.mantine-Badge-label {
+  overflow: visible;
+  text-overflow: clip;
+}
+
+/* Long messages, such as connection errors, can outgrow the entire row. */
+.mantine-Badge-label {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .mantine-InputWrapper-label {
@@ -151,7 +171,9 @@ kbd,
 }
 
 .kmc-page-facts dt,
-.kmc-table thead th {
+.kmc-table thead th,
+.kmc-table td[data-label]::before,
+.fleet td[data-label]::before {
   font-family: var(--mantine-font-family-monospace);
   font-size: 11px;
   font-weight: 600;
@@ -300,7 +322,7 @@ kbd,
   max-width: 100%;
 }
 
-/* Keep identifiers intact and let the table scroll instead of splitting values. */
+/* Keep identifiers together, including individual members of a value list. */
 td :is(code, .kmc-mono, .kmc-table-value) {
   white-space: nowrap;
 }
@@ -308,6 +330,16 @@ td :is(code, .kmc-mono, .kmc-table-value) {
 .kmc-table-values {
   white-space: normal;
   overflow-wrap: normal;
+}
+
+@container (max-width: 800px) {
+  /* Wrap the list between items. Only split a value wider than the row. */
+  .kmc-table-values .kmc-table-value {
+    display: inline-block;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 
 /* Let the table reach the edges of the list panel, keeping horizontal scroll local. */
@@ -363,6 +395,7 @@ td :is(code, .kmc-mono, .kmc-table-value) {
 }
 
 .kmc-table tbody tr:has(.mantine-Checkbox-input:checked) {
+  --kmc-row-header: var(--kmc-accent-soft);
   background-color: var(--kmc-accent-soft);
 }
 

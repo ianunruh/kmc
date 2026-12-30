@@ -6,12 +6,15 @@ import {
   Burger,
   Button,
   Group,
+  MantineThemeProvider,
   Menu,
+  Popover,
   Tooltip,
   Text,
   UnstyledButton,
+  useMantineTheme,
 } from "@mantine/core";
-import { useDisclosure } from "@mantine/hooks";
+import { useDisclosure, useMediaQuery } from "@mantine/hooks";
 import {
   IconChevronDown,
   IconDatabase,
@@ -235,6 +238,15 @@ export function AuthLayout({ children }: { children: ReactNode }) {
   );
 }
 
+// Portaled tooltips and dropdowns escape an inert main element. Disable them
+// only for page content, leaving navigation and header controls usable.
+const coveredPageTheme = {
+  components: {
+    Tooltip: Tooltip.extend({ defaultProps: { disabled: true } }),
+    Popover: Popover.extend({ defaultProps: { disabled: true } }),
+  },
+};
+
 export function AppChrome({
   children,
   clusters = [],
@@ -248,6 +260,9 @@ export function AppChrome({
 }) {
   const [opened, { toggle, close }] = useDisclosure();
   const [collapsed, { toggle: toggleSidebar }] = useDisclosure();
+  const { breakpoints } = useMantineTheme();
+  const mobile = useMediaQuery(`(width < ${breakpoints.sm})`);
+  const pageCovered = opened && mobile;
   const { pathname } = useLocation();
 
   if (pathname === "/login" || pathname.startsWith("/auth/")) {
@@ -423,7 +438,11 @@ export function AppChrome({
         </AppShell.Section>
       </AppShell.Navbar>
 
-      <AppShell.Main className="kmc-shell-main">{children}</AppShell.Main>
+      <AppShell.Main className="kmc-shell-main" inert={pageCovered}>
+        <MantineThemeProvider theme={pageCovered ? coveredPageTheme : undefined}>
+          {children}
+        </MantineThemeProvider>
+      </AppShell.Main>
       <AppShell.Footer>
         <PerformanceFooter />
       </AppShell.Footer>

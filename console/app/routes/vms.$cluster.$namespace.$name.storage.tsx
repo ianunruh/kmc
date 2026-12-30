@@ -28,6 +28,7 @@ import {
   DetailSection,
   RelativeTime,
   ResourceLink,
+  ResourceTable,
 } from "~/ui";
 import { StatusBadge } from "~/ui/status-badge";
 import { notifyActionError, notifyActionSuccess } from "~/lib/action-feedback";
@@ -438,94 +439,89 @@ export default function VmStorageTab({ loaderData }: Route.ComponentProps) {
             No disks yet.
           </Text>
         ) : (
-          <Table.ScrollContainer
-            className="kmc-table-scroll"
+          <ResourceTable
+            compact
             minWidth={800}
-            type="native"
+            headers={[
+              "Name",
+              "Phase",
+              "Kind",
+              "Detail",
+              "Size",
+              "Storage class",
+              "Bus",
+              "",
+            ]}
           >
-            <Table className="kmc-table" verticalSpacing="xs" withRowBorders>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Name</Table.Th>
-                  <Table.Th>Phase</Table.Th>
-                  <Table.Th>Kind</Table.Th>
-                  <Table.Th>Detail</Table.Th>
-                  <Table.Th>Size</Table.Th>
-                  <Table.Th>Storage class</Table.Th>
-                  <Table.Th>Bus</Table.Th>
-                  <Table.Th />
+            {vm.volumes.map((vol) => {
+              const href = volumeHref(vm.cluster, vm.namespace, vol);
+              return (
+                <Table.Tr key={vol.name}>
+                  <Table.Td>
+                    <Group gap={6} wrap="nowrap">
+                      {href ? (
+                        <ResourceLink to={href}>{vol.name}</ResourceLink>
+                      ) : (
+                        vol.name
+                      )}
+                      {vol.isRoot && (
+                        <Badge size="sm" variant="light" color="accent">
+                          Boot disk
+                        </Badge>
+                      )}
+                      {vol.hotpluggable && (
+                        <Badge size="sm" variant="light" color="teal">
+                          Hotplug
+                        </Badge>
+                      )}
+                    </Group>
+                  </Table.Td>
+                  <Table.Td>
+                    {vol.volumePhase ? (
+                      <StatusBadge status={vol.volumePhase} />
+                    ) : (
+                      <Text size="sm" c="dimmed">
+                        —
+                      </Text>
+                    )}
+                  </Table.Td>
+                  <Table.Td>
+                    {href ? (
+                      <ResourceLink to={href} dimmed>
+                        {vol.kind}
+                      </ResourceLink>
+                    ) : (
+                      vol.kind
+                    )}
+                  </Table.Td>
+                  <Table.Td>
+                    <ClampedText size="sm" c="dimmed" lineClamp={2}>
+                      {vol.detail ?? "—"}
+                    </ClampedText>
+                  </Table.Td>
+                  <Table.Td>{vol.size ?? "—"}</Table.Td>
+                  <Table.Td>{vol.storageClass ?? "—"}</Table.Td>
+                  <Table.Td>{vol.diskBus ?? "—"}</Table.Td>
+                  <Table.Td>
+                    {vol.canDetach ? (
+                      <Button
+                        size="compact-xs"
+                        variant="subtle"
+                        color="red"
+                        disabled={busy}
+                        onClick={() => {
+                          setDetachDeleteDisk(false);
+                          setDetachTarget(vol);
+                        }}
+                      >
+                        Detach
+                      </Button>
+                    ) : null}
+                  </Table.Td>
                 </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {vm.volumes.map((vol) => {
-                  const href = volumeHref(vm.cluster, vm.namespace, vol);
-                  return (
-                    <Table.Tr key={vol.name}>
-                      <Table.Td>
-                        {href ? (
-                          <ResourceLink to={href}>{vol.name}</ResourceLink>
-                        ) : (
-                          vol.name
-                        )}
-                        {vol.isRoot ? (
-                          <Badge size="xs" variant="outline" ml={6}>
-                            root
-                          </Badge>
-                        ) : null}
-                        {vol.hotpluggable ? (
-                          <Badge size="xs" variant="light" color="teal" ml={6}>
-                            hotplug
-                          </Badge>
-                        ) : null}
-                      </Table.Td>
-                      <Table.Td>
-                        {vol.volumePhase ? (
-                          <StatusBadge status={vol.volumePhase} />
-                        ) : (
-                          <Text size="sm" c="dimmed">
-                            —
-                          </Text>
-                        )}
-                      </Table.Td>
-                      <Table.Td>
-                        {href ? (
-                          <ResourceLink to={href} dimmed>
-                            {vol.kind}
-                          </ResourceLink>
-                        ) : (
-                          vol.kind
-                        )}
-                      </Table.Td>
-                      <Table.Td>
-                        <ClampedText size="sm" c="dimmed" lineClamp={2}>
-                          {vol.detail ?? "—"}
-                        </ClampedText>
-                      </Table.Td>
-                      <Table.Td>{vol.size ?? "—"}</Table.Td>
-                      <Table.Td>{vol.storageClass ?? "—"}</Table.Td>
-                      <Table.Td>{vol.diskBus ?? "—"}</Table.Td>
-                      <Table.Td>
-                        {vol.canDetach ? (
-                          <Button
-                            size="compact-xs"
-                            variant="subtle"
-                            color="red"
-                            disabled={busy}
-                            onClick={() => {
-                              setDetachDeleteDisk(false);
-                              setDetachTarget(vol);
-                            }}
-                          >
-                            Detach
-                          </Button>
-                        ) : null}
-                      </Table.Td>
-                    </Table.Tr>
-                  );
-                })}
-              </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
+              );
+            })}
+          </ResourceTable>
         )}
       </DetailSection>
 
@@ -544,63 +540,51 @@ export default function VmStorageTab({ loaderData }: Route.ComponentProps) {
             The guest has not reported any filesystems yet.
           </Text>
         ) : (
-          <Table.ScrollContainer
-            className="kmc-table-scroll"
+          <ResourceTable
+            compact
             minWidth={420}
-            type="native"
+            headers={["Mount", "Type", "Used", "Total"]}
           >
-            <Table className="kmc-table" verticalSpacing="xs" withRowBorders>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Mount</Table.Th>
-                  <Table.Th>Type</Table.Th>
-                  <Table.Th>Used</Table.Th>
-                  <Table.Th>Total</Table.Th>
+            {vm.guestAgent.filesystems.map((fs) => {
+              const pct =
+                fs.totalBytes && fs.usedBytes != null && fs.totalBytes > 0
+                  ? Math.round((fs.usedBytes / fs.totalBytes) * 100)
+                  : null;
+              return (
+                <Table.Tr key={`${fs.mountPoint}-${fs.diskName ?? ""}`}>
+                  <Table.Td>
+                    <Code>{fs.mountPoint}</Code>
+                    {fs.diskName ? (
+                      <Text size="xs" c="dimmed">
+                        {fs.diskName}
+                      </Text>
+                    ) : null}
+                  </Table.Td>
+                  <Table.Td>
+                    <Text size="sm" c="dimmed">
+                      {fs.fileSystemType ?? "—"}
+                    </Text>
+                  </Table.Td>
+                  <Table.Td>
+                    <Text size="sm">
+                      {formatBytes(fs.usedBytes)}
+                      {pct != null ? (
+                        <Text span size="xs" c="dimmed">
+                          {" "}
+                          ({pct}%)
+                        </Text>
+                      ) : null}
+                    </Text>
+                  </Table.Td>
+                  <Table.Td>
+                    <Text size="sm" c="dimmed">
+                      {formatBytes(fs.totalBytes)}
+                    </Text>
+                  </Table.Td>
                 </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {vm.guestAgent.filesystems.map((fs) => {
-                  const pct =
-                    fs.totalBytes && fs.usedBytes != null && fs.totalBytes > 0
-                      ? Math.round((fs.usedBytes / fs.totalBytes) * 100)
-                      : null;
-                  return (
-                    <Table.Tr key={`${fs.mountPoint}-${fs.diskName ?? ""}`}>
-                      <Table.Td>
-                        <Code>{fs.mountPoint}</Code>
-                        {fs.diskName ? (
-                          <Text size="xs" c="dimmed">
-                            {fs.diskName}
-                          </Text>
-                        ) : null}
-                      </Table.Td>
-                      <Table.Td>
-                        <Text size="sm" c="dimmed">
-                          {fs.fileSystemType ?? "—"}
-                        </Text>
-                      </Table.Td>
-                      <Table.Td>
-                        <Text size="sm">
-                          {formatBytes(fs.usedBytes)}
-                          {pct != null ? (
-                            <Text span size="xs" c="dimmed">
-                              {" "}
-                              ({pct}%)
-                            </Text>
-                          ) : null}
-                        </Text>
-                      </Table.Td>
-                      <Table.Td>
-                        <Text size="sm" c="dimmed">
-                          {formatBytes(fs.totalBytes)}
-                        </Text>
-                      </Table.Td>
-                    </Table.Tr>
-                  );
-                })}
-              </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
+              );
+            })}
+          </ResourceTable>
         )}
       </DetailSection>
 
@@ -748,132 +732,117 @@ export default function VmStorageTab({ loaderData }: Route.ComponentProps) {
             No snapshots yet.
           </Text>
         ) : (
-          <Table.ScrollContainer
-            className="kmc-table-scroll"
+          <ResourceTable
+            compact
             minWidth={700}
-            type="native"
+            headers={["Name", "Status", "Source", "Ready", "Notes", "Age", ""]}
           >
-            <Table className="kmc-table" verticalSpacing="xs" withRowBorders>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Name</Table.Th>
-                  <Table.Th>Status</Table.Th>
-                  <Table.Th>Source</Table.Th>
-                  <Table.Th>Ready</Table.Th>
-                  <Table.Th>Notes</Table.Th>
-                  <Table.Th>Age</Table.Th>
-                  <Table.Th />
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {snapshots.map((snap) => (
-                  <Table.Tr key={snap.name}>
-                    <Table.Td>
-                      <Code>{snap.name}</Code>
-                      {snap.error ? (
-                        <ClampedText size="xs" c="red" lineClamp={2} mt={2}>
-                          {snap.error}
-                        </ClampedText>
-                      ) : null}
-                    </Table.Td>
-                    <Table.Td>
-                      <StatusBadge status={snap.phase} />
-                    </Table.Td>
-                    <Table.Td>
-                      <Badge
-                        size="sm"
-                        variant="light"
-                        color={
-                          snap.snapshotKind === "scheduled" || snap.scheduleName
-                            ? "violet"
-                            : "gray"
-                        }
-                      >
-                        {snap.snapshotKind === "scheduled" || snap.scheduleName
-                          ? "automatic"
-                          : "manual"}
-                      </Badge>
-                    </Table.Td>
-                    <Table.Td>
-                      <Badge
-                        size="sm"
-                        variant="light"
-                        color={snap.readyToUse ? "teal" : "gray"}
-                      >
-                        {snap.readyToUse ? "yes" : "no"}
-                      </Badge>
-                    </Table.Td>
-                    <Table.Td>
-                      {snap.indications.length === 0 ? (
-                        <Text size="sm" c="dimmed">
-                          —
-                        </Text>
-                      ) : (
-                        <Group gap={4}>
-                          {snap.indications.map((ind) => (
-                            <Badge
-                              key={ind}
-                              size="xs"
-                              variant="outline"
-                              color={
-                                ind === "GuestAgent"
-                                  ? "teal"
-                                  : ind === "NoGuestAgent" || ind === "QuiesceFailed"
-                                    ? "orange"
-                                    : "gray"
-                              }
-                            >
-                              {ind === "GuestAgent"
-                                ? "guest agent"
-                                : ind === "NoGuestAgent"
-                                  ? "no guest agent"
-                                  : ind === "QuiesceFailed"
-                                    ? "quiesce failed"
-                                    : ind === "Online"
-                                      ? "online"
-                                      : ind}
-                            </Badge>
-                          ))}
-                        </Group>
-                      )}
-                    </Table.Td>
-                    <Table.Td>
-                      <Text size="sm" c="dimmed">
-                        <RelativeTime value={snap.age} age />
-                      </Text>
-                    </Table.Td>
-                    <Table.Td>
-                      <Group gap={4} justify="flex-end" wrap="nowrap">
-                        <Button
-                          size="compact-xs"
-                          variant="subtle"
-                          color="orange"
-                          disabled={busy || !canRestoreVmSnapshot(snap)}
-                          title={
-                            canRestoreVmSnapshot(snap)
-                              ? "Roll disks back to this snapshot (VM will stop)"
-                              : "This snapshot is not ready yet"
+            {snapshots.map((snap) => (
+              <Table.Tr key={snap.name}>
+                <Table.Td>
+                  <Code>{snap.name}</Code>
+                  {snap.error ? (
+                    <ClampedText size="xs" c="red" lineClamp={2} mt={2}>
+                      {snap.error}
+                    </ClampedText>
+                  ) : null}
+                </Table.Td>
+                <Table.Td>
+                  <StatusBadge status={snap.phase} />
+                </Table.Td>
+                <Table.Td>
+                  <Badge
+                    size="sm"
+                    variant="light"
+                    color={
+                      snap.snapshotKind === "scheduled" || snap.scheduleName
+                        ? "violet"
+                        : "gray"
+                    }
+                  >
+                    {snap.snapshotKind === "scheduled" || snap.scheduleName
+                      ? "automatic"
+                      : "manual"}
+                  </Badge>
+                </Table.Td>
+                <Table.Td>
+                  <Badge
+                    size="sm"
+                    variant="light"
+                    color={snap.readyToUse ? "teal" : "gray"}
+                  >
+                    {snap.readyToUse ? "yes" : "no"}
+                  </Badge>
+                </Table.Td>
+                <Table.Td>
+                  {snap.indications.length === 0 ? (
+                    <Text size="sm" c="dimmed">
+                      —
+                    </Text>
+                  ) : (
+                    <Group gap={4}>
+                      {snap.indications.map((ind) => (
+                        <Badge
+                          key={ind}
+                          size="xs"
+                          variant="outline"
+                          color={
+                            ind === "GuestAgent"
+                              ? "teal"
+                              : ind === "NoGuestAgent" || ind === "QuiesceFailed"
+                                ? "orange"
+                                : "gray"
                           }
-                          onClick={() => setRestoreSnapshotTarget(snap)}
                         >
-                          Restore
-                        </Button>
-                        <Button
-                          size="compact-xs"
-                          variant="subtle"
-                          color="red"
-                          disabled={busy}
-                          onClick={() => setDeleteSnapshotTarget(snap)}
-                        >
-                          Delete
-                        </Button>
-                      </Group>
-                    </Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
+                          {ind === "GuestAgent"
+                            ? "guest agent"
+                            : ind === "NoGuestAgent"
+                              ? "no guest agent"
+                              : ind === "QuiesceFailed"
+                                ? "quiesce failed"
+                                : ind === "Online"
+                                  ? "online"
+                                  : ind}
+                        </Badge>
+                      ))}
+                    </Group>
+                  )}
+                </Table.Td>
+                <Table.Td>
+                  <Text size="sm" c="dimmed">
+                    <RelativeTime value={snap.age} age />
+                  </Text>
+                </Table.Td>
+                <Table.Td>
+                  <Group gap={4} justify="flex-end">
+                    <Button
+                      size="compact-xs"
+                      variant="subtle"
+                      color="orange"
+                      disabled={busy || !canRestoreVmSnapshot(snap)}
+                      title={
+                        canRestoreVmSnapshot(snap)
+                          ? "Roll disks back to this snapshot (VM will stop)"
+                          : "This snapshot is not ready yet"
+                      }
+                      onClick={() => setRestoreSnapshotTarget(snap)}
+                    >
+                      Restore
+                    </Button>
+                    <Button
+                      size="compact-xs"
+                      variant="subtle"
+                      color="red"
+                      disabled={busy}
+                      onClick={() => setDeleteSnapshotTarget(snap)}
+                    >
+                      Delete
+                    </Button>
+                  </Group>
+                </Table.Td>
+              </Table.Tr>
+            ))}
+          </ResourceTable>
         )}
       </DetailSection>
 
