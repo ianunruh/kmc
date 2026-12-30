@@ -1,10 +1,8 @@
 import { Button, Code, SimpleGrid, Stack } from "@mantine/core";
 import { IconAdjustments } from "@tabler/icons-react";
 import { Link, useRouteLoaderData } from "react-router";
-import { DetailField, DetailSection, ResourceLink } from "~/ui";
+import { DetailField, DetailSection, RelativeTime, ResourceLink } from "~/ui";
 import {
-  formatAge,
-  formatDateTime,
   namespaceEditPath,
   namespacesListPath,
   vpcsListPath,
@@ -33,8 +31,7 @@ export default function NamespaceOverviewTab() {
           />
           <DetailField label="Name" value={ns.name} />
           <DetailField label="Phase" value={ns.phase} />
-          <DetailField label="Age" value={formatAge(ns.age)} />
-          <DetailField label="Created" value={formatDateTime(ns.age)} />
+          <DetailField label="Age" value={<RelativeTime value={ns.age} age />} />
           <DetailField label="UID" value={ns.uid ? <Code>{ns.uid}</Code> : undefined} />
           <DetailField
             label="Virtual Machines"

@@ -4,12 +4,13 @@ import {
   CopyableValue,
   DetailField,
   DetailSection,
+  RelativeTime,
   ResourceLink,
   ResourceTable,
   StatusBadge,
   Table,
 } from "~/ui";
-import { formatAge, formatDateTime, loadBalancersListPath, vmPath } from "~/lib/format";
+import { loadBalancersListPath, vmPath } from "~/lib/format";
 import { formatLabelSelector, membershipModeLabel } from "~/backends/membership";
 import type { loader as detailLoader } from "./load-balancers.$cluster.$namespace.$name";
 
@@ -27,8 +28,7 @@ export default function LoadBalancerOverviewTab() {
       <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
         <DetailSection title="Overview">
           <SimpleGrid cols={2} spacing="sm">
-            <DetailField label="Age" value={formatAge(lb.age)} />
-            <DetailField label="Created" value={formatDateTime(lb.age)} />
+            <DetailField label="Age" value={<RelativeTime value={lb.age} age />} />
             <DetailField
               label="Cluster"
               value={

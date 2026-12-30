@@ -1,8 +1,8 @@
 import { SimpleGrid, Stack, Text } from "@mantine/core";
 import { useRouteLoaderData } from "react-router";
-import { DetailField, DetailSection, ResourceLink } from "~/ui";
+import { DetailField, DetailSection, RelativeTime, ResourceLink } from "~/ui";
 import { StatusBadge } from "~/ui/status-badge";
-import { formatAge, formatDateTime, imageEditPath, imagesListPath } from "~/lib/format";
+import { imageEditPath, imagesListPath } from "~/lib/format";
 import type { loader as detailLoader } from "./images.$cluster.$name";
 
 const LAYOUT_ID = "routes/images.$cluster.$name";
@@ -33,8 +33,7 @@ export default function ImageOverviewTab() {
             />
             <DetailField label="Progress" value={image.progress} />
             <DetailField label="Ready" value={image.ready ? "Yes" : "No"} />
-            <DetailField label="Age" value={formatAge(image.age)} />
-            <DetailField label="Created" value={formatDateTime(image.age)} />
+            <DetailField label="Age" value={<RelativeTime value={image.age} age />} />
             <DetailField
               label="Cluster"
               value={

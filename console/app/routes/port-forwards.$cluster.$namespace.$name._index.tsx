@@ -4,17 +4,11 @@ import {
   ConditionsSection,
   DetailField,
   DetailSection,
+  RelativeTime,
   ResourceLink,
   StatusBadge,
 } from "~/ui";
-import {
-  formatAge,
-  formatDateTime,
-  portForwardsListPath,
-  routerPath,
-  vmPath,
-  vpcPath,
-} from "~/lib/format";
+import { portForwardsListPath, routerPath, vmPath, vpcPath } from "~/lib/format";
 import type { loader as detailLoader } from "./port-forwards.$cluster.$namespace.$name";
 
 const LAYOUT_ID = "routes/port-forwards.$cluster.$namespace.$name";
@@ -45,8 +39,7 @@ export default function PortForwardOverviewTab() {
               label="Programmed"
               value={pf.programmed == null ? "—" : pf.programmed ? "Yes" : "No"}
             />
-            <DetailField label="Age" value={formatAge(pf.age)} />
-            <DetailField label="Created" value={formatDateTime(pf.age)} />
+            <DetailField label="Age" value={<RelativeTime value={pf.age} age />} />
             <DetailField
               label="Cluster"
               value={
@@ -160,7 +153,7 @@ export default function PortForwardOverviewTab() {
             />
             <DetailField
               label="Agent heartbeat"
-              value={pf.agentHeartbeatAt ? formatDateTime(pf.agentHeartbeatAt) : "—"}
+              value={<RelativeTime value={pf.agentHeartbeatAt} />}
             />
             <DetailField
               label="Policy ConfigMap"

@@ -6,6 +6,7 @@ import { isEdgeOidc } from "~/lib/auth/mode.server";
 import { oidcConfig } from "~/lib/auth/oidc.server";
 import { recoveryCookie } from "~/lib/auth/recovery.server";
 import { revoke } from "~/lib/auth/revocation.server";
+import { timeZoneCookieName } from "~/lib/time";
 import {
   clearOAuthStateCookie,
   clearSessionCookie,
@@ -22,6 +23,7 @@ function logout() {
   for (const cookie of [
     clearSessionCookie(),
     clearOAuthStateCookie(),
+    setCookie(timeZoneCookieName, "", 0),
     setCookie("kmc_oauth_return", "", 0),
     setCookie(githubGrantCookieName, "", 0),
   ]) {

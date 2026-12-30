@@ -9,17 +9,16 @@ import {
   Text,
 } from "@mantine/core";
 import { useFetcher, useRouteLoaderData } from "react-router";
-import { ClampedText, DetailField, DetailSection, ResourceLink } from "~/ui";
+import {
+  ClampedText,
+  DetailField,
+  DetailSection,
+  RelativeTime,
+  ResourceLink,
+} from "~/ui";
 import type { RootLoaderData } from "~/root";
 import { StatusBadge } from "~/ui/status-badge";
-import {
-  formatAge,
-  formatDateTime,
-  instanceTypePath,
-  sizeLabel,
-  vmPath,
-  vmsListPath,
-} from "~/lib/format";
+import { instanceTypePath, sizeLabel, vmPath, vmsListPath } from "~/lib/format";
 import { notifyActionError, notifyActionSuccess } from "~/lib/action-feedback";
 import { useRefresh } from "~/lib/refresh";
 import { useFetcherResult } from "~/lib/use-fetcher-result";
@@ -64,8 +63,7 @@ export default function VmDetailsTab() {
                 </ResourceLink>
               }
             />
-            <DetailField label="Age" value={formatAge(vm.age)} />
-            <DetailField label="Created" value={formatDateTime(vm.age)} />
+            <DetailField label="Age" value={<RelativeTime value={vm.age} age />} />
             <DetailField
               label="Cluster"
               value={
@@ -300,7 +298,7 @@ export default function VmDetailsTab() {
                     </Table.Td>
                     <Table.Td>
                       <Text size="sm" c="dimmed">
-                        {formatDateTime(c.lastTransitionTime)}
+                        <RelativeTime value={c.lastTransitionTime} />
                       </Text>
                     </Table.Td>
                   </Table.Tr>

@@ -1,6 +1,7 @@
 import { useId, useMemo, useState } from "react";
 import { Group, SegmentedControl, Text } from "@mantine/core";
 import { useElementSize } from "@mantine/hooks";
+import { useTimeZone } from "~/lib/time-zone";
 import {
   METRICS_RANGES,
   type MetricsRange,
@@ -52,13 +53,6 @@ export function MetricsRangeControl({
   );
 }
 
-const clock = new Intl.DateTimeFormat(undefined, {
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-});
-const date = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
-
 export function chartTimeTicks(
   start: number,
   end: number,
@@ -99,6 +93,7 @@ export function TimeSeriesChart({
   emptyLabel = "No data",
 }: TimeSeriesChartProps) {
   const gradId = useId().replace(/:/g, "");
+  const { formats, timeZone } = useTimeZone();
   const [hover, setHover] = useState<HoverState | null>(null);
 
   const { ref, width } = useElementSize();
@@ -249,7 +244,7 @@ export function TimeSeriesChart({
         onMouseLeave={() => setHover(null)}
         onMouseMove={(e) => onMove(e.clientX, e.currentTarget.getBoundingClientRect())}
         role="img"
-        aria-label={`${paths.map((p) => p.label).join(", ")} · ${range}`}
+        aria-label={`${paths.map((p) => p.label).join(", ")} · ${range} · ${timeZone}`}
       >
         <defs>
           {paths.map((p, i) => (
@@ -281,10 +276,10 @@ export function TimeSeriesChart({
         })}
         {xTicks.map((t) => (
           <text key={t} x={xOf(t)} y={pad.top + innerH + 22} textAnchor="middle">
-            {clock.format(t * 1000)}
+            {formats.clock.format(t * 1000)}
             {showDate && (
               <tspan x={xOf(t)} dy={18}>
-                {date.format(t * 1000)}
+                {formats.date.format(t * 1000)}
               </tspan>
             )}
           </text>
@@ -365,8 +360,7 @@ export function TimeSeriesChart({
           }}
         >
           <Text size="sm" c="gray" mb={4}>
-            {showDate && `${date.format(hover.t * 1000)} · `}
-            {clock.format(hover.t * 1000)}
+            {formats.sample.format(hover.t * 1000)}
           </Text>
           {hover.values.map((v) => (
             <Group key={v.label} gap={6} justify="space-between" wrap="nowrap">

@@ -4,17 +4,11 @@ import {
   ConditionsSection,
   DetailField,
   DetailSection,
+  RelativeTime,
   ResourceLink,
   StatusBadge,
 } from "~/ui";
-import {
-  floatingIpsListPath,
-  formatAge,
-  formatDateTime,
-  routerPath,
-  vmPath,
-  vpcPath,
-} from "~/lib/format";
+import { floatingIpsListPath, routerPath, vmPath, vpcPath } from "~/lib/format";
 import type { loader as detailLoader } from "./floating-ips.$cluster.$namespace.$name";
 
 const LAYOUT_ID = "routes/floating-ips.$cluster.$namespace.$name";
@@ -49,8 +43,7 @@ export default function FloatingIpOverviewTab() {
               label="Programmed"
               value={fip.programmed == null ? "—" : fip.programmed ? "Yes" : "No"}
             />
-            <DetailField label="Age" value={formatAge(fip.age)} />
-            <DetailField label="Created" value={formatDateTime(fip.age)} />
+            <DetailField label="Age" value={<RelativeTime value={fip.age} age />} />
             <DetailField
               label="Cluster"
               value={
@@ -156,7 +149,7 @@ export default function FloatingIpOverviewTab() {
             />
             <DetailField
               label="Agent heartbeat"
-              value={fip.agentHeartbeatAt ? formatDateTime(fip.agentHeartbeatAt) : "—"}
+              value={<RelativeTime value={fip.agentHeartbeatAt} />}
             />
             <DetailField
               label="Pool"

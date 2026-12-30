@@ -4,12 +4,13 @@ import {
   ClampedText,
   DetailField,
   DetailSection,
+  RelativeTime,
   ResourceLink,
   ResourceTable,
   StatusBadge,
   Table,
 } from "~/ui";
-import { databasesListPath, formatAge, formatDateTime } from "~/lib/format";
+import { databasesListPath } from "~/lib/format";
 import { DatabaseMetricsPanel } from "~/databases/db-metrics-panel";
 import type { loader as detailLoader } from "./databases.$cluster.$namespace.$name";
 
@@ -60,8 +61,7 @@ export default function DatabaseOverviewTab() {
             }
           />
           <DetailField label="Phase" value={db.phase} />
-          <DetailField label="Age" value={formatAge(db.age)} />
-          <DetailField label="Created" value={formatDateTime(db.age)} />
+          <DetailField label="Age" value={<RelativeTime value={db.age} age />} />
           <DetailField
             label="Cluster"
             value={
@@ -190,7 +190,7 @@ export default function DatabaseOverviewTab() {
               </Table.Td>
               <Table.Td>
                 <Text size="sm" c="dimmed">
-                  {formatDateTime(c.lastTransitionTime)}
+                  <RelativeTime value={c.lastTransitionTime} />
                 </Text>
               </Table.Td>
             </Table.Tr>

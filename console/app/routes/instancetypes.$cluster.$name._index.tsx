@@ -1,12 +1,7 @@
 import { Code, SimpleGrid, Stack, Text } from "@mantine/core";
 import { useRouteLoaderData } from "react-router";
-import { DetailField, DetailSection, ResourceLink } from "~/ui";
-import {
-  formatAge,
-  formatDateTime,
-  instanceTypesListPath,
-  vmsListPath,
-} from "~/lib/format";
+import { DetailField, DetailSection, RelativeTime, ResourceLink } from "~/ui";
+import { instanceTypesListPath, vmsListPath } from "~/lib/format";
 import { instanceTypeClassLabel } from "~/instancetypes/options";
 import type { loader as detailLoader } from "./instancetypes.$cluster.$name";
 
@@ -51,8 +46,7 @@ export default function InstanceTypeOverviewTab() {
           label="common-instancetypes"
           value={it.commonVersion || (it.builtin ? "yes" : "—")}
         />
-        <DetailField label="Age" value={formatAge(it.age)} />
-        <DetailField label="Created" value={formatDateTime(it.age)} />
+        <DetailField label="Age" value={<RelativeTime value={it.age} age />} />
         <DetailField
           label="VMs using type"
           value={

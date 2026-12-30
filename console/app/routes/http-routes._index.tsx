@@ -10,7 +10,6 @@ import {
   Stack,
   Text,
   TextInput,
-  Tooltip,
 } from "@mantine/core";
 import { IconDotsVertical, IconPlus, IconSearch, IconTrash } from "@tabler/icons-react";
 import { useMemo, useState } from "react";
@@ -27,6 +26,7 @@ import {
   ClusterFilter,
   FilterBar,
   PageHeader,
+  RelativeTime,
   ResourceLink,
   ResourceTable,
   Table,
@@ -45,7 +45,6 @@ import {
 } from "~/lib/bulk-action";
 import { actionFailure } from "~/lib/errors";
 import {
-  formatAge,
   httpRouteEditPath,
   httpRouteHostUrl,
   httpRoutePath,
@@ -382,11 +381,9 @@ export default function HttpRoutesPage({ loaderData }: Route.ComponentProps) {
                     </Text>
                   </Table.Td>
                   <Table.Td>
-                    <Tooltip label={route.age || "unknown"}>
-                      <Text size="sm" c="dimmed">
-                        {formatAge(route.age)}
-                      </Text>
-                    </Tooltip>
+                    <Text size="sm" c="dimmed">
+                      <RelativeTime value={route.age} age />
+                    </Text>
                   </Table.Td>
                   <Table.Td>
                     <Menu shadow="md" width={160} position="bottom-end">

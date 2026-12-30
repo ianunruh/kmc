@@ -1,11 +1,4 @@
-import {
-  Links,
-  Meta,
-  Outlet,
-  Scripts,
-  ScrollRestoration,
-  useRouteLoaderData,
-} from "react-router";
+import { Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
 import { ColorSchemeScript, MantineProvider, mantineHtmlProps } from "@mantine/core";
 import { Notifications } from "@mantine/notifications";
 
@@ -15,6 +8,8 @@ import { RouteError } from "~/ui/route-error";
 import { AppChrome } from "./shell/app-chrome";
 import { listClusters } from "./lib/k8s/cluster-health.server";
 import { RefreshProvider } from "./lib/refresh";
+import { readTimeZone } from "./lib/time";
+import { TimeZoneProvider } from "./lib/time-zone";
 import type { ClusterInfo } from "./lib/types";
 import { authMiddleware, getRequestSession } from "./lib/auth/middleware.server";
 import { getAuthMode } from "./lib/auth/mode.server";
@@ -47,37 +42,22 @@ export type RootLoaderData = {
   clusters: ClusterInfo[];
   authMode: AuthMode;
   user: SessionUser | null;
+  timeZone: string;
+  now: number;
 };
 
 export async function loader({ request }: Route.LoaderArgs) {
   const url = new URL(request.url);
   const publicAuth = isPublicPath(url.pathname);
 
-  const session = getRequestSession();
-  const user = session?.user ?? null;
-
-  if (publicAuth) {
-    return {
-      clusters: [] as ClusterInfo[],
-      authMode: getAuthMode(),
-      user,
-    } satisfies RootLoaderData;
-  }
-
-  try {
-    const clusters = await listClusters();
-    return {
-      clusters,
-      authMode: getAuthMode(),
-      user,
-    } satisfies RootLoaderData;
-  } catch {
-    return {
-      clusters: [] as ClusterInfo[],
-      authMode: getAuthMode(),
-      user,
-    } satisfies RootLoaderData;
-  }
+  const clusters = publicAuth ? [] : await listClusters().catch(() => []);
+  return {
+    clusters,
+    authMode: getAuthMode(),
+    user: getRequestSession()?.user ?? null,
+    timeZone: readTimeZone(request.headers.get("cookie")),
+    now: Date.now(),
+  } satisfies RootLoaderData;
 }
 
 export function Layout({ children }: { children: React.ReactNode }) {
@@ -106,19 +86,19 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 }
 
-export default function App() {
-  const data = useRouteLoaderData("root") as RootLoaderData | undefined;
-
+export default function App({ loaderData }: Route.ComponentProps) {
   return (
-    <RefreshProvider>
-      <AppChrome
-        clusters={data?.clusters ?? []}
-        authMode={data?.authMode ?? "kubeconfig"}
-        user={data?.user ?? null}
-      >
-        <Outlet />
-      </AppChrome>
-    </RefreshProvider>
+    <TimeZoneProvider initialTimeZone={loaderData.timeZone} initialNow={loaderData.now}>
+      <RefreshProvider>
+        <AppChrome
+          clusters={loaderData.clusters}
+          authMode={loaderData.authMode}
+          user={loaderData.user}
+        >
+          <Outlet />
+        </AppChrome>
+      </RefreshProvider>
+    </TimeZoneProvider>
   );
 }
 

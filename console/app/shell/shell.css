@@ -91,6 +91,16 @@
   color: var(--kmc-secondary);
   font-weight: 500;
   font-size: 13px;
+  white-space: nowrap;
+}
+
+.kmc-time-zone {
+  flex-shrink: 0;
+  padding-inline: 8px;
+}
+
+.kmc-time-zone .mantine-Button-label {
+  gap: 6px;
 }
 
 .kmc-theme-selector {
@@ -273,7 +283,17 @@
   font: 500 11px var(--mantine-font-family-monospace);
 }
 
-@media (max-width: 62em) {
+@media (max-width: 66em) {
+  .kmc-time-zone {
+    width: 32px;
+    padding: 0;
+  }
+
+  .kmc-time-zone .mantine-Button-label > span,
+  .kmc-time-zone .tabler-icon-chevron-down {
+    display: none;
+  }
+
   .kmc-header-tools {
     gap: 10px;
   }
@@ -331,13 +351,13 @@
   }
 }
 
-@media (max-width: 35em), (min-width: 48em) and (max-width: 50em) {
+@media (max-width: 40em), (min-width: 48em) and (max-width: 50em) {
   .kmc-refresh-switch .mantine-Switch-label {
     display: none;
   }
 }
 
-@media (max-width: 32em) {
+@media (max-width: 37em) {
   .kmc-header .kmc-brand-product,
   .kmc-account .tabler-icon-chevron-down,
   .kmc-account .mantine-Button-section {
@@ -345,13 +365,13 @@
   }
 }
 
-@media (max-width: 28em) {
+@media (max-width: 32em) {
   .kmc-header .kmc-brand span {
     display: none;
   }
 }
 
-@media (max-width: 23em) {
+@media (max-width: 28em) {
   .kmc-brand-area {
     padding-inline-start: 8px;
     gap: 4px;
@@ -369,6 +389,30 @@
 
   .kmc-account .mantine-Button-root {
     padding-inline: 6px;
+  }
+}
+
+@media (max-width: 23.5em) {
+  .kmc-header .kmc-theme-selector .mantine-SegmentedControl-innerLabel > span {
+    width: 24px;
+  }
+
+  .kmc-header-tools {
+    gap: 4px;
+    padding-inline-end: 4px;
+  }
+
+  .kmc-account .mantine-Button-root {
+    width: 32px;
+  }
+
+  .kmc-account .mantine-Button-label {
+    display: none;
+  }
+
+  .kmc-account .mantine-Button-section {
+    display: flex;
+    margin: 0;
   }
 }
 

@@ -5,6 +5,7 @@ import { Link } from "react-router";
 import type { Route } from "./+types/vms.$cluster.$namespace.$name.console";
 import { pageTitle } from "~/lib/brand";
 import { canOpenConsole, vmPath, vmTerminalPath } from "~/lib/format";
+import { RelativeTime } from "~/ui/relative-time";
 import { StatusBadge } from "~/ui/status-badge";
 import { getVm } from "~/vms/vms.server";
 
@@ -108,8 +109,8 @@ export default function VmSerialConsolePage({ loaderData }: Route.ComponentProps
             </Badge>
           </Group>
           <Text size="xs" c="dimmed" mt={4}>
-            {vm.cluster} / {vm.namespace} · age {vm.age} · close tab or navigate away to
-            disconnect
+            {vm.cluster} / {vm.namespace} · age <RelativeTime value={vm.age} age /> ·
+            close tab or navigate away to disconnect
           </Text>
         </div>
         <Group>

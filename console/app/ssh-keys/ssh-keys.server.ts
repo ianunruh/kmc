@@ -115,7 +115,7 @@ function parseKeys(cm: V1ConfigMap | null): SshKey[] {
         id,
         name,
         publicKey,
-        createdAt: createdAt || new Date(0).toISOString(),
+        createdAt,
       });
     }
     return out;

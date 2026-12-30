@@ -24,6 +24,7 @@ import {
   ClusterFilter,
   FilterBar,
   PageHeader,
+  RelativeTime,
   ResourceLink,
   ResourceTable,
   StatusBadge,
@@ -327,7 +328,7 @@ export default function RoutersPage({ loaderData }: Route.ComponentProps) {
                   </Table.Td>
                   <Table.Td>
                     <Text size="sm" c="dimmed">
-                      {r.age}
+                      <RelativeTime value={r.age} age />
                     </Text>
                   </Table.Td>
                   <Table.Td>

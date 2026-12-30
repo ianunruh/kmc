@@ -27,6 +27,7 @@ import {
   ConfirmActionModal,
   DetailField,
   DetailSection,
+  RelativeTime,
   ResourceLink,
   ResourceTable,
   StatusBadge,
@@ -37,8 +38,6 @@ import {
   detailTabPath,
   floatingIpCreatePath,
   floatingIpDetailPath,
-  formatAge,
-  formatDateTime,
   portForwardCreatePath,
   portForwardDetailPath,
   routerPath,
@@ -167,7 +166,7 @@ export default function RouterOverviewTab() {
       <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
         <DetailSection title="Overview">
           <SimpleGrid cols={2} spacing="sm">
-            <DetailField label="Age" value={router.age} />
+            <DetailField label="Age" value={<RelativeTime value={router.age} age />} />
             <DetailField
               label="Policy ConfigMap"
               value={<Code>{router.policyConfigMap}</Code>}
@@ -236,9 +235,7 @@ export default function RouterOverviewTab() {
             />
             <DetailField
               label="Heartbeat"
-              value={
-                router.agentHeartbeatAt ? formatDateTime(router.agentHeartbeatAt) : "—"
-              }
+              value={<RelativeTime value={router.agentHeartbeatAt} />}
             />
           </SimpleGrid>
           {router.agentLastError ? (
@@ -644,15 +641,9 @@ export default function RouterOverviewTab() {
                           )}
                         </Table.Td>
                         <Table.Td>
-                          {peer.checkedAt ? (
-                            <Text size="sm" c="dimmed">
-                              {formatAge(peer.checkedAt)}
-                            </Text>
-                          ) : (
-                            <Text size="sm" c="dimmed">
-                              —
-                            </Text>
-                          )}
+                          <Text size="sm" c="dimmed">
+                            <RelativeTime value={peer.checkedAt} />
+                          </Text>
                         </Table.Td>
                       </Table.Tr>
                     );

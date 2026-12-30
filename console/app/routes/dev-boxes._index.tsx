@@ -27,19 +27,14 @@ import {
   ClusterFilter,
   FilterBar,
   PageHeader,
+  RelativeTime,
   ResourceLink,
   ResourceTable,
   Table,
 } from "~/ui";
 import { notifyActionError, notifyActionSuccess } from "~/lib/action-feedback";
 import { actionFailure } from "~/lib/errors";
-import {
-  devBoxCreatePath,
-  devBoxesListPath,
-  formatAge,
-  vmPath,
-  vmTerminalPath,
-} from "~/lib/format";
+import { devBoxCreatePath, devBoxesListPath, vmPath, vmTerminalPath } from "~/lib/format";
 import { matchesQuery, useListFilters } from "~/lib/use-list-filters";
 import { deleteDevBox, listDevBoxes } from "~/devboxes/devboxes.server";
 import { DEVBOX_TEMPLATES, type DevBoxTemplateId } from "~/devboxes/options";
@@ -295,7 +290,7 @@ export default function DevBoxesPage({ loaderData }: Route.ComponentProps) {
               </Table.Td>
               <Table.Td>
                 <Text size="sm" c="dimmed">
-                  {formatAge(vm.age)}
+                  <RelativeTime value={vm.age} age />
                 </Text>
               </Table.Td>
               <Table.Td>

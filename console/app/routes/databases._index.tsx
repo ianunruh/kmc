@@ -10,7 +10,6 @@ import {
   Stack,
   Text,
   TextInput,
-  Tooltip,
 } from "@mantine/core";
 import {
   IconDotsVertical,
@@ -33,6 +32,7 @@ import {
   ClusterFilter,
   FilterBar,
   PageHeader,
+  RelativeTime,
   ResourceLink,
   ResourceTable,
   Table,
@@ -56,7 +56,6 @@ import {
   databasePath,
   databasesListPath,
   databaseTerminalPath,
-  formatAge,
 } from "~/lib/format";
 import { matchesQuery, useListFilters } from "~/lib/use-list-filters";
 import {
@@ -365,11 +364,9 @@ export default function DatabasesPage({ loaderData }: Route.ComponentProps) {
                     ) : null}
                   </Table.Td>
                   <Table.Td>
-                    <Tooltip label={db.age || "unknown"}>
-                      <Text size="sm" c="dimmed">
-                        {formatAge(db.age)}
-                      </Text>
-                    </Tooltip>
+                    <Text size="sm" c="dimmed">
+                      <RelativeTime value={db.age} age />
+                    </Text>
                   </Table.Td>
                   <Table.Td>
                     <Menu shadow="md" width={180} position="bottom-end">

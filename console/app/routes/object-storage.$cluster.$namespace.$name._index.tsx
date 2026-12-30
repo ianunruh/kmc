@@ -4,10 +4,11 @@ import {
   CopyableValue,
   DetailField,
   DetailSection,
+  RelativeTime,
   ResourceLink,
   StatusBadge,
 } from "~/ui";
-import { formatAge, formatDateTime, objectStorageListPath } from "~/lib/format";
+import { objectStorageListPath } from "~/lib/format";
 import type { loader as detailLoader } from "./object-storage.$cluster.$namespace.$name";
 
 const LAYOUT_ID = "routes/object-storage.$cluster.$namespace.$name";
@@ -35,8 +36,7 @@ export default function ObjectStorageOverviewTab() {
             }
           />
           <DetailField label="Phase" value={bucket.phase} />
-          <DetailField label="Age" value={formatAge(bucket.age)} />
-          <DetailField label="Created" value={formatDateTime(bucket.age)} />
+          <DetailField label="Age" value={<RelativeTime value={bucket.age} age />} />
           <DetailField
             label="Cluster"
             value={

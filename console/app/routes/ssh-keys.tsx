@@ -32,7 +32,6 @@ import {
   runBulkAction,
 } from "~/lib/bulk-action";
 import { actionFailure } from "~/lib/errors";
-import { formatDateTime } from "~/lib/format";
 import type { BulkActionResult } from "~/lib/types";
 import { useFetcherResult } from "~/lib/use-fetcher-result";
 import { useRowSelection } from "~/lib/use-row-selection";
@@ -48,6 +47,7 @@ import {
   ConfirmDeleteModal,
   ConsolePaper,
   PageHeader,
+  RelativeTime,
   ResourceTable,
   Table,
 } from "~/ui";
@@ -292,7 +292,7 @@ export default function SshKeysPage({ loaderData }: Route.ComponentProps) {
                     </Table.Td>
                     <Table.Td>
                       <Text size="sm" c="dimmed">
-                        {formatDateTime(key.createdAt)}
+                        <RelativeTime value={key.createdAt} />
                       </Text>
                     </Table.Td>
                     <Table.Td w={48}>

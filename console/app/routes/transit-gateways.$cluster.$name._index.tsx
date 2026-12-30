@@ -6,17 +6,13 @@ import {
   ConditionsSection,
   DetailField,
   DetailSection,
+  RelativeTime,
   ResourceLink,
   ResourceTable,
   StatusBadge,
   Table,
 } from "~/ui";
-import {
-  formatAge,
-  formatDateTime,
-  routerPath,
-  transitGatewaysListPath,
-} from "~/lib/format";
+import { routerPath, transitGatewaysListPath } from "~/lib/format";
 
 const LAYOUT_ID = "routes/transit-gateways.$cluster.$name";
 
@@ -107,8 +103,7 @@ export default function TransitGatewayOverviewTab() {
               </Text>
             }
           />
-          <DetailField label="Age" value={formatAge(tgw.age)} />
-          <DetailField label="Created" value={formatDateTime(tgw.age)} />
+          <DetailField label="Age" value={<RelativeTime value={tgw.age} age />} />
           <DetailField
             label="Cluster"
             value={

@@ -5,14 +5,13 @@ import {
   CopyableValue,
   DetailField,
   DetailSection,
+  RelativeTime,
   ResourceLink,
   ResourceTable,
   StatusBadge,
   Table,
 } from "~/ui";
 import {
-  formatAge,
-  formatDateTime,
   httpRouteHostUrl,
   httpRoutesListPath,
   loadBalancerPath,
@@ -40,8 +39,7 @@ export default function HttpRouteOverviewTab() {
       <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
         <DetailSection title="Overview">
           <SimpleGrid cols={2} spacing="sm">
-            <DetailField label="Age" value={formatAge(route.age)} />
-            <DetailField label="Created" value={formatDateTime(route.age)} />
+            <DetailField label="Age" value={<RelativeTime value={route.age} age />} />
             <DetailField
               label="Cluster"
               value={

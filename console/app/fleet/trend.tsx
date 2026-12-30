@@ -1,4 +1,5 @@
 import { useId, useState, type ReactNode } from "react";
+import { useTimeZone } from "~/lib/time-zone";
 import { Panel, fmt, type Scope } from "./ui";
 import {
   windows,
@@ -223,6 +224,7 @@ export function TrendPanel({
   footer?: ReactNode;
 }) {
   const { range, end } = scope;
+  const { formats } = useTimeZone();
   const { step } = windows[range];
   const last = Math.max(1, ...lines.map((l) => l.a.length - 1));
   const index = Math.min(last, cursor ?? last);
@@ -236,8 +238,12 @@ export function TrendPanel({
     scale.low = Math.floor(scale.low);
     scale.high = scale.low + 4 * Math.ceil((scale.high - scale.low) / 4);
   }
-  const time = (i: number) => new Date((end + (i - last) * step) * 1000).toISOString();
-  const timestamp = <time>{time(index).slice(5, 16).replace("T", " ")} UTC</time>;
+  const time = (i: number) => (end + (i - last) * step) * 1000;
+  const sample = new Date(time(index));
+  const timestamp = (
+    <time dateTime={sample.toISOString()}>{formats.sample.format(sample)}</time>
+  );
+  const tick = range === "7d" ? formats.date : formats.clock;
   const reading = lines
     .map((l) => l.name + " " + fmt(l.a[index] ?? null, precision) + " " + unit)
     .join(", ");
@@ -325,7 +331,7 @@ export function TrendPanel({
             </div>
             <input
               aria-label={"Inspect " + title + " sample"}
-              aria-valuetext={reading + " at " + time(index)}
+              aria-valuetext={reading + " at " + formats.absolute.format(sample)}
               type="range"
               min={0}
               max={last}
@@ -342,11 +348,7 @@ export function TrendPanel({
             />
             <div className="fl-dates">
               {[0, 1, 2, 3, 4].map((i) => (
-                <span key={i}>
-                  {range === "7d"
-                    ? time((i * last) / 4).slice(5, 10)
-                    : time((i * last) / 4).slice(11, 16)}
-                </span>
+                <span key={i}>{tick.format(time((i * last) / 4))}</span>
               ))}
             </div>
           </div>

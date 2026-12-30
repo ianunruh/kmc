@@ -4,12 +4,13 @@ import {
   ClampedText,
   DetailField,
   DetailSection,
+  RelativeTime,
   ResourceLink,
   ResourceTable,
   Table,
 } from "~/ui";
 import { StatusBadge } from "~/ui/status-badge";
-import { dataVolumesListPath, formatAge, formatDateTime, vmPath } from "~/lib/format";
+import { dataVolumesListPath, vmPath } from "~/lib/format";
 import type { loader as detailLoader } from "./datavolumes.$cluster.$namespace.$name";
 
 const LAYOUT_ID = "routes/datavolumes.$cluster.$namespace.$name";
@@ -38,8 +39,7 @@ export default function DataVolumeOverviewTab() {
               }
             />
             <DetailField label="Progress" value={dv.progress} />
-            <DetailField label="Age" value={formatAge(dv.age)} />
-            <DetailField label="Created" value={formatDateTime(dv.age)} />
+            <DetailField label="Age" value={<RelativeTime value={dv.age} age />} />
             <DetailField
               label="Cluster"
               value={
@@ -163,7 +163,7 @@ export default function DataVolumeOverviewTab() {
               </Table.Td>
               <Table.Td>
                 <Text size="sm" c="dimmed">
-                  {formatDateTime(c.lastTransitionTime)}
+                  <RelativeTime value={c.lastTransitionTime} />
                 </Text>
               </Table.Td>
             </Table.Tr>

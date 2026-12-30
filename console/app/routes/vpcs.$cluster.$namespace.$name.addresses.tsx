@@ -5,12 +5,13 @@ import type { loader as detailLoader } from "./vpcs.$cluster.$namespace.$name";
 import {
   CopyableValue,
   DetailSection,
+  RelativeTime,
   ResourceLink,
   ResourceTable,
   StatusBadge,
   Table,
 } from "~/ui";
-import { formatAge, routerPath, vmPath } from "~/lib/format";
+import { routerPath, vmPath } from "~/lib/format";
 import type { VpcIpAddress } from "~/lib/types";
 import { listVpcIpAddresses } from "~/vpcs/vpcs.server";
 
@@ -126,7 +127,7 @@ export default function VpcAddressesTab({ loaderData }: Route.ComponentProps) {
                 </Table.Td>
                 <Table.Td>
                   <Text size="sm" c="dimmed">
-                    {formatAge(ip.age)}
+                    <RelativeTime value={ip.age} age />
                   </Text>
                 </Table.Td>
               </Table.Tr>

@@ -7,11 +7,11 @@ import {
   DetailField,
   DetailSection,
   FilterBar,
+  RelativeTime,
   ResourceTable,
   StatusBadge,
   Table,
 } from "~/ui";
-import { formatAge } from "~/lib/format";
 import { matchesQuery, useListFilters } from "~/lib/use-list-filters";
 import { listWorkloadWorkloads } from "~/clusters/workload.server";
 import type { WorkloadClusterConnectError, WorkloadKind } from "~/lib/types";
@@ -207,7 +207,7 @@ export default function ClusterWorkloadsTab({ loaderData }: Route.ComponentProps
               </Table.Td>
               <Table.Td>
                 <Text size="sm" c="dimmed">
-                  {formatAge(w.age)}
+                  <RelativeTime value={w.age} age />
                 </Text>
               </Table.Td>
             </Table.Tr>
@@ -250,7 +250,7 @@ export default function ClusterWorkloadsTab({ loaderData }: Route.ComponentProps
                 </Table.Td>
                 <Table.Td>
                   <Text size="sm" c="dimmed">
-                    {formatAge(p.age)}
+                    <RelativeTime value={p.age} age />
                   </Text>
                 </Table.Td>
               </Table.Tr>

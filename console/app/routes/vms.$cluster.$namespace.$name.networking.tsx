@@ -26,6 +26,7 @@ import {
   CopyButton,
   CopyableValue,
   DetailSection,
+  RelativeTime,
   ResourceLink,
 } from "~/ui";
 import { StatusBadge } from "~/ui/status-badge";
@@ -35,7 +36,6 @@ import {
   floatingIpCreatePath,
   floatingIpDetailPath,
   floatingIpsListPath,
-  formatAge,
   httpRouteCreatePath,
   httpRouteHostUrl,
   httpRoutePath,
@@ -904,7 +904,7 @@ function PodExposureSections({
                     </Table.Td>
                     <Table.Td>
                       <Text size="sm" c="dimmed">
-                        {formatAge(route.age)}
+                        <RelativeTime value={route.age} age />
                       </Text>
                     </Table.Td>
                     <Table.Td>
@@ -1022,7 +1022,7 @@ function PodExposureSections({
                     </Table.Td>
                     <Table.Td>
                       <Text size="sm" c="dimmed">
-                        {formatAge(lb.age)}
+                        <RelativeTime value={lb.age} age />
                       </Text>
                     </Table.Td>
                     <Table.Td>

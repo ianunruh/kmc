@@ -9,7 +9,6 @@ import {
   Stack,
   Text,
   TextInput,
-  Tooltip,
 } from "@mantine/core";
 import {
   IconDotsVertical,
@@ -31,6 +30,7 @@ import {
   ClusterFilter,
   FilterBar,
   PageHeader,
+  RelativeTime,
   ResourceLink,
   ResourceTable,
   Table,
@@ -48,7 +48,7 @@ import {
   runBulkAction,
 } from "~/lib/bulk-action";
 import { actionFailure } from "~/lib/errors";
-import { formatAge, vpcEditPath, vpcPath, vpcsListPath } from "~/lib/format";
+import { vpcEditPath, vpcPath, vpcsListPath } from "~/lib/format";
 import { matchesQuery, useListFilters } from "~/lib/use-list-filters";
 import { deleteVpc, listVpcs } from "~/vpcs/vpcs.server";
 import { useRefresh } from "~/lib/refresh";
@@ -321,11 +321,9 @@ export default function VpcsPage({ loaderData }: Route.ComponentProps) {
                     </Text>
                   </Table.Td>
                   <Table.Td>
-                    <Tooltip label={vpc.age || "unknown"}>
-                      <Text size="sm" c="dimmed">
-                        {formatAge(vpc.age)}
-                      </Text>
-                    </Tooltip>
+                    <Text size="sm" c="dimmed">
+                      <RelativeTime value={vpc.age} age />
+                    </Text>
                   </Table.Td>
                   <Table.Td>
                     <Menu shadow="md" width={160} position="bottom-end">

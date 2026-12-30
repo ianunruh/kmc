@@ -31,6 +31,7 @@ import {
   ClusterFilter,
   FilterBar,
   PageHeader,
+  RelativeTime,
   ResourceLink,
   ResourceTable,
   Table,
@@ -49,7 +50,6 @@ import {
 } from "~/lib/bulk-action";
 import { actionFailure } from "~/lib/errors";
 import {
-  formatAge,
   instanceTypeEditPath,
   instanceTypePath,
   instanceTypesListPath,
@@ -360,11 +360,9 @@ export default function InstanceTypesPage({ loaderData }: Route.ComponentProps) 
                     </ResourceLink>
                   </Table.Td>
                   <Table.Td>
-                    <Tooltip label={it.age || "unknown"}>
-                      <Text size="sm" c="dimmed">
-                        {formatAge(it.age)}
-                      </Text>
-                    </Tooltip>
+                    <Text size="sm" c="dimmed">
+                      <RelativeTime value={it.age} age />
+                    </Text>
                   </Table.Td>
                   <Table.Td>
                     {it.builtin ? (

@@ -1,33 +1,6 @@
 import type { VmSummary } from "~/lib/types";
 import { withSearch } from "./search-params";
 
-/** Accept ISO strings or Date (core/v1 client-node + turbo-stream). */
-function parseTimestamp(value: string | Date | undefined | null): Date | null {
-  if (value == null || value === "") return null;
-  const d = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(d.getTime()) ? null : d;
-}
-
-export function formatAge(iso: string | Date): string {
-  const d = parseTimestamp(iso);
-  if (!d) return iso instanceof Date ? "—" : iso || "—";
-  const seconds = Math.floor((Date.now() - d.getTime()) / 1000);
-  if (seconds < 60) return `${seconds}s`;
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 48) return `${hours}h`;
-  const days = Math.floor(hours / 24);
-  if (days < 365) return `${days}d`;
-  return `${Math.floor(days / 365)}y`;
-}
-
-export function formatDateTime(iso?: string | Date): string {
-  const d = parseTimestamp(iso);
-  if (!d) return "—";
-  return d.toLocaleString();
-}
-
 /** Always `cpu / memory` (em dash when a side is unknown). */
 export function sizeLabel(vm: Pick<VmSummary, "cpu" | "memory">): string {
   return `${vm.cpu ?? "—"} / ${vm.memory ?? "—"}`;

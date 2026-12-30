@@ -1,4 +1,4 @@
-import { Alert, Select, Stack, Text, TextInput, Tooltip } from "@mantine/core";
+import { Alert, Select, Stack, Text, TextInput } from "@mantine/core";
 import { IconSearch } from "@tabler/icons-react";
 import { useMemo } from "react";
 import type { Route } from "./+types/clusters._index";
@@ -9,16 +9,12 @@ import {
   ClusterFilter,
   FilterBar,
   PageHeader,
+  RelativeTime,
   ResourceLink,
   ResourceTable,
   Table,
 } from "~/ui";
-import {
-  formatAge,
-  formatReplicaCounts,
-  kubeClusterPath,
-  kubeClustersListPath,
-} from "~/lib/format";
+import { formatReplicaCounts, kubeClusterPath, kubeClustersListPath } from "~/lib/format";
 import { matchesQuery, useListFilters } from "~/lib/use-list-filters";
 import { listKubeClusters } from "~/clusters/clusters.server";
 import { resourceListLoader } from "~/lib/resource-list.server";
@@ -166,11 +162,9 @@ export default function ClustersPage({ loaderData }: Route.ComponentProps) {
                 </ResourceLink>
               </Table.Td>
               <Table.Td>
-                <Tooltip label={c.age || "unknown"}>
-                  <Text size="sm" c="dimmed">
-                    {formatAge(c.age)}
-                  </Text>
-                </Tooltip>
+                <Text size="sm" c="dimmed">
+                  <RelativeTime value={c.age} age />
+                </Text>
               </Table.Td>
             </Table.Tr>
           ))}

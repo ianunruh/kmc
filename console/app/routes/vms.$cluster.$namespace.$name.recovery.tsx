@@ -20,11 +20,11 @@ import { useEffect, useState } from "react";
 import { Link, useFetcher, useRevalidator } from "react-router";
 import type { Route } from "./+types/vms.$cluster.$namespace.$name.recovery";
 import { isEdgeOidc, isImpersonateMode } from "~/lib/auth/mode.server";
-import { canOpenConsole, formatAge, vmConsolePath } from "~/lib/format";
+import { canOpenConsole, vmConsolePath } from "~/lib/format";
 import { loadSshAccess } from "~/launch/launch.server";
 import { GithubSignIn, SshAccess, useLaunchKey } from "~/launch/ssh-access";
 import "~/launch/launch.css";
-import { ConfirmActionModal, DetailSection } from "~/ui";
+import { ConfirmActionModal, DetailSection, RelativeTime } from "~/ui";
 import { getConsoleSshUser } from "~/vms/console-ssh-key.server";
 import {
   INTERRUPTED_AFTER_MS,
@@ -271,7 +271,7 @@ function RecoveryPanel({
         >
           <Stack gap="xs">
             <Text size="sm" suppressHydrationWarning>
-              Last recovery started {formatAge(new Date(state.started))} ago.
+              Last recovery started <RelativeTime value={state.started} />.
               {booting && " Waiting for the VM to start."}
             </Text>
             {state.action === "reset-root" &&

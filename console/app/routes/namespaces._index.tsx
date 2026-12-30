@@ -8,7 +8,6 @@ import {
   Stack,
   Text,
   TextInput,
-  Tooltip,
 } from "@mantine/core";
 import { IconDotsVertical, IconPlus, IconSearch, IconTrash } from "@tabler/icons-react";
 import { useMemo, useState } from "react";
@@ -24,6 +23,7 @@ import {
   ClusterFilter,
   FilterBar,
   PageHeader,
+  RelativeTime,
   ResourceLink,
   ResourceTable,
   Table,
@@ -41,13 +41,7 @@ import {
   runBulkAction,
 } from "~/lib/bulk-action";
 import { actionFailure } from "~/lib/errors";
-import {
-  formatAge,
-  formatDateTime,
-  namespacePath,
-  namespacesListPath,
-  vmsListPath,
-} from "~/lib/format";
+import { namespacePath, namespacesListPath, vmsListPath } from "~/lib/format";
 import { matchesQuery, useListFilters } from "~/lib/use-list-filters";
 import { deleteNamespace, listNamespaces } from "~/namespaces/namespaces.server";
 import { useRefresh } from "~/lib/refresh";
@@ -260,11 +254,9 @@ export default function NamespacesPage({ loaderData }: Route.ComponentProps) {
                     </ResourceLink>
                   </Table.Td>
                   <Table.Td>
-                    <Tooltip label={ns.age ? formatDateTime(ns.age) : "unknown"}>
-                      <Text size="sm" c="dimmed">
-                        {formatAge(ns.age)}
-                      </Text>
-                    </Tooltip>
+                    <Text size="sm" c="dimmed">
+                      <RelativeTime value={ns.age} age />
+                    </Text>
                   </Table.Td>
                   <Table.Td>
                     <Menu shadow="md" width={180} position="bottom-end">

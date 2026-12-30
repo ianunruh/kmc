@@ -32,6 +32,7 @@ import {
   ClusterFilter,
   FilterBar,
   PageHeader,
+  RelativeTime,
   ResourceLink,
   ResourceTable,
   Table,
@@ -49,12 +50,7 @@ import {
   runBulkAction,
 } from "~/lib/bulk-action";
 import { actionFailure } from "~/lib/errors";
-import {
-  formatAge,
-  imagePath,
-  imagesListPath,
-  vmCreateFromImagePath,
-} from "~/lib/format";
+import { imagePath, imagesListPath, vmCreateFromImagePath } from "~/lib/format";
 import { matchesQuery, useListFilters } from "~/lib/use-list-filters";
 import { deleteImage, listImages } from "~/images/images.server";
 import { useRefresh } from "~/lib/refresh";
@@ -320,7 +316,7 @@ export default function ImagesPage({ loaderData }: Route.ComponentProps) {
                   </Table.Td>
                   <Table.Td>
                     <Text size="sm" c="dimmed">
-                      {formatAge(img.age)}
+                      <RelativeTime value={img.age} age />
                     </Text>
                   </Table.Td>
                   <Table.Td w={48}>

@@ -54,7 +54,7 @@ import {
   getVlanPool,
   listVlanPools,
 } from "~/lib/ipam/vlan-pools.server";
-import { DNS1123_LABEL, formatAge } from "~/lib/format";
+import { DNS1123_LABEL } from "~/lib/format";
 import { listClusters } from "~/lib/k8s/cluster-health.server";
 import {
   createNamespacedCustomObject,
@@ -233,7 +233,7 @@ function routerSummaryFromCr(cluster: ClusterId, cr: RouterCr): RouterSummary {
     hasBGP: Boolean(cr.spec?.bgp?.asn),
     agentStatus: agentStatusFromRouter(cr),
     agentHeartbeatAt: cr.status?.agent?.heartbeatAt,
-    age: cr.metadata?.creationTimestamp ? formatAge(cr.metadata.creationTimestamp) : "—",
+    age: cr.metadata?.creationTimestamp ?? "",
   };
 }
 
@@ -532,7 +532,7 @@ export async function getVpc(
           hasExternal: false,
           hasTailscale: false,
           hasBGP: false,
-          age: "—",
+          age: "",
         };
       }
     } catch {
@@ -546,7 +546,7 @@ export async function getVpc(
         hasExternal: false,
         hasTailscale: false,
         hasBGP: false,
-        age: "—",
+        age: "",
       };
     }
   }

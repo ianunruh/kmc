@@ -4,12 +4,13 @@ import type { loader as detailLoader } from "./clusters.$cluster.$namespace.$nam
 import {
   ClampedText,
   DetailSection,
+  RelativeTime,
   ResourceLink,
   ResourceTable,
   StatusBadge,
   Table,
 } from "~/ui";
-import { formatAge, vmPath } from "~/lib/format";
+import { vmPath } from "~/lib/format";
 
 const LAYOUT_ID = "routes/clusters.$cluster.$namespace.$name";
 
@@ -98,7 +99,7 @@ export default function ClusterMachinesTab() {
             </Table.Td>
             <Table.Td>
               <Text size="sm" c="dimmed">
-                {formatAge(m.age)}
+                <RelativeTime value={m.age} age />
               </Text>
             </Table.Td>
             <Table.Td>

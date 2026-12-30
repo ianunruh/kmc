@@ -50,6 +50,7 @@ import { Brand } from "./brand";
 import { ClusterHealth } from "./cluster-health";
 import { RefreshControl } from "./refresh-control";
 import { ThemeSelector } from "./theme-selector";
+import { TimeZoneControl } from "./time-zone-control";
 import { PerformanceFooter } from "~/performance/performance-footer";
 import { TopLoadingBar } from "./top-loading-bar";
 
@@ -299,6 +300,7 @@ export function AppChrome({
               <ClusterHealth clusters={clusters} />
             </Box>
             <RefreshControl />
+            <TimeZoneControl />
             <ThemeSelector />
             <Group className="kmc-account" gap="sm" wrap="nowrap">
               {authMode === "kubeconfig" && (
@@ -349,6 +351,7 @@ export function AppChrome({
                 <Button
                   component={Link}
                   to="/login"
+                  aria-label="Sign in"
                   size="xs"
                   h={32}
                   variant="default"

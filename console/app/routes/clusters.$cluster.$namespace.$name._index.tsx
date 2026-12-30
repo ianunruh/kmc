@@ -5,18 +5,13 @@ import {
   ConditionsSection,
   DetailField,
   DetailSection,
+  RelativeTime,
   ResourceLink,
   ResourceTable,
   StatusBadge,
   Table,
 } from "~/ui";
-import {
-  formatAge,
-  formatDateTime,
-  formatReplicaCounts,
-  kubeClustersListPath,
-  vpcPath,
-} from "~/lib/format";
+import { formatReplicaCounts, kubeClustersListPath, vpcPath } from "~/lib/format";
 
 const LAYOUT_ID = "routes/clusters.$cluster.$namespace.$name";
 
@@ -62,8 +57,10 @@ export default function ClusterOverviewTab() {
                 kubeCluster.clusterClass ? <Code>{kubeCluster.clusterClass}</Code> : "—"
               }
             />
-            <DetailField label="Age" value={formatAge(kubeCluster.age)} />
-            <DetailField label="Created" value={formatDateTime(kubeCluster.age)} />
+            <DetailField
+              label="Age"
+              value={<RelativeTime value={kubeCluster.age} age />}
+            />
             <DetailField
               label="Cluster"
               value={
@@ -272,7 +269,7 @@ export default function ClusterOverviewTab() {
                 </Table.Td>
                 <Table.Td>
                   <Text size="sm" c="dimmed">
-                    {formatAge(md.age)}
+                    <RelativeTime value={md.age} age />
                   </Text>
                 </Table.Td>
               </Table.Tr>

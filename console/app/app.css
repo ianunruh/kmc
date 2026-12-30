@@ -24,6 +24,14 @@ a {
   outline-color: var(--kmc-accent);
 }
 
+.kmc-relative-time {
+  cursor: help;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  text-decoration: underline dotted var(--kmc-control-border);
+  text-underline-offset: 3px;
+}
+
 /* Match resource rows without enlarging inline values in smaller captions. */
 code,
 pre,

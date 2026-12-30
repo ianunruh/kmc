@@ -26,17 +26,13 @@ import {
   ConfirmDeleteModal,
   DetailField,
   DetailSection,
+  RelativeTime,
   ResourceLink,
 } from "~/ui";
 import { StatusBadge } from "~/ui/status-badge";
 import { notifyActionError, notifyActionSuccess } from "~/lib/action-feedback";
 import { actionFailure } from "~/lib/errors";
-import {
-  canRestoreVmSnapshot,
-  formatAge,
-  formatBytes,
-  formatDateTime,
-} from "~/lib/format";
+import { canRestoreVmSnapshot, formatBytes } from "~/lib/format";
 import { KMC_MAX_EXTRA_DISKS } from "~/lib/k8s/constants";
 import type {
   ClusterCatalog,
@@ -691,13 +687,11 @@ export default function VmStorageTab({ loaderData }: Route.ComponentProps) {
             <Group gap="lg" wrap="wrap">
               <DetailField
                 label="Last run"
-                value={schedule.lastRunAt ? formatDateTime(schedule.lastRunAt) : "—"}
+                value={<RelativeTime value={schedule.lastRunAt} />}
               />
               <DetailField
                 label="Last success"
-                value={
-                  schedule.lastSuccessAt ? formatDateTime(schedule.lastSuccessAt) : "—"
-                }
+                value={<RelativeTime value={schedule.lastSuccessAt} />}
               />
               <DetailField
                 label="Latest snapshot"
@@ -845,7 +839,7 @@ export default function VmStorageTab({ loaderData }: Route.ComponentProps) {
                     </Table.Td>
                     <Table.Td>
                       <Text size="sm" c="dimmed">
-                        {formatAge(snap.age)}
+                        <RelativeTime value={snap.age} age />
                       </Text>
                     </Table.Td>
                     <Table.Td>

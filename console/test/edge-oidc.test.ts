@@ -432,7 +432,12 @@ void test("logout cancels pending upgrades, rejects replay and clears session-bo
   assert.ok(await getSession(other));
   assert.match(await response.text(), /fetch\("\/logout"/);
   const cleared = response.headers.getSetCookie();
-  for (const name of ["kmc_devbox_github", "kmc_session", "__Host-kmc_recovery"])
+  for (const name of [
+    "kmc_devbox_github",
+    "kmc_session",
+    "kmc_timezone",
+    "__Host-kmc_recovery",
+  ])
     assert.ok(cleared.some((c) => c.startsWith(name + "=") && c.includes("Max-Age=0")));
 });
 

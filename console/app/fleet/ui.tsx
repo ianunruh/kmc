@@ -23,8 +23,6 @@ export const count = (c: Cluster, source: string, key: string) =>
   c.sources[source] === "ok" ? (c.counts[key] ?? 0) : null;
 export const pair = (a: Reading, b: Reading) =>
   a == null || b == null ? "—" : a + " / " + b;
-export const timestamp = (s: number) =>
-  new Date(s * 1000).toISOString().slice(11, 16) + " UTC";
 export function Panel({
   title,
   actions,

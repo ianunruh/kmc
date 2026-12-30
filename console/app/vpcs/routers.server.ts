@@ -16,7 +16,7 @@ import type {
 import { assertVmNamespaceAllowed } from "~/lib/k8s/catalog.server";
 import { getConfiguredContexts } from "~/lib/k8s/clients.server";
 import { toResourceYaml } from "~/lib/k8s/yaml.server";
-import { DNS1123_LABEL, formatAge } from "~/lib/format";
+import { DNS1123_LABEL } from "~/lib/format";
 import {
   KMC_LABEL_ROUTER,
   KMC_LABEL_VPC,
@@ -158,7 +158,7 @@ function mapRouterSummary(
     hasBGP: Boolean(cr.spec?.bgp?.asn),
     agentStatus: agentStatusFromRouter(cr),
     agentHeartbeatAt: cr.status?.agent?.heartbeatAt,
-    age: cr.metadata?.creationTimestamp ? formatAge(cr.metadata.creationTimestamp) : "—",
+    age: cr.metadata?.creationTimestamp ?? "",
   };
 }
 

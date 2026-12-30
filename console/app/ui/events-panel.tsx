@@ -1,7 +1,7 @@
 import { Badge, Text } from "@mantine/core";
 import type { CSSProperties } from "react";
 import type { ResourceEvent } from "~/lib/types";
-import { formatAge } from "~/lib/format";
+import { RelativeTime } from "./relative-time";
 import { ClampedText } from "./clamped-text";
 import { DetailSection } from "./detail-section";
 import { ResourceTable, Table } from "./resource-table";
@@ -44,8 +44,8 @@ export function EventsPanel({
               </Table.Td>
             )}
             <Table.Td style={fitCell}>
-              <Text size="sm" c="dimmed" title={ev.lastTimestamp}>
-                {formatAge(ev.lastTimestamp ?? ev.firstTimestamp ?? "")}
+              <Text size="sm" c="dimmed">
+                <RelativeTime value={ev.lastTimestamp ?? ev.firstTimestamp} age />
               </Text>
             </Table.Td>
             <Table.Td style={fitCell}>

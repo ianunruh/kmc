@@ -2,7 +2,7 @@ import { Badge, Text } from "@mantine/core";
 import { ClampedText } from "./clamped-text";
 import { DetailSection } from "./detail-section";
 import { ResourceTable, Table } from "./resource-table";
-import { formatDateTime } from "~/lib/format";
+import { RelativeTime } from "./relative-time";
 import type { VmCondition } from "~/lib/types";
 
 /**
@@ -45,7 +45,7 @@ export function ConditionsSection({
             </Table.Td>
             <Table.Td>
               <Text size="sm" c="dimmed">
-                {formatDateTime(c.lastTransitionTime)}
+                <RelativeTime value={c.lastTransitionTime} />
               </Text>
             </Table.Td>
           </Table.Tr>

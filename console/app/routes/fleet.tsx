@@ -31,7 +31,8 @@ import { Overview, Health } from "~/fleet/overview";
 import { Compute, Storage, Network, Ownership } from "~/fleet/resources";
 import { WAN } from "~/fleet/wan";
 import { Backbone } from "~/fleet/backbone";
-import { Segment, timestamp, type Scope } from "~/fleet/ui";
+import { Segment, type Scope } from "~/fleet/ui";
+import { RelativeTime } from "~/ui/relative-time";
 import { patchSearchParams } from "~/lib/search-params";
 import "~/fleet/fleet.css";
 
@@ -86,7 +87,12 @@ function SourceDetails({ cluster: c }: { cluster: Cluster }) {
     <div>
       <b>{c.id}</b>
       {c.pending && " · Loading " + c.pending + "…"}
-      {c.observed > 0 && <> · Inventory check {timestamp(c.observed)}</>}
+      {c.observed > 0 && (
+        <>
+          {" "}
+          · Inventory check <RelativeTime value={c.observed * 1000} />
+        </>
+      )}
       {c.stale && " · Stale"}
       {Object.entries(c.sources)
         .filter(([, s]) => s !== "ok")
@@ -115,9 +121,11 @@ function SourceDetails({ cluster: c }: { cluster: Cluster }) {
                   <span>{k}</span>
                   <small>
                     {t.cached ? "Cached · " : ""}
-                    {t.observed && t.observed !== c.observed
-                      ? timestamp(t.observed) + " · "
-                      : ""}
+                    {t.observed && t.observed !== c.observed ? (
+                      <>
+                        <RelativeTime value={t.observed * 1000} /> ·{" "}
+                      </>
+                    ) : null}
                     {t.bytes ? Math.ceil(t.bytes / 1000) + " kB · " : ""}
                     {t.ms} ms
                   </small>
@@ -255,7 +263,15 @@ export default function Fleet({ loaderData }: Route.ComponentProps) {
       <header className="fl-title">
         <h2>Fleet overview</h2>
         <div className="fl-inline">
-          <small>{busy ? "Updating…" : timestamp(end)}</small>
+          <small>
+            {busy ? (
+              "Updating…"
+            ) : (
+              <>
+                As of <RelativeTime value={end * 1000} />
+              </>
+            )}
+          </small>
           <select
             aria-label="Cluster scope"
             value={cluster}

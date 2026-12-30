@@ -47,7 +47,6 @@ import {
   canStart,
   canStop,
   canUnpause,
-  formatAge,
   instanceTypePath,
   sizeLabel,
   vmConsolePath,
@@ -66,6 +65,7 @@ import {
   ConfirmBulkDeleteModal,
   ConfirmDeleteModal,
   EmptyResources,
+  RelativeTime,
   ResourceLink,
 } from "~/ui";
 import { StatusBadge } from "~/ui/status-badge";
@@ -515,11 +515,9 @@ export function VmTable({ vms }: { vms: VmSummary[] }) {
                       </Stack>
                     </Table.Td>
                     <Table.Td data-label="Age">
-                      <Tooltip label={vm.age || "unknown"}>
-                        <Text size="sm" c="dimmed">
-                          {formatAge(vm.age)}
-                        </Text>
-                      </Tooltip>
+                      <Text size="sm" c="dimmed">
+                        <RelativeTime value={vm.age} age />
+                      </Text>
                     </Table.Td>
                     <Table.Td className="kmc-vm-actions">
                       <Menu shadow="md" width={190} position="bottom-end">

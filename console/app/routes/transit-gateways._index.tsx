@@ -1,4 +1,4 @@
-import { Alert, Select, Stack, Text, TextInput, Tooltip } from "@mantine/core";
+import { Alert, Select, Stack, Text, TextInput } from "@mantine/core";
 import { IconSearch } from "@tabler/icons-react";
 import { useMemo } from "react";
 import type { Route } from "./+types/transit-gateways._index";
@@ -9,11 +9,12 @@ import {
   ClusterFilter,
   FilterBar,
   PageHeader,
+  RelativeTime,
   ResourceLink,
   ResourceTable,
   Table,
 } from "~/ui";
-import { formatAge, transitGatewayPath, transitGatewaysListPath } from "~/lib/format";
+import { transitGatewayPath, transitGatewaysListPath } from "~/lib/format";
 import { matchesQuery, useListFilters } from "~/lib/use-list-filters";
 import { listTransitGateways } from "~/transitgateways/transitgateways.server";
 import { resourceListLoader } from "~/lib/resource-list.server";
@@ -157,11 +158,9 @@ export default function TransitGatewaysPage({ loaderData }: Route.ComponentProps
                 </ResourceLink>
               </Table.Td>
               <Table.Td>
-                <Tooltip label={t.age || "unknown"}>
-                  <Text size="sm" c="dimmed">
-                    {formatAge(t.age)}
-                  </Text>
-                </Tooltip>
+                <Text size="sm" c="dimmed">
+                  <RelativeTime value={t.age} age />
+                </Text>
               </Table.Td>
             </Table.Tr>
           ))}

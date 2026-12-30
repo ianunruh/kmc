@@ -24,6 +24,7 @@ import {
   ConfirmActionModal,
   DetailField,
   DetailSection,
+  RelativeTime,
   ResourceLink,
   ResourceTable,
   StatusBadge,
@@ -34,8 +35,6 @@ import {
   floatingIpDetailPath,
   floatingIpsListPath,
   detailTabPath,
-  formatAge,
-  formatDateTime,
   portForwardCreatePath,
   portForwardDetailPath,
   portForwardsListPath,
@@ -122,8 +121,7 @@ export default function VpcOverviewTab() {
       <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
         <DetailSection title="Overview">
           <SimpleGrid cols={2} spacing="sm">
-            <DetailField label="Age" value={formatAge(vpc.age)} />
-            <DetailField label="Created" value={formatDateTime(vpc.age)} />
+            <DetailField label="Age" value={<RelativeTime value={vpc.age} age />} />
             <DetailField
               label="Cluster"
               value={

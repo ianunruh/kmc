@@ -4,7 +4,7 @@ import { pageTitle } from "~/lib/brand";
 import { toActor } from "~/lib/auth/actor.server";
 import { getRequestSession } from "~/lib/auth/middleware.server";
 import { getAuthMode, isEdgeOidc } from "~/lib/auth/mode.server";
-import { ConsolePaper, PageHeader } from "~/ui";
+import { ConsolePaper, PageHeader, RelativeTime } from "~/ui";
 
 export function meta(_args: Route.MetaArgs) {
   return [{ title: pageTitle("Identity") }];
@@ -122,7 +122,7 @@ export default function MePage({ loaderData }: Route.ComponentProps) {
                     <Table.Tr>
                       <Table.Td>Expires</Table.Td>
                       <Table.Td>
-                        <Code>{new Date(session.exp * 1000).toISOString()}</Code>
+                        <RelativeTime value={session.exp * 1000} />
                       </Table.Td>
                     </Table.Tr>
                   </Table.Tbody>

@@ -10,7 +10,6 @@ import {
   Stack,
   Text,
   TextInput,
-  Tooltip,
 } from "@mantine/core";
 import {
   IconDotsVertical,
@@ -34,6 +33,7 @@ import {
   ClusterFilter,
   FilterBar,
   PageHeader,
+  RelativeTime,
   ResourceLink,
   ResourceTable,
   Table,
@@ -51,7 +51,7 @@ import {
   runBulkAction,
 } from "~/lib/bulk-action";
 import { actionFailure } from "~/lib/errors";
-import { dataVolumePath, dataVolumesListPath, formatAge, vmPath } from "~/lib/format";
+import { dataVolumePath, dataVolumesListPath, vmPath } from "~/lib/format";
 import { matchesQuery, useListFilters } from "~/lib/use-list-filters";
 import { deleteDataVolume, listDataVolumes } from "~/datavolumes/datavolumes.server";
 import { useRefresh } from "~/lib/refresh";
@@ -387,11 +387,9 @@ export default function DataVolumesPage({ loaderData }: Route.ComponentProps) {
                     </ClampedText>
                   </Table.Td>
                   <Table.Td>
-                    <Tooltip label={dv.age || "unknown"}>
-                      <Text size="sm" c="dimmed">
-                        {formatAge(dv.age)}
-                      </Text>
-                    </Tooltip>
+                    <Text size="sm" c="dimmed">
+                      <RelativeTime value={dv.age} age />
+                    </Text>
                   </Table.Td>
                   <Table.Td>
                     <Menu shadow="md" width={200} position="bottom-end">

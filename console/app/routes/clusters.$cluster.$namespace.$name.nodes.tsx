@@ -6,12 +6,13 @@ import {
   ClampedText,
   DetailField,
   DetailSection,
+  RelativeTime,
   ResourceLink,
   ResourceTable,
   StatusBadge,
   Table,
 } from "~/ui";
-import { formatAge, vmPath } from "~/lib/format";
+import { vmPath } from "~/lib/format";
 import { listWorkloadNodes } from "~/clusters/workload.server";
 import type { KubeClusterMachine, WorkloadClusterConnectError } from "~/lib/types";
 
@@ -201,7 +202,7 @@ export default function ClusterNodesTab({ loaderData }: Route.ComponentProps) {
                 </Table.Td>
                 <Table.Td>
                   <Text size="sm" c="dimmed">
-                    {formatAge(n.age)}
+                    <RelativeTime value={n.age} age />
                   </Text>
                 </Table.Td>
               </Table.Tr>

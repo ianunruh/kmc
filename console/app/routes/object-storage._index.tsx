@@ -10,7 +10,6 @@ import {
   Stack,
   Text,
   TextInput,
-  Tooltip,
 } from "@mantine/core";
 import { IconDotsVertical, IconPlus, IconSearch, IconTrash } from "@tabler/icons-react";
 import { useMemo, useState } from "react";
@@ -27,6 +26,7 @@ import {
   ClusterFilter,
   FilterBar,
   PageHeader,
+  RelativeTime,
   ResourceLink,
   ResourceTable,
   Table,
@@ -45,7 +45,6 @@ import {
 } from "~/lib/bulk-action";
 import { actionFailure } from "~/lib/errors";
 import {
-  formatAge,
   objectStorageCreatePath,
   objectStorageListPath,
   objectStoragePath,
@@ -343,11 +342,9 @@ export default function ObjectStoragePage({ loaderData }: Route.ComponentProps) 
                     <Text size="sm">{b.storageClass ?? "—"}</Text>
                   </Table.Td>
                   <Table.Td>
-                    <Tooltip label={b.age || "unknown"}>
-                      <Text size="sm" c="dimmed">
-                        {formatAge(b.age)}
-                      </Text>
-                    </Tooltip>
+                    <Text size="sm" c="dimmed">
+                      <RelativeTime value={b.age} age />
+                    </Text>
                   </Table.Td>
                   <Table.Td>
                     <Menu shadow="md" width={180} position="bottom-end">
