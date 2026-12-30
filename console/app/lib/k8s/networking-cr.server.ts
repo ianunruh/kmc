@@ -21,6 +21,7 @@ export const PLURAL_ROUTER_ATTACHMENTS = "routerattachments";
 export const PLURAL_FLOATING_IPS = "floatingips";
 export const PLURAL_PORT_FORWARDS = "portforwards";
 export const PLURAL_IP_ADDRESSES = "ipaddresses";
+export const PLURAL_VM_DNS_BINDINGS = "vmdnsbindings";
 export const PLURAL_VLAN_POOLS = "vlanpools";
 export const PLURAL_IP_POOLS = "ippools";
 export const PLURAL_TRANSIT_GATEWAYS = "transitgateways";
@@ -33,6 +34,7 @@ export type ObjectMeta = {
   namespace?: string;
   uid?: string;
   creationTimestamp?: string;
+  deletionTimestamp?: string;
   resourceVersion?: string;
   labels?: Record<string, string>;
   annotations?: Record<string, string>;
@@ -263,6 +265,22 @@ export type RouterAttachmentCr = {
   };
 };
 
+// --- VMDNSBinding (cluster-scoped) ---
+
+export type VmDnsBindingCr = {
+  metadata: ObjectMeta & { name: string; uid: string };
+  spec: {
+    vmRef: { namespace: string; name: string; uid: string };
+    targetRef: { kind: "IPAddress" | "FloatingIP"; name: string };
+  };
+  status?: {
+    phase?: string;
+    address?: string;
+    message?: string;
+    observedGeneration?: number;
+  };
+};
+
 // --- FloatingIP ---
 
 export type FloatingIpCr = {
@@ -418,6 +436,7 @@ export type IpAddressCr = {
       kind?: string;
       name?: string;
       namespace?: string;
+      uid?: string;
     };
     interface?: {
       mac?: string;
@@ -428,6 +447,7 @@ export type IpAddressCr = {
     phase?: string;
     gateway?: string;
     dns?: string[];
+    observedGeneration?: number;
   };
 };
 

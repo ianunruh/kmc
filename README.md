@@ -75,12 +75,12 @@ make generate
 make controller-test
 make controller-build
 
-# Install CRD + controller into the current cluster (image must be pullable)
-kubectl apply -k deploy/controller
-
-# Or run against kubeconfig without deploying the image
+# Run against kubeconfig without deploying the image
 make controller-run   # --leader-elect=false
 ```
+
+Deploy through `kcloud-ops/k8s/kmc-controller`. Keep its base CRDs and RBAC in
+sync with the generated files in `deploy/controller`.
 
 ### Networking CRDs (`kmc.ianunruh.com/v1alpha1`)
 
@@ -90,6 +90,7 @@ make controller-run   # --leader-elect=false
 | **IPPool** | Cluster | `ippool` | Operator Multus IPv4 pool (apply CRs; see examples) |
 | **VPC** | Namespaced | `vpc` | Self-service private network; controller assigns VLAN + owns Multus NAD |
 | **IPAddress** | Namespaced | `ipaddr` | Single IPv4 claim (create = allocate race via name); status.gateway/dns filled from IPPool/VPC when present |
+| **VMDNSBinding** | Cluster | `vmdns` | Reserves a full hostname for a VM and projects its selected IPv4 to ExternalDNS |
 | **FloatingIP** | Namespaced | `fip` | Public float hold/associate; owns companion `IPAddress` claim; Router projects SNAT/DNAT |
 | **PortForward** | Namespaced | `pf` | Port DNAT rule (Router projects into policy) |
 | **Router** | Namespaced | `rtr` | Shared router: policy ConfigMap, agent RBAC, gateway claims, KubeVirt appliance; optional Tailscale subnet router; optional ToR/PE BGP (`spec.bgp`) |
@@ -166,11 +167,54 @@ Guest Multus IPs are claimed as namespaced `IPAddress` objects (create = lease; 
 
 Requirements:
 
-1. Controller CRDs/RBAC installed: `kubectl apply -k deploy/controller`
+1. Controller CRDs and RBAC installed via `kcloud-ops`
 2. Operator `VLANPool` / `IPPool` CRs (examples under `deploy/controller/examples/`)
 3. Tenant create/list/delete on networking CRs (see `deploy/controller/rbac/user-networking-example.yaml`)
 
 VM delete GC-releases ownerRef claims; console also deletes by address/`claimRef` as belt-and-suspenders. Create-VM failure rolls back claims best-effort.
+
+### VM DNS names
+
+In **VM → Networking → DNS names**, choose **Bind name**, enter an unused
+hostname such as `web.kcloud.zone`, and select a KMC allocation or associated
+floating IP. Repeat for aliases. **Change target** switches the address without
+releasing the name. **Remove** releases just the name. The console uses the
+cluster's configured zones and rejects zone apexes and wildcards.
+
+Each binding reserves one hostname across the cluster. Its immutable VM
+reference includes the namespace, name and UID. The target is an `IPAddress`
+or `FloatingIP` object in that namespace. KMC checks ownership and allocation
+status, including the private and public claims for a floating IP. A stopped
+VM keeps its name. If the target becomes ineligible, KMC withdraws the A
+record and keeps the binding pending until the target is valid again or you
+change it. Deleting the VM releases its bindings, even if a replacement uses
+the same VM name.
+
+DNS does not open ports or configure routing. Publishing a private IP in a
+public zone makes the address visible to anyone who looks up the name.
+The router's private `vpc.local` records work independently.
+
+**Rollout via kcloud-ops**
+
+1. Promote `k8s/external-dns` first. The separate `external-dns-kmc` release
+   installs the [DNSEndpoint CRD](https://kubernetes-sigs.github.io/external-dns/latest/docs/sources/crd/)
+   and watches only `kmc.ianunruh.com/resource=vm-dns` in `kmc-system`.
+   It uses the existing Route 53 credentials, a unique TXT owner per cluster
+   and `sync` for cleanup. Keep those owner IDs stable. The primary release
+   keeps its `upsert-only` policy.
+2. Promote `k8s/kmc-controller` with the new controller image, CRD, RBAC and
+   `kmc-system/kmc-vm-dns` ConfigMap. Its comma-separated `data.zones` must
+   match the intended ExternalDNS domain filters. Removing a zone withdraws
+   the matching endpoints. Allow cleanup before narrowing the ExternalDNS filters.
+3. Promote `k8s/kmc` with the new console image. The console reads that same
+   ConfigMap under the caller's identity. Only trusted DNS administrators
+   should have cluster-wide `get/list/create/update/delete` on
+   `vmdnsbindings.kmc.ianunruh.com`. The tenant networking role excludes it.
+
+Check `kubectl get vmdns` and `kubectl -n kmc-system get dnsendpoints`.
+`Submitted` means an endpoint exists. `Observed` means ExternalDNS has read it.
+Verify the answer with `dig +short A web.kcloud.zone` after the next sync and
+the 60-second TTL. A record owned by another DNS writer may prevent publication.
 
 **Images**
 
@@ -444,7 +488,7 @@ When the cluster has a **VLANPool** CR (and hypervisors expose those VLANs on th
 **Requirements**
 
 - TOR / underlay already carries the VLAN range; nodes have the bridge with VLAN filtering
-- Controller installed with NAD RBAC (`kubectl apply -k deploy/controller`)
+- Controller installed with NAD RBAC via `kcloud-ops`
 - Tenant RBAC on `vpcs` (and related networking CRs); tenants do **not** need Multus NAD create rights
 - Pure L2 by default (VM-to-VM on the VLAN); gateway is only for guest default routes if you provide one
 
@@ -573,7 +617,7 @@ Cloud-init on the controller-owned appliance only bootstraps the **pod** NIC (cl
 - **Port Forwards** nav — list/filter port maps; create / delete
 - **Create port forward** (`/port-forwards/create`) — protocol + public/private ports + target VM; public defaults to router external primary
 - **VPC detail** — router pointer, floating IP table, associate / disassociate
-- **VM detail (Networking)** — floating IPs and port forwards targeting this guest
+- **VM detail (Networking)** — DNS names, floating IPs and port forwards targeting this guest
 
 **Limits**
 

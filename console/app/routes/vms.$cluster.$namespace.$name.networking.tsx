@@ -66,6 +66,13 @@ import {
   listPortForwardsForVm,
 } from "~/vpcs/vpcs.server";
 import { getVm } from "~/vms/vms.server";
+import { changeVmDns, loadVmDns } from "~/vms/dns.server";
+import { VmDnsSection } from "~/vms/vm-dns";
+import {
+  listNamespacedCustomObjects,
+  PLURAL_FLOATING_IPS,
+  type FloatingIpCr,
+} from "~/lib/k8s/networking-cr.server";
 import { loadDevBoxAccess } from "~/devboxes/access.server";
 import { KMC_RESOURCE_DEVBOX } from "~/lib/k8s/constants";
 import { addressFromIpv4Annotation } from "~/lib/ipam/cidr";
@@ -98,18 +105,25 @@ export async function loader({ params }: Route.LoaderArgs) {
     .filter(Boolean);
 
   const { vpcPrefill, hasPodNetwork } = vmNetworkPlanes(vm.networks);
-  const [floatingIps, portForwards, httpRoutes, loadBalancers] = await Promise.all([
+  const floats = vpcPrefill
+    ? listNamespacedCustomObjects<FloatingIpCr>(cluster, namespace, PLURAL_FLOATING_IPS)
+    : undefined;
+  const [floatingIps, portForwards, httpRoutes, loadBalancers, dns] = await Promise.all([
     vpcPrefill
-      ? listFloatingIpsForVm(cluster, namespace, name, privateAddrs).catch(() => [])
+      ? listFloatingIpsForVm(cluster, namespace, name, privateAddrs, floats).catch(
+          () => [],
+        )
       : [],
     vpcPrefill
       ? listPortForwardsForVm(cluster, namespace, name, privateAddrs).catch(() => [])
       : [],
     hasPodNetwork ? listHttpRoutesForVm(cluster, namespace, name).catch(() => []) : [],
     hasPodNetwork ? listLoadBalancersForVm(cluster, namespace, name).catch(() => []) : [],
+    loadVmDns(vm, floats),
   ]);
 
   return {
+    dns,
     floatingIps,
     access,
     portForwards,
@@ -130,6 +144,10 @@ export async function action({ request, params }: Route.ActionArgs) {
   const intent = formText(form, "intent");
 
   try {
+    if (intent === "bind-dns" || intent === "change-dns" || intent === "remove-dns") {
+      await changeVmDns(await getVm(cluster, namespace, name), intent, form);
+      return { ok: true, intent };
+    }
     if (intent === "disassociate-fip") {
       const vpcName = formText(form, "vpcName").trim();
       const idOrPublic = formText(form, "idOrPublic").trim();
@@ -412,6 +430,7 @@ export default function VmNetworkingTab({ loaderData }: Route.ComponentProps) {
         )}
       </DetailSection>
 
+      {loaderData.dns && <VmDnsSection dns={loaderData.dns} key={vm.uid} />}
       <ExposureGuide vpcPrefill={vpcPrefill} hasPodNetwork={hasPodNetwork} />
 
       {vpcPrefill && (

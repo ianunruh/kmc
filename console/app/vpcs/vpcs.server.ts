@@ -1252,15 +1252,13 @@ export async function listFloatingIpsForVm(
   namespace: string,
   vmName: string,
   privateAddresses: string[] = [],
+  floatingIps?: Promise<FloatingIpCr[]>,
 ): Promise<FloatingIpSummary[]> {
   const privSet = new Set(
     privateAddresses.map((a) => addressFromIpv4Annotation(a) ?? a.trim()).filter(Boolean),
   );
-  const items = await listNamespacedCustomObjects<FloatingIpCr>(
-    cluster,
-    namespace,
-    PLURAL_FLOATING_IPS,
-  );
+  const items = await (floatingIps ??
+    listNamespacedCustomObjects<FloatingIpCr>(cluster, namespace, PLURAL_FLOATING_IPS));
   const routerCache = new Map<string, RouterCr | null>();
   const out: FloatingIpSummary[] = [];
   for (const f of items) {

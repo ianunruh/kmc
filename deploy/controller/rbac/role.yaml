@@ -74,6 +74,7 @@ rules:
   - routers/finalizers
   - transitgateways/finalizers
   - vlanpools/finalizers
+  - vmdnsbindings/finalizers
   - vpcs/finalizers
   verbs:
   - update
@@ -88,11 +89,21 @@ rules:
   - routers/status
   - transitgateways/status
   - vlanpools/status
+  - vmdnsbindings/status
   - vpcs/status
   verbs:
   - get
   - patch
   - update
+- apiGroups:
+  - kmc.ianunruh.com
+  resources:
+  - vmdnsbindings
+  verbs:
+  - delete
+  - get
+  - list
+  - watch
 - apiGroups:
   - kubevirt.io
   resources:
@@ -126,3 +137,19 @@ rules:
   - patch
   - update
   - watch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: kmc-controller
+  namespace: kmc-system
+rules:
+- apiGroups:
+  - externaldns.k8s.io
+  resources:
+  - dnsendpoints
+  verbs:
+  - create
+  - delete
+  - get
+  - update
