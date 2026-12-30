@@ -43,7 +43,7 @@ void test("All access restores VPN apps and follows category order in the file",
   assert.equal(all.count, view().count + view("access=vpn").count);
   assert.deepEqual(
     view("region=all&access=all").groups.map((group) => group.key),
-    ["Media", "Operations", "Research"],
+    ["Media", "Monitoring", "Research"],
   );
 });
 
@@ -108,7 +108,7 @@ void test("search combines with filters and drops empty groups", () => {
   assert.equal(result.count, 2);
   assert.deepEqual(
     result.groups.map((group) => group.key),
-    ["Operations"],
+    ["Monitoring"],
   );
   assert.deepEqual(
     apps("region=all&access=all&q=metrics.home.example.com").map((app) => app.region),

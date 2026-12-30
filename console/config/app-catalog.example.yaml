@@ -12,7 +12,7 @@ apps:
 
   - name: Metrics
     description: Explore dashboards
-    category: Operations
+    category: Monitoring
     icon: chart-histogram
     color: orange
     prod:
