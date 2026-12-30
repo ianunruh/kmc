@@ -17,7 +17,6 @@ import {
   ResourceLink,
 } from "~/ui";
 import type { RootLoaderData } from "~/root";
-import { StatusBadge } from "~/ui/status-badge";
 import { instanceTypePath, sizeLabel, vmPath, vmsListPath } from "~/lib/format";
 import { notifyActionError, notifyActionSuccess } from "~/lib/action-feedback";
 import { useRefresh } from "~/lib/refresh";
@@ -52,40 +51,7 @@ export default function VmDetailsTab() {
       <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
         <DetailSection title="Overview">
           <SimpleGrid cols={2} spacing="sm">
-            <DetailField
-              label="Status"
-              value={
-                <ResourceLink
-                  to={vmsListPath({ cluster: vm.cluster, status: vm.status })}
-                  underline="never"
-                >
-                  <StatusBadge status={vm.status} />
-                </ResourceLink>
-              }
-            />
             <DetailField label="Age" value={<RelativeTime value={vm.age} age />} />
-            <DetailField
-              label="Cluster"
-              value={
-                <ResourceLink to={vmsListPath({ cluster: vm.cluster })} dimmed>
-                  {vm.cluster}
-                </ResourceLink>
-              }
-            />
-            <DetailField
-              label="Namespace"
-              value={
-                <ResourceLink
-                  to={vmsListPath({
-                    cluster: vm.cluster,
-                    namespace: vm.namespace,
-                  })}
-                  dimmed
-                >
-                  {vm.namespace}
-                </ResourceLink>
-              }
-            />
             <DetailField
               label="Owner"
               value={
@@ -118,6 +84,7 @@ export default function VmDetailsTab() {
               }
             />
             <DetailField label="Node" value={vm.nodeName} />
+            <DetailField label="Run strategy" value={vm.runStrategy} />
             <DetailField label="Size" value={sizeLabel(vm)} />
             <DetailField
               label="Disk"
@@ -144,29 +111,7 @@ export default function VmDetailsTab() {
                 ) : undefined
               }
             />
-            <DetailField label="Preference" value={vm.preference} />
-            <DetailField label="Run strategy" value={vm.runStrategy} />
-            <DetailField label="Machine" value={vm.machineType} />
             <DetailField label="Architecture" value={vm.architecture} />
-            <DetailField
-              label="VMI phase"
-              value={vm.vmiPhase ?? (vm.hasVmi ? "—" : "none")}
-            />
-            <DetailField label="IPv4 (live)" value={vm.ipv4Address} />
-            <DetailField
-              label="IPv4 (allocated)"
-              value={
-                vm.allocatedIpv4 ? (
-                  <Stack gap={2}>
-                    {vm.allocatedIpv4.split(",").map((part) => {
-                      const s = part.trim();
-                      return s ? <Code key={s}>{s}</Code> : null;
-                    })}
-                  </Stack>
-                ) : undefined
-              }
-            />
-            <DetailField label="UID" value={vm.uid ? <Code>{vm.uid}</Code> : undefined} />
           </SimpleGrid>
         </DetailSection>
 
