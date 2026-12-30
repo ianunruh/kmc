@@ -1,11 +1,17 @@
-import { Alert, Anchor, Badge, Button, Group, Stack, Title } from "@mantine/core";
-import { IconArrowLeft, IconTrash } from "@tabler/icons-react";
+import { Alert, Badge, Button, Stack } from "@mantine/core";
+import { IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
-import { Link, Outlet, redirect, useFetcher } from "react-router";
+import { Outlet, redirect, useFetcher } from "react-router";
 import type { Route } from "./+types/namespaces.$cluster.$name";
 import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
-import { ConfirmDeleteModal, DetailTabs, ResourceIdentity } from "~/ui";
+import {
+  ConfirmDeleteModal,
+  DetailTabs,
+  PageHeader,
+  PageHeaderFact,
+  ResourceFacts,
+} from "~/ui";
 import { notifyActionError } from "~/lib/action-feedback";
 import { actionFailure } from "~/lib/errors";
 import { detailTabPath, namespacePath, namespacesListPath } from "~/lib/format";
@@ -63,18 +69,11 @@ export default function NamespaceDetailLayout({ loaderData }: Route.ComponentPro
 
   return (
     <Stack gap="md">
-      <Group justify="space-between" align="flex-start">
-        <div>
-          <Anchor component={Link} to="/namespaces" size="sm" c="dimmed">
-            <Group gap={4}>
-              <IconArrowLeft size={14} />
-              Namespaces
-            </Group>
-          </Anchor>
-          <Group gap="sm" mt={6} align="center">
-            <Title order={2} size="h3">
-              {ns.name}
-            </Title>
+      <PageHeader
+        back={{ label: "Namespaces", to: namespacesListPath() }}
+        title={ns.name}
+        badges={
+          <>
             <Badge variant="light" color={ns.phase === "Active" ? "teal" : "gray"}>
               {ns.phase}
             </Badge>
@@ -83,19 +82,14 @@ export default function NamespaceDetailLayout({ loaderData }: Route.ComponentPro
                 kmc
               </Badge>
             )}
-          </Group>
-          <ResourceIdentity
-            separator=" · "
-            items={[
-              {
-                label: ns.cluster,
-                to: namespacesListPath({ cluster: ns.cluster }),
-              },
-              { label: "Namespace" },
-            ]}
-          />
-        </div>
-        <Group>
+          </>
+        }
+        facts={
+          <ResourceFacts resource={ns} listPath={namespacesListPath}>
+            <PageHeaderFact label="Kind">Namespace</PageHeaderFact>
+          </ResourceFacts>
+        }
+        actions={
           <Button
             color="red"
             variant="light"
@@ -105,8 +99,8 @@ export default function NamespaceDetailLayout({ loaderData }: Route.ComponentPro
           >
             Delete
           </Button>
-        </Group>
-      </Group>
+        }
+      />
 
       {hasVms && (
         <Alert color="yellow" variant="light" title="VMs present">

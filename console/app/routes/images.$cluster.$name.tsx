@@ -1,12 +1,17 @@
-import { Alert, Anchor, Button, Group, Stack, Title } from "@mantine/core";
-import { IconArrowLeft, IconPencil, IconRocket, IconTrash } from "@tabler/icons-react";
+import { Alert, Button, Stack } from "@mantine/core";
+import { IconPencil, IconRocket, IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
 import { Link, Outlet, redirect, useFetcher } from "react-router";
 import type { Route } from "./+types/images.$cluster.$name";
 import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
-import { StatusBadge } from "~/ui/status-badge";
-import { ConfirmDeleteModal, DetailTabs, ResourceIdentity, ResourceLink } from "~/ui";
+import {
+  ConfirmDeleteModal,
+  DetailTabs,
+  PageHeader,
+  ResourceFacts,
+  ResourceStatus,
+} from "~/ui";
 import { notifyActionError } from "~/lib/action-feedback";
 import { actionFailure } from "~/lib/errors";
 import {
@@ -69,62 +74,49 @@ export default function ImageDetailLayout({ loaderData }: Route.ComponentProps) 
 
   return (
     <Stack gap="md">
-      <Group justify="space-between" align="flex-start">
-        <div>
-          <Anchor component={Link} to="/images" size="sm" c="dimmed">
-            <Group gap={4}>
-              <IconArrowLeft size={14} />
-              Images
-            </Group>
-          </Anchor>
-          <Group gap="sm" mt={6} align="center">
-            <Title order={2} size="h3">
-              {image.name}
-            </Title>
-            <ResourceLink
-              to={imagesListPath({ cluster: image.cluster, phase: image.phase })}
-              underline="never"
-            >
-              <StatusBadge status={image.phase} />
-            </ResourceLink>
-          </Group>
-          <ResourceIdentity
-            items={[
-              { label: image.cluster, to: imagesListPath({ cluster: image.cluster }) },
-              { label: image.namespace },
-            ]}
+      <PageHeader
+        back={{ label: "Images", to: imagesListPath() }}
+        title={image.name}
+        badges={<ResourceStatus resource={image} listPath={imagesListPath} />}
+        facts={
+          <ResourceFacts
+            resource={image}
+            listPath={imagesListPath}
+            linkNamespace={false}
           />
-        </div>
-        <Group gap="sm">
-          <Button
-            component={Link}
-            to={imageEditPath(image)}
-            leftSection={<IconPencil size={16} />}
-            variant="light"
-          >
-            Edit
-          </Button>
-          {image.ready && (
+        }
+        actions={
+          <>
             <Button
               component={Link}
-              to={vmCreateFromImagePath(image)}
-              leftSection={<IconRocket size={16} />}
+              to={imageEditPath(image)}
+              leftSection={<IconPencil size={16} />}
               variant="light"
             >
-              Launch VM
+              Edit
             </Button>
-          )}
-          <Button
-            color="red"
-            variant="light"
-            leftSection={<IconTrash size={16} />}
-            disabled={busy}
-            onClick={() => setDeleteOpen(true)}
-          >
-            Delete
-          </Button>
-        </Group>
-      </Group>
+            {image.ready && (
+              <Button
+                component={Link}
+                to={vmCreateFromImagePath(image)}
+                leftSection={<IconRocket size={16} />}
+                variant="light"
+              >
+                Launch VM
+              </Button>
+            )}
+            <Button
+              color="red"
+              variant="light"
+              leftSection={<IconTrash size={16} />}
+              disabled={busy}
+              onClick={() => setDeleteOpen(true)}
+            >
+              Delete
+            </Button>
+          </>
+        }
+      />
 
       {image.message && (
         <Alert color="yellow" variant="light" title="Status message">

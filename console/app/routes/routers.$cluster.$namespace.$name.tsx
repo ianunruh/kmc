@@ -1,11 +1,17 @@
-import { Alert, Anchor, Badge, Button, Group, Stack, Title } from "@mantine/core";
-import { IconArrowLeft, IconTrash } from "@tabler/icons-react";
+import { Alert, Anchor, Badge, Button, Stack } from "@mantine/core";
+import { IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
 import { Link, Outlet, redirect, useFetcher } from "react-router";
 import type { Route } from "./+types/routers.$cluster.$namespace.$name";
 import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
-import { ConfirmDeleteModal, DetailTabs, ResourceIdentity, StatusBadge } from "~/ui";
+import {
+  ConfirmDeleteModal,
+  DetailTabs,
+  PageHeader,
+  ResourceFacts,
+  StatusBadge,
+} from "~/ui";
 import { notifyActionError, notifyActionSuccess } from "~/lib/action-feedback";
 import { getRequestSession } from "~/lib/auth/middleware.server";
 import { actionFailure } from "~/lib/errors";
@@ -308,21 +314,21 @@ export default function RouterDetailLayout({ loaderData }: Route.ComponentProps)
 
   return (
     <Stack gap="md">
-      <Group justify="space-between" align="flex-start">
-        <div>
-          <Button
-            component={Link}
-            to={routersListPath()}
-            variant="subtle"
-            size="compact-sm"
-            leftSection={<IconArrowLeft size={14} />}
-            mb="xs"
-          >
-            Routers
-          </Button>
-          <Group gap="sm" mb={4}>
-            <Title order={2}>{router.name}</Title>
-            {router.agentStatus && <StatusBadge status={router.agentStatus} />}
+      <PageHeader
+        back={{ label: "Routers", to: routersListPath() }}
+        title={router.name}
+        badges={
+          <>
+            {router.agentStatus && (
+              <StatusBadge status={router.agentStatus} prefix="Agent" />
+            )}
+            {router.vmMissing ? (
+              <Badge variant="light" color="orange">
+                VM missing
+              </Badge>
+            ) : (
+              router.vmStatus && <StatusBadge status={router.vmStatus} prefix="VM" />
+            )}
             {router.hasExternal && (
               <Badge variant="light" color="teal">
                 External
@@ -338,43 +344,26 @@ export default function RouterDetailLayout({ loaderData }: Route.ComponentProps)
                 BGP
               </Badge>
             )}
-            {router.vmMissing && (
-              <Badge variant="light" color="orange">
-                VM missing
-              </Badge>
-            )}
             {router.vmRestartRequired && (
               <Badge variant="light" color="yellow">
                 Restart required
               </Badge>
             )}
-          </Group>
-          <ResourceIdentity
-            items={[
-              {
-                label: router.cluster,
-                to: routersListPath({ cluster: router.cluster }),
-              },
-              {
-                label: router.namespace,
-                to: routersListPath({
-                  cluster: router.cluster,
-                  namespace: router.namespace,
-                }),
-              },
-            ]}
-          />
-        </div>
-        <Button
-          color="red"
-          variant="light"
-          leftSection={<IconTrash size={16} />}
-          disabled={busy}
-          onClick={() => setDeleteOpen(true)}
-        >
-          Delete
-        </Button>
-      </Group>
+          </>
+        }
+        facts={<ResourceFacts resource={router} listPath={routersListPath} />}
+        actions={
+          <Button
+            color="red"
+            variant="light"
+            leftSection={<IconTrash size={16} />}
+            disabled={busy}
+            onClick={() => setDeleteOpen(true)}
+          >
+            Delete
+          </Button>
+        }
+      />
 
       {router.vmMissing && (
         <Alert color="orange" variant="light" title="Appliance VM missing">

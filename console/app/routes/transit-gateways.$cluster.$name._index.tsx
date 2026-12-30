@@ -6,13 +6,12 @@ import {
   ConditionsSection,
   DetailField,
   DetailSection,
-  RelativeTime,
   ResourceLink,
   ResourceTable,
   StatusBadge,
   Table,
 } from "~/ui";
-import { routerPath, transitGatewaysListPath } from "~/lib/format";
+import { routerPath } from "~/lib/format";
 
 const LAYOUT_ID = "routes/transit-gateways.$cluster.$name";
 
@@ -27,20 +26,6 @@ export default function TransitGatewayOverviewTab() {
     <Stack gap="md">
       <DetailSection title="Overview">
         <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }} spacing="sm">
-          <DetailField
-            label="Phase"
-            value={
-              <ResourceLink
-                to={transitGatewaysListPath({
-                  cluster: tgw.cluster,
-                  phase: tgw.phase,
-                })}
-                underline="never"
-              >
-                <StatusBadge status={tgw.phase} />
-              </ResourceLink>
-            }
-          />
           <DetailField label="CIDR" value={tgw.cidr ? <Code>{tgw.cidr}</Code> : "—"} />
           <DetailField
             label="VLAN"
@@ -101,15 +86,6 @@ export default function TransitGatewayOverviewTab() {
               <Text size="sm" ff="monospace">
                 {tgw.readyCount} / {tgw.attachmentCount} ready
               </Text>
-            }
-          />
-          <DetailField label="Age" value={<RelativeTime value={tgw.age} age />} />
-          <DetailField
-            label="Cluster"
-            value={
-              <ResourceLink to={transitGatewaysListPath({ cluster: tgw.cluster })} dimmed>
-                {tgw.cluster}
-              </ResourceLink>
             }
           />
         </SimpleGrid>

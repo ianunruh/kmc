@@ -1,11 +1,11 @@
-import { Alert, Anchor, Badge, Button, Code, Group, Stack, Title } from "@mantine/core";
-import { IconArrowLeft, IconPencil, IconTrash } from "@tabler/icons-react";
+import { Alert, Badge, Button, Code, Stack } from "@mantine/core";
+import { IconPencil, IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
 import { Link, Outlet, redirect, useFetcher } from "react-router";
 import type { Route } from "./+types/http-routes.$cluster.$namespace.$name";
 import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
-import { ConfirmDeleteModal, DetailTabs, ResourceIdentity } from "~/ui";
+import { ConfirmDeleteModal, DetailTabs, PageHeader, ResourceFacts } from "~/ui";
 import { notifyActionError, notifyActionSuccess } from "~/lib/action-feedback";
 import { actionFailure } from "~/lib/errors";
 import {
@@ -72,18 +72,11 @@ export default function HttpRouteDetailLayout({ loaderData }: Route.ComponentPro
 
   return (
     <Stack gap="md">
-      <Group justify="space-between" align="flex-start">
-        <div>
-          <Anchor component={Link} to="/http-routes" size="sm" c="dimmed">
-            <Group gap={4}>
-              <IconArrowLeft size={14} />
-              HTTP Routes
-            </Group>
-          </Anchor>
-          <Group gap="sm" mt={6} align="center">
-            <Title order={2} size="h3">
-              {route.name}
-            </Title>
+      <PageHeader
+        back={{ label: "HTTP Routes", to: httpRoutesListPath() }}
+        title={route.name}
+        badges={
+          <>
             {route.backend?.membership && (
               <Badge variant="light" color="gray">
                 {membershipModeLabel(route.backend.membership)}
@@ -109,46 +102,34 @@ export default function HttpRouteDetailLayout({ loaderData }: Route.ComponentPro
             )}
             {route.endpointsTotal != null && (
               <Badge variant="light" color="gray">
-                {route.endpointsReady ?? 0}/{route.endpointsTotal} endpoints
+                {route.endpointsReady ?? 0}/{route.endpointsTotal} endpoints ready
               </Badge>
             )}
-          </Group>
-          <ResourceIdentity
-            items={[
-              {
-                label: route.cluster,
-                to: httpRoutesListPath({ cluster: route.cluster }),
-              },
-              {
-                label: route.namespace,
-                to: httpRoutesListPath({
-                  cluster: route.cluster,
-                  namespace: route.namespace,
-                }),
-              },
-            ]}
-          />
-        </div>
-        <Group gap="xs">
-          <Button
-            component={Link}
-            to={httpRouteEditPath(route)}
-            variant="light"
-            leftSection={<IconPencil size={16} />}
-          >
-            Edit
-          </Button>
-          <Button
-            color="red"
-            variant="light"
-            leftSection={<IconTrash size={16} />}
-            disabled={busy}
-            onClick={() => setDeleteOpen(true)}
-          >
-            Delete
-          </Button>
-        </Group>
-      </Group>
+          </>
+        }
+        facts={<ResourceFacts resource={route} listPath={httpRoutesListPath} />}
+        actions={
+          <>
+            <Button
+              component={Link}
+              to={httpRouteEditPath(route)}
+              variant="light"
+              leftSection={<IconPencil size={16} />}
+            >
+              Edit
+            </Button>
+            <Button
+              color="red"
+              variant="light"
+              leftSection={<IconTrash size={16} />}
+              disabled={busy}
+              onClick={() => setDeleteOpen(true)}
+            >
+              Delete
+            </Button>
+          </>
+        }
+      />
 
       {route.vm && !route.vm.exists && (
         <Alert color="yellow" variant="light" title="Target VM missing">

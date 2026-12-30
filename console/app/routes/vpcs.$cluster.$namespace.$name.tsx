@@ -1,11 +1,17 @@
-import { Alert, Anchor, Badge, Button, Group, Stack, Text, Title } from "@mantine/core";
-import { IconArrowLeft, IconPencil, IconTrash } from "@tabler/icons-react";
+import { Alert, Badge, Button, Stack, Text } from "@mantine/core";
+import { IconPencil, IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
 import { Link, Outlet, redirect, useFetcher } from "react-router";
 import type { Route } from "./+types/vpcs.$cluster.$namespace.$name";
 import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
-import { ConfirmDeleteModal, DetailTabs, ResourceIdentity } from "~/ui";
+import {
+  ConfirmDeleteModal,
+  DetailTabs,
+  PageHeader,
+  PageHeaderFact,
+  ResourceFacts,
+} from "~/ui";
 import { notifyActionError, notifyActionSuccess } from "~/lib/action-feedback";
 import { actionFailure } from "~/lib/errors";
 import { detailTabPath, vpcEditPath, vpcPath, vpcsListPath } from "~/lib/format";
@@ -204,18 +210,11 @@ export default function VpcDetailLayout({ loaderData }: Route.ComponentProps) {
 
   return (
     <Stack gap="md">
-      <Group justify="space-between" align="flex-start">
-        <div>
-          <Anchor component={Link} to="/vpcs" size="sm" c="dimmed">
-            <Group gap={4}>
-              <IconArrowLeft size={14} />
-              VPCs
-            </Group>
-          </Anchor>
-          <Group gap="sm" mt={6} align="center">
-            <Title order={2} size="h3">
-              {vpc.name}
-            </Title>
+      <PageHeader
+        back={{ label: "VPCs", to: vpcsListPath() }}
+        title={vpc.name}
+        badges={
+          <>
             <Badge variant="light" color="accent" ff="monospace">
               VLAN {vpc.vlan}
             </Badge>
@@ -233,40 +232,35 @@ export default function VpcDetailLayout({ loaderData }: Route.ComponentProps) {
                 Router
               </Badge>
             )}
-          </Group>
-          <ResourceIdentity
-            items={[
-              { label: vpc.cluster, to: vpcsListPath({ cluster: vpc.cluster }) },
-              {
-                label: vpc.namespace,
-                to: vpcsListPath({
-                  cluster: vpc.cluster,
-                  namespace: vpc.namespace,
-                }),
-              },
-            ]}
-          />
-        </div>
-        <Group gap="sm">
-          <Button
-            component={Link}
-            to={vpcEditPath(vpc)}
-            variant="default"
-            leftSection={<IconPencil size={16} />}
-          >
-            Edit
-          </Button>
-          <Button
-            color="red"
-            variant="light"
-            leftSection={<IconTrash size={16} />}
-            disabled={busy || hasAttachments}
-            onClick={() => setDeleteOpen(true)}
-          >
-            Delete
-          </Button>
-        </Group>
-      </Group>
+          </>
+        }
+        facts={
+          <ResourceFacts resource={vpc} listPath={vpcsListPath}>
+            <PageHeaderFact label="Owner">{vpc.owner}</PageHeaderFact>
+          </ResourceFacts>
+        }
+        actions={
+          <>
+            <Button
+              component={Link}
+              to={vpcEditPath(vpc)}
+              variant="default"
+              leftSection={<IconPencil size={16} />}
+            >
+              Edit
+            </Button>
+            <Button
+              color="red"
+              variant="light"
+              leftSection={<IconTrash size={16} />}
+              disabled={busy || hasAttachments}
+              onClick={() => setDeleteOpen(true)}
+            >
+              Delete
+            </Button>
+          </>
+        }
+      />
 
       {hasAttachments && (
         <Alert color="yellow" variant="light" title="VMs attached">

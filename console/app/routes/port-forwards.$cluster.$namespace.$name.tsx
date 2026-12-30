@@ -1,11 +1,17 @@
-import { Badge, Button, Group, Stack, Title } from "@mantine/core";
-import { IconArrowLeft, IconTrash } from "@tabler/icons-react";
+import { Badge, Button, Stack } from "@mantine/core";
+import { IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
-import { Link, Outlet, redirect, useFetcher } from "react-router";
+import { Outlet, redirect, useFetcher } from "react-router";
 import type { Route } from "./+types/port-forwards.$cluster.$namespace.$name";
 import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
-import { ConfirmDeleteModal, DetailTabs, ResourceIdentity, StatusBadge } from "~/ui";
+import {
+  ConfirmDeleteModal,
+  DetailTabs,
+  PageHeader,
+  ResourceFacts,
+  StatusBadge,
+} from "~/ui";
 import { notifyActionError, notifyActionSuccess } from "~/lib/action-feedback";
 import { actionFailure } from "~/lib/errors";
 import { detailTabPath, portForwardPath, portForwardsListPath } from "~/lib/format";
@@ -77,51 +83,30 @@ export default function PortForwardDetailLayout({ loaderData }: Route.ComponentP
 
   return (
     <Stack gap="md">
-      <Group justify="space-between" align="flex-start">
-        <div>
-          <Button
-            component={Link}
-            to={portForwardsListPath()}
-            variant="subtle"
-            size="compact-sm"
-            leftSection={<IconArrowLeft size={14} />}
-            mb="xs"
-          >
-            Port Forwards
-          </Button>
-          <Group gap="sm" mb={4}>
-            <Title order={2}>{displayTitle}</Title>
+      <PageHeader
+        back={{ label: "Port Forwards", to: portForwardsListPath() }}
+        title={displayTitle}
+        badges={
+          <>
             <Badge size="sm" variant="light" color="blue">
               {pf.protocol.toUpperCase()}
             </Badge>
-            {pf.phase ? <StatusBadge status={pf.phase} /> : null}
-          </Group>
-          <ResourceIdentity
-            items={[
-              {
-                label: pf.cluster,
-                to: portForwardsListPath({ cluster: pf.cluster }),
-              },
-              {
-                label: pf.namespace,
-                to: portForwardsListPath({
-                  cluster: pf.cluster,
-                  namespace: pf.namespace,
-                }),
-              },
-            ]}
-          />
-        </div>
-        <Button
-          color="red"
-          variant="light"
-          leftSection={<IconTrash size={16} />}
-          disabled={busy}
-          onClick={() => setDeleteOpen(true)}
-        >
-          Delete
-        </Button>
-      </Group>
+            {pf.phase && <StatusBadge status={pf.phase} title="Phase" />}
+          </>
+        }
+        facts={<ResourceFacts resource={pf} listPath={portForwardsListPath} />}
+        actions={
+          <Button
+            color="red"
+            variant="light"
+            leftSection={<IconTrash size={16} />}
+            disabled={busy}
+            onClick={() => setDeleteOpen(true)}
+          >
+            Delete
+          </Button>
+        }
+      />
 
       <DetailTabs
         items={[

@@ -10,10 +10,8 @@ import {
   Stack,
   Text,
   TextInput,
-  Title,
 } from "@mantine/core";
 import {
-  IconArrowLeft,
   IconArrowsRightLeft,
   IconBolt,
   IconCamera,
@@ -34,16 +32,26 @@ import {
   IconWorldWww,
 } from "@tabler/icons-react";
 import { useState } from "react";
-import { Link, Outlet, useFetcher, useMatch, useNavigate } from "react-router";
+import {
+  Link,
+  Outlet,
+  useFetcher,
+  useMatch,
+  useNavigate,
+  useRouteLoaderData,
+} from "react-router";
+import type { RootLoaderData } from "~/root";
 import type { Route } from "./+types/vms.$cluster.$namespace.$name";
 import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
-import { StatusBadge } from "~/ui/status-badge";
 import {
   ConfirmActionModal,
   ConfirmDeleteModal,
   DetailTabs,
-  ResourceIdentity,
+  PageHeader,
+  PageHeaderFact,
+  ResourceFacts,
+  ResourceStatus,
   ResourceLink,
 } from "~/ui";
 import { notifyActionSuccess } from "~/lib/action-feedback";
@@ -214,6 +222,7 @@ const LIFECYCLE_CONFIRM: Record<
 
 export default function VmDetailLayout({ loaderData }: Route.ComponentProps) {
   const { vm } = loaderData;
+  const root = useRouteLoaderData("root") as RootLoaderData | undefined;
   const isDevBox = vm.resource === "devbox";
   const backPath = isDevBox ? devBoxesListPath() : vmsListPath();
   const fetcher = useFetcher<VmDetailActionResult>({
@@ -256,6 +265,8 @@ export default function VmDetailLayout({ loaderData }: Route.ComponentProps) {
             ? `Snapshot ${data.snapshotName} created`
             : "Snapshot created",
         );
+      } else if (data.intent === "claim-owner") {
+        notifyActionSuccess("Owner claimed", vm.name);
       } else {
         notifyActionSuccess(`${vmActionLabel(data.intent)} requested`, vm.name);
       }
@@ -273,7 +284,10 @@ export default function VmDetailLayout({ loaderData }: Route.ComponentProps) {
     setDeleteOpen(false);
   }
 
-  function submitIntent(intent: VmLifecycleIntent, options?: { retainDisks?: boolean }) {
+  function submitIntent(
+    intent: VmLifecycleIntent | "claim-owner",
+    options?: { retainDisks?: boolean },
+  ) {
     const payload: Record<string, string> = { intent };
     if (intent === "delete") {
       payload.retainDisks = options?.retainDisks ? "true" : "false";
@@ -291,281 +305,283 @@ export default function VmDetailLayout({ loaderData }: Route.ComponentProps) {
 
   return (
     <Stack gap="md" w="100%" maw="64rem" mx="auto">
-      <Stack gap="sm">
-        <div>
-          <Anchor component={Link} to={backPath} size="sm" c="dimmed">
-            <Group gap={4}>
-              <IconArrowLeft size={14} />
-              {isDevBox ? "Dev Boxes" : "Virtual Machines"}
-            </Group>
-          </Anchor>
-          <Group gap="sm" mt={6} align="center">
-            <Title order={2} size="h3">
-              {vm.name}
-            </Title>
-            <ResourceLink
-              to={vmsListPath({ cluster: vm.cluster, status: vm.status })}
-              underline="never"
-            >
-              <StatusBadge status={vm.status} />
-            </ResourceLink>
+      <PageHeader
+        back={{ label: isDevBox ? "Dev Boxes" : "Virtual Machines", to: backPath }}
+        title={vm.name}
+        badges={
+          <>
+            <ResourceStatus resource={vm} listPath={vmsListPath} />
             {vm.ready && (
               <Badge size="sm" variant="outline" color="teal">
                 ready
               </Badge>
             )}
-          </Group>
-          <ResourceIdentity
-            items={[
-              { label: vm.cluster, to: vmsListPath({ cluster: vm.cluster }) },
-              {
-                label: vm.namespace,
-                to: vmsListPath({ cluster: vm.cluster, namespace: vm.namespace }),
-              },
-            ]}
-          />
-        </div>
-        <Group gap="xs" wrap="wrap">
-          <Menu shadow="md" width={220} position="bottom-start">
-            <Menu.Target>
-              <Button
-                variant="filled"
-                leftSection={<IconTerminal2 size={18} />}
-                rightSection={<IconChevronDown size={14} />}
-                disabled={!canOpenConsole(vm)}
-                title={
-                  canOpenConsole(vm)
-                    ? "Open a console"
-                    : "Console requires a live VMI (Running)"
-                }
-              >
-                Console
-              </Button>
-            </Menu.Target>
-            <Menu.Dropdown>
-              <Menu.Item
-                component={Link}
-                to={vmTerminalPath(vm)}
-                leftSection={<IconTerminal2 size={14} />}
-                disabled={!canOpenConsole(vm)}
-              >
-                SSH terminal
-              </Menu.Item>
-              <Menu.Item
-                component={Link}
-                to={vmConsolePath(vm)}
-                leftSection={<IconDeviceDesktop size={14} />}
-                disabled={!canOpenConsole(vm)}
-              >
-                Serial console
-              </Menu.Item>
-            </Menu.Dropdown>
-          </Menu>
-
-          <Menu shadow="md" width={220} position="bottom-start">
-            <Menu.Target>
-              <Button
-                variant="default"
-                leftSection={<IconPower size={16} />}
-                rightSection={<IconChevronDown size={14} />}
-                disabled={busy}
-                loading={
-                  intentBusy("start") ||
-                  intentBusy("stop") ||
-                  intentBusy("restart") ||
-                  intentBusy("softreboot") ||
-                  intentBusy("pause") ||
-                  intentBusy("unpause")
-                }
-              >
-                Power
-              </Button>
-            </Menu.Target>
-            <Menu.Dropdown>
-              <Menu.Item
-                leftSection={<IconPlayerPlay size={14} />}
-                disabled={!canStart(vm) || busy}
-                onClick={() => submitIntent("start")}
-              >
-                Start
-              </Menu.Item>
-              <Menu.Item
-                leftSection={<IconPlayerStop size={14} />}
-                disabled={!canStop(vm) || busy}
-                title={
-                  vm.status === "Paused" ? "Unpause the VM before stopping" : undefined
-                }
-                onClick={() => setConfirmIntent("stop")}
-              >
-                Stop
-              </Menu.Item>
-              <Menu.Divider />
-              <Menu.Item
-                leftSection={<IconRefresh size={14} />}
-                disabled={!canSoftReboot(vm) || busy}
-                title={
-                  canSoftReboot(vm)
-                    ? "ACPI soft reboot (guest-initiated)"
-                    : "Soft reboot requires a Running guest"
-                }
-                onClick={() => setConfirmIntent("softreboot")}
-              >
-                Soft reboot
-              </Menu.Item>
-              <Menu.Item
-                leftSection={<IconBolt size={14} />}
-                disabled={!canRestart(vm) || busy}
-                title="Tear down and recreate the domain"
-                onClick={() => setConfirmIntent("restart")}
-              >
-                Hard restart
-              </Menu.Item>
-              <Menu.Divider />
-              {canUnpause(vm) ? (
-                <Menu.Item
-                  leftSection={<IconPlayerPlay size={14} />}
+          </>
+        }
+        facts={
+          <ResourceFacts resource={vm} listPath={vmsListPath}>
+            <PageHeaderFact label="Owner">
+              {vm.owner ? (
+                <ResourceLink to={vmsListPath({ cluster: vm.cluster, owner: vm.owner })}>
+                  {vm.owner}
+                </ResourceLink>
+              ) : root?.user?.githubLogin ? (
+                <Button
+                  size="compact-xs"
+                  variant="light"
+                  loading={intentBusy("claim-owner")}
                   disabled={busy}
-                  onClick={() => submitIntent("unpause")}
+                  onClick={() => submitIntent("claim-owner")}
                 >
-                  Unpause
-                </Menu.Item>
-              ) : (
-                <Menu.Item
-                  leftSection={<IconPlayerPause size={14} />}
-                  disabled={!canPause(vm) || busy}
-                  onClick={() => setConfirmIntent("pause")}
-                >
-                  Pause
-                </Menu.Item>
-              )}
-            </Menu.Dropdown>
-          </Menu>
-
-          {(vpcPrefill || hasPodNetwork) && (
-            <Menu shadow="md" width={240} position="bottom-start">
+                  Claim
+                </Button>
+              ) : null}
+            </PageHeaderFact>
+          </ResourceFacts>
+        }
+        actions={
+          <>
+            <Menu shadow="md" width={220} position="bottom-start">
               <Menu.Target>
                 <Button
-                  variant="default"
-                  leftSection={<IconWorldWww size={16} />}
+                  variant="filled"
+                  leftSection={<IconTerminal2 size={18} />}
                   rightSection={<IconChevronDown size={14} />}
+                  disabled={!canOpenConsole(vm)}
+                  title={
+                    canOpenConsole(vm)
+                      ? "Open a console"
+                      : "Console requires a live VMI (Running)"
+                  }
                 >
-                  Expose
+                  Console
                 </Button>
               </Menu.Target>
               <Menu.Dropdown>
-                {vpcPrefill && (
-                  <>
-                    <Menu.Label>VPC plane</Menu.Label>
-                    <Menu.Item
-                      component={Link}
-                      to={floatingIpCreatePath({
-                        cluster: vpcPrefill.cluster,
-                        namespace: vpcPrefill.namespace,
-                        vpc: vpcPrefill.name,
-                        targetVm: vm.name,
-                        mode: "associate",
-                      })}
-                      leftSection={<IconWorldWww size={14} />}
-                    >
-                      Floating IP
-                    </Menu.Item>
-                    <Menu.Item
-                      component={Link}
-                      to={portForwardCreatePath({
-                        cluster: vpcPrefill.cluster,
-                        namespace: vpcPrefill.namespace,
-                        vpc: vpcPrefill.name,
-                        targetVm: vm.name,
-                      })}
-                      leftSection={<IconArrowsRightLeft size={14} />}
-                    >
-                      Port forward
-                    </Menu.Item>
-                  </>
-                )}
-                {vpcPrefill && hasPodNetwork && <Menu.Divider />}
-                {hasPodNetwork && (
-                  <>
-                    <Menu.Label>Pod plane</Menu.Label>
-                    <Menu.Item
-                      component={Link}
-                      to={httpRouteCreatePath({
-                        cluster: vm.cluster,
-                        namespace: vm.namespace,
-                        vmName: vm.name,
-                      })}
-                      leftSection={<IconRoute size={14} />}
-                    >
-                      HTTP Route
-                    </Menu.Item>
-                    <Menu.Item
-                      component={Link}
-                      to={loadBalancerCreatePath({
-                        cluster: vm.cluster,
-                        namespace: vm.namespace,
-                        vmName: vm.name,
-                      })}
-                      leftSection={<IconCloudComputing size={14} />}
-                    >
-                      Load balancer
-                    </Menu.Item>
-                  </>
+                <Menu.Item
+                  component={Link}
+                  to={vmTerminalPath(vm)}
+                  leftSection={<IconTerminal2 size={14} />}
+                  disabled={!canOpenConsole(vm)}
+                >
+                  SSH terminal
+                </Menu.Item>
+                <Menu.Item
+                  component={Link}
+                  to={vmConsolePath(vm)}
+                  leftSection={<IconDeviceDesktop size={14} />}
+                  disabled={!canOpenConsole(vm)}
+                >
+                  Serial console
+                </Menu.Item>
+              </Menu.Dropdown>
+            </Menu>
+
+            <Menu shadow="md" width={220} position="bottom-start">
+              <Menu.Target>
+                <Button
+                  variant="default"
+                  leftSection={<IconPower size={16} />}
+                  rightSection={<IconChevronDown size={14} />}
+                  disabled={busy}
+                  loading={
+                    intentBusy("start") ||
+                    intentBusy("stop") ||
+                    intentBusy("restart") ||
+                    intentBusy("softreboot") ||
+                    intentBusy("pause") ||
+                    intentBusy("unpause")
+                  }
+                >
+                  Power
+                </Button>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Item
+                  leftSection={<IconPlayerPlay size={14} />}
+                  disabled={!canStart(vm) || busy}
+                  onClick={() => submitIntent("start")}
+                >
+                  Start
+                </Menu.Item>
+                <Menu.Item
+                  leftSection={<IconPlayerStop size={14} />}
+                  disabled={!canStop(vm) || busy}
+                  title={
+                    vm.status === "Paused" ? "Unpause the VM before stopping" : undefined
+                  }
+                  onClick={() => setConfirmIntent("stop")}
+                >
+                  Stop
+                </Menu.Item>
+                <Menu.Divider />
+                <Menu.Item
+                  leftSection={<IconRefresh size={14} />}
+                  disabled={!canSoftReboot(vm) || busy}
+                  title={
+                    canSoftReboot(vm)
+                      ? "ACPI soft reboot (guest-initiated)"
+                      : "Soft reboot requires a Running guest"
+                  }
+                  onClick={() => setConfirmIntent("softreboot")}
+                >
+                  Soft reboot
+                </Menu.Item>
+                <Menu.Item
+                  leftSection={<IconBolt size={14} />}
+                  disabled={!canRestart(vm) || busy}
+                  title="Tear down and recreate the domain"
+                  onClick={() => setConfirmIntent("restart")}
+                >
+                  Hard restart
+                </Menu.Item>
+                <Menu.Divider />
+                {canUnpause(vm) ? (
+                  <Menu.Item
+                    leftSection={<IconPlayerPlay size={14} />}
+                    disabled={busy}
+                    onClick={() => submitIntent("unpause")}
+                  >
+                    Unpause
+                  </Menu.Item>
+                ) : (
+                  <Menu.Item
+                    leftSection={<IconPlayerPause size={14} />}
+                    disabled={!canPause(vm) || busy}
+                    onClick={() => setConfirmIntent("pause")}
+                  >
+                    Pause
+                  </Menu.Item>
                 )}
               </Menu.Dropdown>
             </Menu>
-          )}
 
-          <Button
-            component={Link}
-            to={vmEditPath(vm)}
-            disabled={recovering}
-            variant="default"
-            leftSection={<IconEdit size={16} />}
-          >
-            Edit
-          </Button>
+            {(vpcPrefill || hasPodNetwork) && (
+              <Menu shadow="md" width={240} position="bottom-start">
+                <Menu.Target>
+                  <Button
+                    variant="default"
+                    leftSection={<IconWorldWww size={16} />}
+                    rightSection={<IconChevronDown size={14} />}
+                  >
+                    Expose
+                  </Button>
+                </Menu.Target>
+                <Menu.Dropdown>
+                  {vpcPrefill && (
+                    <>
+                      <Menu.Label>VPC plane</Menu.Label>
+                      <Menu.Item
+                        component={Link}
+                        to={floatingIpCreatePath({
+                          cluster: vpcPrefill.cluster,
+                          namespace: vpcPrefill.namespace,
+                          vpc: vpcPrefill.name,
+                          targetVm: vm.name,
+                          mode: "associate",
+                        })}
+                        leftSection={<IconWorldWww size={14} />}
+                      >
+                        Floating IP
+                      </Menu.Item>
+                      <Menu.Item
+                        component={Link}
+                        to={portForwardCreatePath({
+                          cluster: vpcPrefill.cluster,
+                          namespace: vpcPrefill.namespace,
+                          vpc: vpcPrefill.name,
+                          targetVm: vm.name,
+                        })}
+                        leftSection={<IconArrowsRightLeft size={14} />}
+                      >
+                        Port forward
+                      </Menu.Item>
+                    </>
+                  )}
+                  {vpcPrefill && hasPodNetwork && <Menu.Divider />}
+                  {hasPodNetwork && (
+                    <>
+                      <Menu.Label>Pod plane</Menu.Label>
+                      <Menu.Item
+                        component={Link}
+                        to={httpRouteCreatePath({
+                          cluster: vm.cluster,
+                          namespace: vm.namespace,
+                          vmName: vm.name,
+                        })}
+                        leftSection={<IconRoute size={14} />}
+                      >
+                        HTTP Route
+                      </Menu.Item>
+                      <Menu.Item
+                        component={Link}
+                        to={loadBalancerCreatePath({
+                          cluster: vm.cluster,
+                          namespace: vm.namespace,
+                          vmName: vm.name,
+                        })}
+                        leftSection={<IconCloudComputing size={14} />}
+                      >
+                        Load balancer
+                      </Menu.Item>
+                    </>
+                  )}
+                </Menu.Dropdown>
+              </Menu>
+            )}
 
-          <Menu shadow="md" width={180} position="bottom-start">
-            <Menu.Target>
-              <Button
-                variant="default"
-                leftSection={<IconDots size={16} />}
-                aria-label="More actions"
-              >
-                More
-              </Button>
-            </Menu.Target>
-            <Menu.Dropdown>
-              <Menu.Item
-                leftSection={<IconCamera size={14} />}
-                disabled={busy}
-                onClick={() => {
-                  setSnapshotNameInput("");
-                  setCreateSnapshotOpen(true);
-                }}
-              >
-                Snapshot
-              </Menu.Item>
-              <Menu.Item
-                component={Link}
-                to={vmTabPath(vm, "recovery")}
-                leftSection={<IconKey size={14} />}
-              >
-                Recover access
-              </Menu.Item>
-              <Menu.Divider />
-              <Menu.Item
-                color="red"
-                leftSection={<IconTrash size={14} />}
-                disabled={busy}
-                onClick={openDelete}
-              >
-                Delete
-              </Menu.Item>
-            </Menu.Dropdown>
-          </Menu>
-        </Group>
-      </Stack>
+            <Button
+              component={Link}
+              to={vmEditPath(vm)}
+              disabled={recovering}
+              variant="default"
+              leftSection={<IconEdit size={16} />}
+            >
+              Edit
+            </Button>
+
+            <Menu shadow="md" width={180} position="bottom-start">
+              <Menu.Target>
+                <Button
+                  variant="default"
+                  leftSection={<IconDots size={16} />}
+                  aria-label="More actions"
+                >
+                  More
+                </Button>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Item
+                  leftSection={<IconCamera size={14} />}
+                  disabled={busy}
+                  onClick={() => {
+                    setSnapshotNameInput("");
+                    setCreateSnapshotOpen(true);
+                  }}
+                >
+                  Snapshot
+                </Menu.Item>
+                <Menu.Item
+                  component={Link}
+                  to={vmTabPath(vm, "recovery")}
+                  leftSection={<IconKey size={14} />}
+                >
+                  Recover access
+                </Menu.Item>
+                <Menu.Divider />
+                <Menu.Item
+                  color="red"
+                  leftSection={<IconTrash size={14} />}
+                  disabled={busy}
+                  onClick={openDelete}
+                >
+                  Delete
+                </Menu.Item>
+              </Menu.Dropdown>
+            </Menu>
+          </>
+        }
+      />
 
       {!busy && fetcher.data?.error && (
         <Alert

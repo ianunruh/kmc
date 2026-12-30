@@ -1,15 +1,22 @@
-import { Alert, Anchor, Button, Group, Stack, Title } from "@mantine/core";
-import { IconArrowLeft, IconTrash } from "@tabler/icons-react";
+import { Alert, Button, Stack } from "@mantine/core";
+import { IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
-import { Link, Outlet, redirect, useFetcher } from "react-router";
+import { Outlet, redirect, useFetcher } from "react-router";
 import type { Route } from "./+types/datavolumes.$cluster.$namespace.$name";
 import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
-import { StatusBadge } from "~/ui/status-badge";
-import { ConfirmDeleteModal, DetailTabs, ResourceIdentity, ResourceLink } from "~/ui";
+import {
+  ConfirmDeleteModal,
+  DetailTabs,
+  PageHeader,
+  PageHeaderFact,
+  ResourceFacts,
+  ResourceStatus,
+  ResourceLink,
+} from "~/ui";
 import { notifyActionError, notifyActionSuccess } from "~/lib/action-feedback";
 import { actionFailure } from "~/lib/errors";
-import { dataVolumePath, dataVolumesListPath, detailTabPath } from "~/lib/format";
+import { dataVolumePath, dataVolumesListPath, detailTabPath, vmPath } from "~/lib/format";
 import { deleteDataVolume, getDataVolume } from "~/datavolumes/datavolumes.server";
 import { useFetcherResult } from "~/lib/use-fetcher-result";
 
@@ -66,48 +73,41 @@ export default function DataVolumeDetailLayout({ loaderData }: Route.ComponentPr
 
   return (
     <Stack gap="md">
-      <Group justify="space-between" align="flex-start">
-        <div>
-          <Anchor component={Link} to="/datavolumes" size="sm" c="dimmed">
-            <Group gap={4}>
-              <IconArrowLeft size={14} />
-              Data Volumes
-            </Group>
-          </Anchor>
-          <Group gap="sm" mt={6} align="center">
-            <Title order={2} size="h3">
-              {dv.name}
-            </Title>
-            <ResourceLink
-              to={dataVolumesListPath({ cluster: dv.cluster, phase: dv.phase })}
-              underline="never"
-            >
-              <StatusBadge status={dv.phase} />
-            </ResourceLink>
-          </Group>
-          <ResourceIdentity
-            items={[
-              { label: dv.cluster, to: dataVolumesListPath({ cluster: dv.cluster }) },
-              {
-                label: dv.namespace,
-                to: dataVolumesListPath({
-                  cluster: dv.cluster,
-                  namespace: dv.namespace,
-                }),
-              },
-            ]}
-          />
-        </div>
-        <Button
-          color="red"
-          variant="light"
-          leftSection={<IconTrash size={16} />}
-          disabled={busy}
-          onClick={() => setDeleteOpen(true)}
-        >
-          Delete
-        </Button>
-      </Group>
+      <PageHeader
+        back={{ label: "Data Volumes", to: dataVolumesListPath() }}
+        title={dv.name}
+        badges={<ResourceStatus resource={dv} listPath={dataVolumesListPath} />}
+        facts={
+          <ResourceFacts resource={dv} listPath={dataVolumesListPath}>
+            <PageHeaderFact label="Owner">
+              {dv.ownerKind === "VirtualMachine" && dv.ownerName ? (
+                <ResourceLink
+                  to={vmPath({
+                    cluster: dv.cluster,
+                    namespace: dv.namespace,
+                    name: dv.ownerName,
+                  })}
+                >
+                  {dv.ownerKind}/{dv.ownerName}
+                </ResourceLink>
+              ) : dv.ownerName ? (
+                [dv.ownerKind, dv.ownerName].filter(Boolean).join("/")
+              ) : null}
+            </PageHeaderFact>
+          </ResourceFacts>
+        }
+        actions={
+          <Button
+            color="red"
+            variant="light"
+            leftSection={<IconTrash size={16} />}
+            disabled={busy}
+            onClick={() => setDeleteOpen(true)}
+          >
+            Delete
+          </Button>
+        }
+      />
 
       {dv.message && (
         <Alert color="yellow" variant="light" title="Status message">

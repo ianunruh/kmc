@@ -1,10 +1,14 @@
-import { Alert, Anchor, Badge, Group, Stack, Title } from "@mantine/core";
-import { IconArrowLeft } from "@tabler/icons-react";
-import { Link, Outlet } from "react-router";
+import { Alert, Badge, Stack } from "@mantine/core";
+import { Outlet } from "react-router";
 import type { Route } from "./+types/transit-gateways.$cluster.$name";
 import { pageTitle } from "~/lib/brand";
-import { StatusBadge } from "~/ui/status-badge";
-import { DetailTabs, ResourceIdentity, ResourceLink } from "~/ui";
+import {
+  DetailTabs,
+  PageHeader,
+  PageHeaderFact,
+  ResourceFacts,
+  ResourceStatus,
+} from "~/ui";
 import { detailTabPath, transitGatewayPath, transitGatewaysListPath } from "~/lib/format";
 import { getTransitGateway } from "~/transitgateways/transitgateways.server";
 
@@ -27,44 +31,25 @@ export default function TransitGatewayDetailLayout({ loaderData }: Route.Compone
 
   return (
     <Stack gap="md">
-      <Group justify="space-between" align="flex-start">
-        <div>
-          <Anchor component={Link} to="/transit-gateways" size="sm" c="dimmed">
-            <Group gap={4}>
-              <IconArrowLeft size={14} />
-              Transit Gateways
-            </Group>
-          </Anchor>
-          <Group gap="sm" mt={6} align="center">
-            <Title order={2} size="h3">
-              {tgw.name}
-            </Title>
-            <ResourceLink
-              to={transitGatewaysListPath({
-                cluster: tgw.cluster,
-                phase: tgw.phase,
-              })}
-              underline="never"
-            >
-              <StatusBadge status={tgw.phase} />
-            </ResourceLink>
+      <PageHeader
+        back={{ label: "Transit Gateways", to: transitGatewaysListPath() }}
+        title={tgw.name}
+        badges={
+          <>
+            <ResourceStatus resource={tgw} listPath={transitGatewaysListPath} />
             {tgw.bgp?.enabled ? (
               <Badge variant="light" color="cyan">
                 BGP
               </Badge>
             ) : null}
-          </Group>
-          <ResourceIdentity
-            items={[
-              {
-                label: tgw.cluster,
-                to: transitGatewaysListPath({ cluster: tgw.cluster }),
-              },
-              { label: "TransitGateway" },
-            ]}
-          />
-        </div>
-      </Group>
+          </>
+        }
+        facts={
+          <ResourceFacts resource={tgw} listPath={transitGatewaysListPath}>
+            <PageHeaderFact label="Kind">TransitGateway</PageHeaderFact>
+          </ResourceFacts>
+        }
+      />
 
       {tgw.message && tgw.phase !== "Ready" && (
         <Alert

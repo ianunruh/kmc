@@ -24,7 +24,6 @@ import {
   ConfirmActionModal,
   DetailField,
   DetailSection,
-  RelativeTime,
   ResourceLink,
   ResourceTable,
   StatusBadge,
@@ -42,7 +41,6 @@ import {
   vmPath,
   vpcPath,
   vpcRouterCreatePath,
-  vpcsListPath,
 } from "~/lib/format";
 import { notifyActionError, notifyActionSuccess } from "~/lib/action-feedback";
 import { useRefresh } from "~/lib/refresh";
@@ -121,29 +119,6 @@ export default function VpcOverviewTab() {
       <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
         <DetailSection title="Overview">
           <SimpleGrid cols={2} spacing="sm">
-            <DetailField label="Age" value={<RelativeTime value={vpc.age} age />} />
-            <DetailField
-              label="Cluster"
-              value={
-                <ResourceLink to={vpcsListPath({ cluster: vpc.cluster })} dimmed>
-                  {vpc.cluster}
-                </ResourceLink>
-              }
-            />
-            <DetailField
-              label="Namespace"
-              value={
-                <ResourceLink
-                  to={vpcsListPath({
-                    cluster: vpc.cluster,
-                    namespace: vpc.namespace,
-                  })}
-                  dimmed
-                >
-                  {vpc.namespace}
-                </ResourceLink>
-              }
-            />
             <DetailField label="VLAN" value={<Code>{vpc.vlan}</Code>} />
             <DetailField
               label="VLAN pool"
@@ -152,10 +127,6 @@ export default function VpcOverviewTab() {
             <DetailField
               label="Bridge"
               value={vpc.bridge ? <Code>{vpc.bridge}</Code> : "—"}
-            />
-            <DetailField
-              label="Owner"
-              value={vpc.owner ? <Code>{vpc.owner}</Code> : "—"}
             />
           </SimpleGrid>
         </DetailSection>

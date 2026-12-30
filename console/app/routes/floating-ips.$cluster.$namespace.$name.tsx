@@ -1,11 +1,17 @@
-import { Badge, Button, Code, Group, Stack, Title } from "@mantine/core";
-import { IconArrowLeft, IconLink, IconTrash, IconUnlink } from "@tabler/icons-react";
+import { Badge, Button, Code, Stack } from "@mantine/core";
+import { IconLink, IconTrash, IconUnlink } from "@tabler/icons-react";
 import { useState } from "react";
 import { Link, Outlet, redirect, useFetcher } from "react-router";
 import type { Route } from "./+types/floating-ips.$cluster.$namespace.$name";
 import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
-import { ConfirmActionModal, DetailTabs, ResourceIdentity, StatusBadge } from "~/ui";
+import {
+  ConfirmActionModal,
+  DetailTabs,
+  PageHeader,
+  ResourceFacts,
+  StatusBadge,
+} from "~/ui";
 import { notifyActionError, notifyActionSuccess } from "~/lib/action-feedback";
 import { actionFailure } from "~/lib/errors";
 import {
@@ -120,84 +126,65 @@ export default function FloatingIpDetailLayout({ loaderData }: Route.ComponentPr
 
   return (
     <Stack gap="md">
-      <Group justify="space-between" align="flex-start">
-        <div>
-          <Button
-            component={Link}
-            to={floatingIpsListPath()}
-            variant="subtle"
-            size="compact-sm"
-            leftSection={<IconArrowLeft size={14} />}
-            mb="xs"
-          >
-            Floating IPs
-          </Button>
-          <Group gap="sm" mb={4}>
-            <Title order={2}>{displayTitle}</Title>
-            <Badge
-              size="sm"
-              variant="light"
-              color={fip.state === "associated" ? "teal" : "yellow"}
-            >
-              {fip.state}
-            </Badge>
-            {fip.phase ? <StatusBadge status={fip.phase} /> : null}
-          </Group>
-          <ResourceIdentity
-            items={[
-              {
-                label: fip.cluster,
-                to: floatingIpsListPath({ cluster: fip.cluster }),
-              },
-              {
-                label: fip.namespace,
-                to: floatingIpsListPath({
+      <PageHeader
+        back={{ label: "Floating IPs", to: floatingIpsListPath() }}
+        title={displayTitle}
+        badges={
+          <>
+            {fip.phase?.toLowerCase() !== fip.state && (
+              <Badge
+                size="sm"
+                variant="light"
+                color={fip.state === "associated" ? "teal" : "yellow"}
+              >
+                {fip.state}
+              </Badge>
+            )}
+            {fip.phase && <StatusBadge status={fip.phase} title="Phase" />}
+          </>
+        }
+        facts={<ResourceFacts resource={fip} listPath={floatingIpsListPath} />}
+        actions={
+          <>
+            {fip.state === "held" ? (
+              <Button
+                component={Link}
+                to={floatingIpCreatePath({
                   cluster: fip.cluster,
                   namespace: fip.namespace,
-                }),
-              },
-            ]}
-          />
-        </div>
-        <Group gap="xs">
-          {fip.state === "held" ? (
+                  vpc: fip.vpcName,
+                  publicIpv4: fip.public,
+                })}
+                variant="light"
+                color="teal"
+                leftSection={<IconLink size={16} />}
+                disabled={busy}
+              >
+                Associate
+              </Button>
+            ) : (
+              <Button
+                variant="light"
+                color="orange"
+                leftSection={<IconUnlink size={16} />}
+                disabled={busy}
+                onClick={() => setDisassociateOpen(true)}
+              >
+                Disassociate
+              </Button>
+            )}
             <Button
-              component={Link}
-              to={floatingIpCreatePath({
-                cluster: fip.cluster,
-                namespace: fip.namespace,
-                vpc: fip.vpcName,
-                publicIpv4: fip.public,
-              })}
+              color="red"
               variant="light"
-              color="teal"
-              leftSection={<IconLink size={16} />}
+              leftSection={<IconTrash size={16} />}
               disabled={busy}
+              onClick={() => setReleaseOpen(true)}
             >
-              Associate
+              Release
             </Button>
-          ) : (
-            <Button
-              variant="light"
-              color="orange"
-              leftSection={<IconUnlink size={16} />}
-              disabled={busy}
-              onClick={() => setDisassociateOpen(true)}
-            >
-              Disassociate
-            </Button>
-          )}
-          <Button
-            color="red"
-            variant="light"
-            leftSection={<IconTrash size={16} />}
-            disabled={busy}
-            onClick={() => setReleaseOpen(true)}
-          >
-            Release
-          </Button>
-        </Group>
-      </Group>
+          </>
+        }
+      />
 
       <DetailTabs
         items={[

@@ -1,14 +1,6 @@
 import { Code, SimpleGrid, Stack } from "@mantine/core";
 import { useRouteLoaderData } from "react-router";
-import {
-  CopyableValue,
-  DetailField,
-  DetailSection,
-  RelativeTime,
-  ResourceLink,
-  StatusBadge,
-} from "~/ui";
-import { objectStorageListPath } from "~/lib/format";
+import { CopyableValue, DetailField, DetailSection } from "~/ui";
 import type { loader as detailLoader } from "./object-storage.$cluster.$namespace.$name";
 
 const LAYOUT_ID = "routes/object-storage.$cluster.$namespace.$name";
@@ -21,47 +13,6 @@ export default function ObjectStorageOverviewTab() {
     <Stack gap="md">
       <DetailSection title="Overview">
         <SimpleGrid cols={{ base: 2, md: 3 }} spacing="sm">
-          <DetailField
-            label="Status"
-            value={
-              <ResourceLink
-                to={objectStorageListPath({
-                  cluster: bucket.cluster,
-                  status: bucket.status,
-                })}
-                underline="never"
-              >
-                <StatusBadge status={bucket.status} />
-              </ResourceLink>
-            }
-          />
-          <DetailField label="Phase" value={bucket.phase} />
-          <DetailField label="Age" value={<RelativeTime value={bucket.age} age />} />
-          <DetailField
-            label="Cluster"
-            value={
-              <ResourceLink
-                to={objectStorageListPath({ cluster: bucket.cluster })}
-                dimmed
-              >
-                {bucket.cluster}
-              </ResourceLink>
-            }
-          />
-          <DetailField
-            label="Namespace"
-            value={
-              <ResourceLink
-                to={objectStorageListPath({
-                  cluster: bucket.cluster,
-                  namespace: bucket.namespace,
-                })}
-                dimmed
-              >
-                {bucket.namespace}
-              </ResourceLink>
-            }
-          />
           <DetailField
             label="Bucket name"
             value={

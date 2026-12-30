@@ -1,11 +1,17 @@
-import { Alert, Anchor, Badge, Button, Group, Stack, Title } from "@mantine/core";
-import { IconArrowLeft, IconPencil, IconTrash } from "@tabler/icons-react";
+import { Alert, Badge, Button, Stack } from "@mantine/core";
+import { IconPencil, IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
 import { Link, Outlet, redirect, useFetcher } from "react-router";
 import type { Route } from "./+types/instancetypes.$cluster.$name";
 import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
-import { ConfirmDeleteModal, DetailTabs, ResourceIdentity } from "~/ui";
+import {
+  ConfirmDeleteModal,
+  DetailTabs,
+  PageHeader,
+  PageHeaderFact,
+  ResourceFacts,
+} from "~/ui";
 import { notifyActionError } from "~/lib/action-feedback";
 import { actionFailure } from "~/lib/errors";
 import {
@@ -71,42 +77,34 @@ export default function InstanceTypeDetailLayout({ loaderData }: Route.Component
 
   return (
     <Stack gap="md">
-      <Group justify="space-between" align="flex-start">
-        <div>
-          <Anchor component={Link} to="/instancetypes" size="sm" c="dimmed">
-            <Group gap={4}>
-              <IconArrowLeft size={14} />
-              Instance Types
-            </Group>
-          </Anchor>
-          <Group gap="sm" mt={6} align="center">
-            <Title order={2} size="h3">
-              {it.name}
-            </Title>
-            {it.builtin ? (
-              <Badge variant="light" color="blue">
-                Built-in
-              </Badge>
-            ) : (
-              <Badge variant="light" color="gray">
-                Custom
-              </Badge>
+      <PageHeader
+        back={{ label: "Instance Types", to: instanceTypesListPath() }}
+        title={it.name}
+        badges={
+          it.builtin ? (
+            <Badge variant="light" color="blue">
+              Built-in
+            </Badge>
+          ) : (
+            <Badge variant="light" color="gray">
+              Custom
+            </Badge>
+          )
+        }
+        facts={
+          <ResourceFacts resource={it} listPath={instanceTypesListPath}>
+            <PageHeaderFact label="Kind">
+              VirtualMachineClusterInstancetype
+            </PageHeaderFact>
+            {it.class && (
+              <PageHeaderFact label="Class">
+                {instanceTypeClassLabel(it.class)}
+              </PageHeaderFact>
             )}
-          </Group>
-          <ResourceIdentity
-            separator=" · "
-            items={[
-              {
-                label: it.cluster,
-                to: instanceTypesListPath({ cluster: it.cluster }),
-              },
-              { label: "VirtualMachineClusterInstancetype" },
-              ...(it.class ? [{ label: instanceTypeClassLabel(it.class) }] : []),
-            ]}
-          />
-        </div>
-        <Group>
-          {!it.builtin && (
+          </ResourceFacts>
+        }
+        actions={
+          !it.builtin && (
             <>
               <Button
                 component={Link}
@@ -126,9 +124,9 @@ export default function InstanceTypeDetailLayout({ loaderData }: Route.Component
                 Delete
               </Button>
             </>
-          )}
-        </Group>
-      </Group>
+          )
+        }
+      />
 
       {it.builtin && (
         <Alert color="blue" variant="light" title="Built-in instance type">

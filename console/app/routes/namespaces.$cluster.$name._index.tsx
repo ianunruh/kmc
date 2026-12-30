@@ -1,13 +1,8 @@
 import { Button, Code, SimpleGrid, Stack } from "@mantine/core";
 import { IconAdjustments } from "@tabler/icons-react";
 import { Link, useRouteLoaderData } from "react-router";
-import { DetailField, DetailSection, RelativeTime, ResourceLink } from "~/ui";
-import {
-  namespaceEditPath,
-  namespacesListPath,
-  vpcsListPath,
-  vmsListPath,
-} from "~/lib/format";
+import { DetailField, DetailSection, ResourceLink } from "~/ui";
+import { namespaceEditPath, vpcsListPath, vmsListPath } from "~/lib/format";
 import { NamespaceCapacityPanel } from "~/namespaces/capacity-panel";
 import type { loader as detailLoader } from "./namespaces.$cluster.$name";
 
@@ -21,17 +16,7 @@ export default function NamespaceOverviewTab() {
     <Stack gap="md">
       <DetailSection title="Overview">
         <SimpleGrid cols={2} spacing="sm">
-          <DetailField
-            label="Cluster"
-            value={
-              <ResourceLink to={namespacesListPath({ cluster: ns.cluster })} dimmed>
-                {ns.cluster}
-              </ResourceLink>
-            }
-          />
           <DetailField label="Name" value={ns.name} />
-          <DetailField label="Phase" value={ns.phase} />
-          <DetailField label="Age" value={<RelativeTime value={ns.age} age />} />
           <DetailField label="UID" value={ns.uid ? <Code>{ns.uid}</Code> : undefined} />
           <DetailField
             label="Virtual Machines"

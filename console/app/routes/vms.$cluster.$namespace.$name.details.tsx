@@ -1,14 +1,4 @@
-import {
-  Badge,
-  Button,
-  Code,
-  Group,
-  SimpleGrid,
-  Stack,
-  Table,
-  Text,
-} from "@mantine/core";
-import { useFetcher, useRouteLoaderData } from "react-router";
+import { Badge, Code, Group, SimpleGrid, Stack, Table, Text } from "@mantine/core";
 import {
   ClampedText,
   DetailField,
@@ -16,30 +6,11 @@ import {
   RelativeTime,
   ResourceLink,
 } from "~/ui";
-import type { RootLoaderData } from "~/root";
-import { instanceTypePath, sizeLabel, vmPath, vmsListPath } from "~/lib/format";
-import { notifyActionError, notifyActionSuccess } from "~/lib/action-feedback";
-import { useRefresh } from "~/lib/refresh";
-import { useFetcherResult } from "~/lib/use-fetcher-result";
-import { intentSuccessLabel, useVmDetail, volumeHref } from "~/vms/vm-detail-shared";
+import { instanceTypePath, sizeLabel } from "~/lib/format";
+import { useVmDetail, volumeHref } from "~/vms/vm-detail-shared";
 
 export default function VmDetailsTab() {
   const { vm } = useVmDetail();
-  const claimFetcher = useFetcher<{ ok?: boolean; error?: string; intent?: string }>();
-  const { refreshNow } = useRefresh();
-  const root = useRouteLoaderData("root") as RootLoaderData | undefined;
-  const canClaim = Boolean(root?.user?.githubLogin) && !vm.owner;
-  const claiming = claimFetcher.state !== "idle";
-
-  useFetcherResult(claimFetcher, (data) => {
-    if (data.error) {
-      notifyActionError("Action failed", data.error, { intent: data.intent });
-    } else if (data.ok) {
-      notifyActionSuccess("Done", `VM ${intentSuccessLabel(data.intent)} succeeded`);
-      refreshNow();
-    }
-  });
-
   const rootVolume =
     vm.volumes.find((v) => v.kind === "DataVolume" && v.linkName) ?? null;
   const rootVolumeHref = rootVolume
@@ -51,38 +22,6 @@ export default function VmDetailsTab() {
       <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
         <DetailSection title="Overview">
           <SimpleGrid cols={2} spacing="sm">
-            <DetailField label="Age" value={<RelativeTime value={vm.age} age />} />
-            <DetailField
-              label="Owner"
-              value={
-                vm.owner ? (
-                  <ResourceLink
-                    to={vmsListPath({ cluster: vm.cluster, owner: vm.owner })}
-                  >
-                    <Code>{vm.owner}</Code>
-                  </ResourceLink>
-                ) : canClaim ? (
-                  <Group gap="xs">
-                    <Text size="sm" c="dimmed">
-                      —
-                    </Text>
-                    <Button
-                      size="compact-xs"
-                      variant="light"
-                      loading={claiming}
-                      onClick={() =>
-                        claimFetcher.submit(
-                          { intent: "claim-owner" },
-                          { method: "post", action: vmPath(vm) },
-                        )
-                      }
-                    >
-                      Claim
-                    </Button>
-                  </Group>
-                ) : undefined
-              }
-            />
             <DetailField label="Node" value={vm.nodeName} />
             <DetailField label="Run strategy" value={vm.runStrategy} />
             <DetailField label="Size" value={sizeLabel(vm)} />

@@ -1,10 +1,8 @@
-import { Alert, Anchor, Group, Stack, Title } from "@mantine/core";
-import { IconArrowLeft } from "@tabler/icons-react";
-import { Link, Outlet } from "react-router";
+import { Alert, Stack } from "@mantine/core";
+import { Outlet } from "react-router";
 import type { Route } from "./+types/clusters.$cluster.$namespace.$name";
 import { pageTitle } from "~/lib/brand";
-import { StatusBadge } from "~/ui/status-badge";
-import { DetailTabs, ResourceIdentity, ResourceLink } from "~/ui";
+import { DetailTabs, PageHeader, ResourceFacts, ResourceStatus } from "~/ui";
 import { detailTabPath, kubeClusterPath, kubeClustersListPath } from "~/lib/format";
 import { getKubeCluster } from "~/clusters/clusters.server";
 
@@ -27,45 +25,12 @@ export default function ClusterDetailLayout({ loaderData }: Route.ComponentProps
 
   return (
     <Stack gap="md">
-      <Group justify="space-between" align="flex-start">
-        <div>
-          <Anchor component={Link} to="/clusters" size="sm" c="dimmed">
-            <Group gap={4}>
-              <IconArrowLeft size={14} />
-              Kubernetes
-            </Group>
-          </Anchor>
-          <Group gap="sm" mt={6} align="center">
-            <Title order={2} size="h3">
-              {kubeCluster.name}
-            </Title>
-            <ResourceLink
-              to={kubeClustersListPath({
-                cluster: kubeCluster.cluster,
-                status: kubeCluster.status,
-              })}
-              underline="never"
-            >
-              <StatusBadge status={kubeCluster.status} />
-            </ResourceLink>
-          </Group>
-          <ResourceIdentity
-            items={[
-              {
-                label: kubeCluster.cluster,
-                to: kubeClustersListPath({ cluster: kubeCluster.cluster }),
-              },
-              {
-                label: kubeCluster.namespace,
-                to: kubeClustersListPath({
-                  cluster: kubeCluster.cluster,
-                  namespace: kubeCluster.namespace,
-                }),
-              },
-            ]}
-          />
-        </div>
-      </Group>
+      <PageHeader
+        back={{ label: "Kubernetes", to: kubeClustersListPath() }}
+        title={kubeCluster.name}
+        badges={<ResourceStatus resource={kubeCluster} listPath={kubeClustersListPath} />}
+        facts={<ResourceFacts resource={kubeCluster} listPath={kubeClustersListPath} />}
+      />
 
       {kubeCluster.failureMessage && (
         <Alert color="red" variant="light" title="Failure">

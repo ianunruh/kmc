@@ -1,11 +1,17 @@
-import { Alert, Anchor, Badge, Button, Group, Stack, Title } from "@mantine/core";
-import { IconArrowLeft, IconPencil, IconTrash } from "@tabler/icons-react";
+import { Alert, Badge, Button, Group, Stack } from "@mantine/core";
+import { IconPencil, IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
 import { Link, Outlet, redirect, useFetcher } from "react-router";
 import type { Route } from "./+types/load-balancers.$cluster.$namespace.$name";
 import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
-import { ConfirmDeleteModal, CopyButton, DetailTabs, ResourceIdentity } from "~/ui";
+import {
+  ConfirmDeleteModal,
+  CopyButton,
+  DetailTabs,
+  PageHeader,
+  ResourceFacts,
+} from "~/ui";
 import { notifyActionError, notifyActionSuccess } from "~/lib/action-feedback";
 import { actionFailure } from "~/lib/errors";
 import {
@@ -71,18 +77,11 @@ export default function LoadBalancerDetailLayout({ loaderData }: Route.Component
 
   return (
     <Stack gap="md">
-      <Group justify="space-between" align="flex-start">
-        <div>
-          <Anchor component={Link} to="/load-balancers" size="sm" c="dimmed">
-            <Group gap={4}>
-              <IconArrowLeft size={14} />
-              Load Balancers
-            </Group>
-          </Anchor>
-          <Group gap="sm" mt={6} align="center">
-            <Title order={2} size="h3">
-              {lb.name}
-            </Title>
+      <PageHeader
+        back={{ label: "Load Balancers", to: loadBalancersListPath() }}
+        title={lb.name}
+        badges={
+          <>
             <Badge variant="light" color="teal">
               LoadBalancer
             </Badge>
@@ -103,46 +102,34 @@ export default function LoadBalancerDetailLayout({ loaderData }: Route.Component
             )}
             {lb.endpointsTotal != null && (
               <Badge variant="light" color="gray">
-                {lb.endpointsReady ?? 0}/{lb.endpointsTotal} endpoints
+                {lb.endpointsReady ?? 0}/{lb.endpointsTotal} endpoints ready
               </Badge>
             )}
-          </Group>
-          <ResourceIdentity
-            items={[
-              {
-                label: lb.cluster,
-                to: loadBalancersListPath({ cluster: lb.cluster }),
-              },
-              {
-                label: lb.namespace,
-                to: loadBalancersListPath({
-                  cluster: lb.cluster,
-                  namespace: lb.namespace,
-                }),
-              },
-            ]}
-          />
-        </div>
-        <Group gap="xs">
-          <Button
-            component={Link}
-            to={loadBalancerEditPath(lb)}
-            variant="light"
-            leftSection={<IconPencil size={16} />}
-          >
-            Edit
-          </Button>
-          <Button
-            color="red"
-            variant="light"
-            leftSection={<IconTrash size={16} />}
-            onClick={() => setDeleteOpen(true)}
-            loading={busy}
-          >
-            Delete
-          </Button>
-        </Group>
-      </Group>
+          </>
+        }
+        facts={<ResourceFacts resource={lb} listPath={loadBalancersListPath} />}
+        actions={
+          <>
+            <Button
+              component={Link}
+              to={loadBalancerEditPath(lb)}
+              variant="light"
+              leftSection={<IconPencil size={16} />}
+            >
+              Edit
+            </Button>
+            <Button
+              color="red"
+              variant="light"
+              leftSection={<IconTrash size={16} />}
+              onClick={() => setDeleteOpen(true)}
+              loading={busy}
+            >
+              Delete
+            </Button>
+          </>
+        }
+      />
 
       {!lb.externalAddress && (
         <Alert color="yellow" variant="light" title="External address pending">

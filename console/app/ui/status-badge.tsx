@@ -10,6 +10,8 @@ const STATUS_COLORS: Record<string, string> = {
   OpenConfirm: "yellow",
   Idle: "gray",
   Bound: "teal",
+  Associated: "teal",
+  Held: "yellow",
   Available: "teal",
   Provisioned: "cyan",
   Starting: "yellow",
@@ -35,10 +37,23 @@ const STATUS_COLORS: Record<string, string> = {
   Unknown: "gray",
 };
 
-export function StatusBadge({ status }: { status: string }) {
+export function StatusBadge({
+  status,
+  title,
+  prefix,
+}: {
+  status: string;
+  title?: string;
+  prefix?: string;
+}) {
   const color = STATUS_COLORS[status] ?? "gray";
   return (
-    <span className="kmc-status" style={{ color: `var(--mantine-color-${color}-text)` }}>
+    <span
+      className="kmc-status"
+      title={title}
+      style={{ color: `var(--mantine-color-${color}-text)` }}
+    >
+      {prefix && `${prefix} `}
       {status || "Unknown"}
     </span>
   );

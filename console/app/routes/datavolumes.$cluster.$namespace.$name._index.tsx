@@ -9,8 +9,7 @@ import {
   ResourceTable,
   Table,
 } from "~/ui";
-import { StatusBadge } from "~/ui/status-badge";
-import { dataVolumesListPath, vmPath } from "~/lib/format";
+import { vmPath } from "~/lib/format";
 import type { loader as detailLoader } from "./datavolumes.$cluster.$namespace.$name";
 
 const LAYOUT_ID = "routes/datavolumes.$cluster.$namespace.$name";
@@ -24,69 +23,12 @@ export default function DataVolumeOverviewTab() {
       <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
         <DetailSection title="Overview">
           <SimpleGrid cols={2} spacing="sm">
-            <DetailField
-              label="Phase"
-              value={
-                <ResourceLink
-                  to={dataVolumesListPath({
-                    cluster: dv.cluster,
-                    phase: dv.phase,
-                  })}
-                  underline="never"
-                >
-                  <StatusBadge status={dv.phase} />
-                </ResourceLink>
-              }
-            />
             <DetailField label="Progress" value={dv.progress} />
-            <DetailField label="Age" value={<RelativeTime value={dv.age} age />} />
-            <DetailField
-              label="Cluster"
-              value={
-                <ResourceLink to={dataVolumesListPath({ cluster: dv.cluster })} dimmed>
-                  {dv.cluster}
-                </ResourceLink>
-              }
-            />
-            <DetailField
-              label="Namespace"
-              value={
-                <ResourceLink
-                  to={dataVolumesListPath({
-                    cluster: dv.cluster,
-                    namespace: dv.namespace,
-                  })}
-                  dimmed
-                >
-                  {dv.namespace}
-                </ResourceLink>
-              }
-            />
             <DetailField label="Size" value={dv.size} />
             <DetailField label="Storage class" value={dv.storageClass} />
             <DetailField label="Volume mode" value={dv.volumeMode} />
             <DetailField label="Access modes" value={dv.accessModes?.join(", ")} />
             <DetailField label="Claim" value={dv.claimName} />
-            <DetailField
-              label="Owner"
-              value={
-                dv.ownerName ? (
-                  dv.ownerKind === "VirtualMachine" ? (
-                    <ResourceLink
-                      to={vmPath({
-                        cluster: dv.cluster,
-                        namespace: dv.namespace,
-                        name: dv.ownerName,
-                      })}
-                    >
-                      {dv.ownerKind}/{dv.ownerName}
-                    </ResourceLink>
-                  ) : (
-                    `${dv.ownerKind}/${dv.ownerName}`
-                  )
-                ) : undefined
-              }
-            />
             <DetailField
               label="Attached VM"
               value={

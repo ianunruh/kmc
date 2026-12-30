@@ -1,4 +1,4 @@
-import { Badge, Code, SimpleGrid, Stack, Text } from "@mantine/core";
+import { Code, SimpleGrid, Stack, Text } from "@mantine/core";
 import { useRouteLoaderData } from "react-router";
 import {
   ConditionsSection,
@@ -8,7 +8,7 @@ import {
   ResourceLink,
   StatusBadge,
 } from "~/ui";
-import { floatingIpsListPath, routerPath, vmPath, vpcPath } from "~/lib/format";
+import { routerPath, vmPath, vpcPath } from "~/lib/format";
 import type { loader as detailLoader } from "./floating-ips.$cluster.$namespace.$name";
 
 const LAYOUT_ID = "routes/floating-ips.$cluster.$namespace.$name";
@@ -24,47 +24,8 @@ export default function FloatingIpOverviewTab() {
         <DetailSection title="Overview">
           <SimpleGrid cols={2} spacing="sm">
             <DetailField
-              label="State"
-              value={
-                <Badge
-                  size="sm"
-                  variant="light"
-                  color={fip.state === "associated" ? "teal" : "yellow"}
-                >
-                  {fip.state}
-                </Badge>
-              }
-            />
-            <DetailField
-              label="Phase"
-              value={fip.phase ? <StatusBadge status={fip.phase} /> : "—"}
-            />
-            <DetailField
               label="Programmed"
               value={fip.programmed == null ? "—" : fip.programmed ? "Yes" : "No"}
-            />
-            <DetailField label="Age" value={<RelativeTime value={fip.age} age />} />
-            <DetailField
-              label="Cluster"
-              value={
-                <ResourceLink to={floatingIpsListPath({ cluster: fip.cluster })} dimmed>
-                  {fip.cluster}
-                </ResourceLink>
-              }
-            />
-            <DetailField
-              label="Namespace"
-              value={
-                <ResourceLink
-                  to={floatingIpsListPath({
-                    cluster: fip.cluster,
-                    namespace: fip.namespace,
-                  })}
-                  dimmed
-                >
-                  {fip.namespace}
-                </ResourceLink>
-              }
             />
             <DetailField label="Name" value={<Code>{fip.name}</Code>} />
             <DetailField label="UID" value={fip.uid ? <Code>{fip.uid}</Code> : "—"} />

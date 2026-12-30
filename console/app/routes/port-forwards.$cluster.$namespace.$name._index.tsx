@@ -8,7 +8,7 @@ import {
   ResourceLink,
   StatusBadge,
 } from "~/ui";
-import { portForwardsListPath, routerPath, vmPath, vpcPath } from "~/lib/format";
+import { routerPath, vmPath, vpcPath } from "~/lib/format";
 import type { loader as detailLoader } from "./port-forwards.$cluster.$namespace.$name";
 
 const LAYOUT_ID = "routes/port-forwards.$cluster.$namespace.$name";
@@ -32,35 +32,8 @@ export default function PortForwardOverviewTab() {
               }
             />
             <DetailField
-              label="Phase"
-              value={pf.phase ? <StatusBadge status={pf.phase} /> : "—"}
-            />
-            <DetailField
               label="Programmed"
               value={pf.programmed == null ? "—" : pf.programmed ? "Yes" : "No"}
-            />
-            <DetailField label="Age" value={<RelativeTime value={pf.age} age />} />
-            <DetailField
-              label="Cluster"
-              value={
-                <ResourceLink to={portForwardsListPath({ cluster: pf.cluster })} dimmed>
-                  {pf.cluster}
-                </ResourceLink>
-              }
-            />
-            <DetailField
-              label="Namespace"
-              value={
-                <ResourceLink
-                  to={portForwardsListPath({
-                    cluster: pf.cluster,
-                    namespace: pf.namespace,
-                  })}
-                  dimmed
-                >
-                  {pf.namespace}
-                </ResourceLink>
-              }
             />
             <DetailField label="Name" value={<Code>{pf.name}</Code>} />
             <DetailField label="UID" value={pf.uid ? <Code>{pf.uid}</Code> : "—"} />

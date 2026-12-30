@@ -1,12 +1,17 @@
-import { Anchor, Badge, Button, Group, Stack, Title } from "@mantine/core";
-import { IconArrowLeft, IconTrash } from "@tabler/icons-react";
+import { Badge, Button, Stack } from "@mantine/core";
+import { IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
-import { Link, Outlet, redirect, useFetcher } from "react-router";
+import { Outlet, redirect, useFetcher } from "react-router";
 import type { Route } from "./+types/object-storage.$cluster.$namespace.$name";
 import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
-import { StatusBadge } from "~/ui/status-badge";
-import { ConfirmDeleteModal, DetailTabs, ResourceIdentity, ResourceLink } from "~/ui";
+import {
+  ConfirmDeleteModal,
+  DetailTabs,
+  PageHeader,
+  ResourceFacts,
+  ResourceStatus,
+} from "~/ui";
 import { notifyActionError, notifyActionSuccess } from "~/lib/action-feedback";
 import { actionFailure } from "~/lib/errors";
 import { detailTabPath, objectStorageListPath, objectStoragePath } from "~/lib/format";
@@ -73,27 +78,12 @@ export default function ObjectStorageDetailLayout({ loaderData }: Route.Componen
 
   return (
     <Stack gap="md">
-      <Group justify="space-between" align="flex-start">
-        <div>
-          <Anchor component={Link} to="/object-storage" size="sm" c="dimmed">
-            <Group gap={4}>
-              <IconArrowLeft size={14} />
-              Object Storage
-            </Group>
-          </Anchor>
-          <Group gap="sm" mt={6} align="center">
-            <Title order={2} size="h3">
-              {bucket.name}
-            </Title>
-            <ResourceLink
-              to={objectStorageListPath({
-                cluster: bucket.cluster,
-                status: bucket.status,
-              })}
-              underline="never"
-            >
-              <StatusBadge status={bucket.status} />
-            </ResourceLink>
+      <PageHeader
+        back={{ label: "Object Storage", to: objectStorageListPath() }}
+        title={bucket.name}
+        badges={
+          <>
+            <ResourceStatus resource={bucket} listPath={objectStorageListPath} />
             {bucket.managedByKmc ? (
               <Badge size="sm" variant="light" color="accent">
                 kmc
@@ -103,24 +93,10 @@ export default function ObjectStorageDetailLayout({ loaderData }: Route.Componen
                 external
               </Badge>
             )}
-          </Group>
-          <ResourceIdentity
-            items={[
-              {
-                label: bucket.cluster,
-                to: objectStorageListPath({ cluster: bucket.cluster }),
-              },
-              {
-                label: bucket.namespace,
-                to: objectStorageListPath({
-                  cluster: bucket.cluster,
-                  namespace: bucket.namespace,
-                }),
-              },
-            ]}
-          />
-        </div>
-        <Group gap="xs" wrap="wrap" justify="flex-end">
+          </>
+        }
+        facts={<ResourceFacts resource={bucket} listPath={objectStorageListPath} />}
+        actions={
           <Button
             color="red"
             variant="light"
@@ -130,8 +106,8 @@ export default function ObjectStorageDetailLayout({ loaderData }: Route.Componen
           >
             Delete
           </Button>
-        </Group>
-      </Group>
+        }
+      />
 
       <DetailTabs
         items={[

@@ -1,12 +1,18 @@
-import { Anchor, Badge, Button, Group, Stack, Title } from "@mantine/core";
-import { IconArrowLeft, IconTerminal2, IconTrash } from "@tabler/icons-react";
+import { Badge, Button, Stack } from "@mantine/core";
+import { IconTerminal2, IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
 import { Link, Outlet, redirect, useFetcher } from "react-router";
 import type { Route } from "./+types/databases.$cluster.$namespace.$name";
 import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
-import { StatusBadge } from "~/ui/status-badge";
-import { ConfirmDeleteModal, DetailTabs, ResourceIdentity, ResourceLink } from "~/ui";
+import {
+  ConfirmDeleteModal,
+  DetailTabs,
+  PageHeader,
+  PageHeaderFact,
+  ResourceFacts,
+  ResourceStatus,
+} from "~/ui";
 import { notifyActionError, notifyActionSuccess } from "~/lib/action-feedback";
 import { actionFailure } from "~/lib/errors";
 import {
@@ -81,24 +87,12 @@ export default function DatabaseDetailLayout({ loaderData }: Route.ComponentProp
 
   return (
     <Stack gap="md">
-      <Group justify="space-between" align="flex-start">
-        <div>
-          <Anchor component={Link} to="/databases" size="sm" c="dimmed">
-            <Group gap={4}>
-              <IconArrowLeft size={14} />
-              Databases
-            </Group>
-          </Anchor>
-          <Group gap="sm" mt={6} align="center">
-            <Title order={2} size="h3">
-              {db.name}
-            </Title>
-            <ResourceLink
-              to={databasesListPath({ cluster: db.cluster, status: db.status })}
-              underline="never"
-            >
-              <StatusBadge status={db.status} />
-            </ResourceLink>
+      <PageHeader
+        back={{ label: "Databases", to: databasesListPath() }}
+        title={db.name}
+        badges={
+          <>
+            <ResourceStatus resource={db} listPath={databasesListPath} />
             {db.managedByKmc ? (
               <Badge size="sm" variant="light" color="accent">
                 kmc
@@ -113,48 +107,43 @@ export default function DatabaseDetailLayout({ loaderData }: Route.ComponentProp
                 {db.sizePreset}
               </Badge>
             ) : null}
-          </Group>
-          <ResourceIdentity
-            items={[
-              { label: db.cluster, to: databasesListPath({ cluster: db.cluster }) },
-              {
-                label: db.namespace,
-                to: databasesListPath({
-                  cluster: db.cluster,
-                  namespace: db.namespace,
-                }),
-              },
-            ]}
-          />
-        </div>
-        <Group gap="xs" wrap="wrap" justify="flex-end">
-          {loaderData.psqlTerminalEnabled && (
+          </>
+        }
+        facts={
+          <ResourceFacts resource={db} listPath={databasesListPath}>
+            <PageHeaderFact label="Database owner">{db.owner}</PageHeaderFact>
+          </ResourceFacts>
+        }
+        actions={
+          <>
+            {loaderData.psqlTerminalEnabled && (
+              <Button
+                component={Link}
+                to={databaseTerminalPath(db)}
+                variant="default"
+                leftSection={<IconTerminal2 size={16} />}
+                disabled={!canOpenDatabaseTerminal(db)}
+                title={
+                  canOpenDatabaseTerminal(db)
+                    ? "Open psql as the app user"
+                    : "psql requires a primary instance"
+                }
+              >
+                Terminal
+              </Button>
+            )}
             <Button
-              component={Link}
-              to={databaseTerminalPath(db)}
-              variant="default"
-              leftSection={<IconTerminal2 size={16} />}
-              disabled={!canOpenDatabaseTerminal(db)}
-              title={
-                canOpenDatabaseTerminal(db)
-                  ? "Open psql as the app user"
-                  : "psql requires a primary instance"
-              }
+              color="red"
+              variant="light"
+              leftSection={<IconTrash size={16} />}
+              disabled={busy}
+              onClick={() => setDeleteOpen(true)}
             >
-              Terminal
+              Delete
             </Button>
-          )}
-          <Button
-            color="red"
-            variant="light"
-            leftSection={<IconTrash size={16} />}
-            disabled={busy}
-            onClick={() => setDeleteOpen(true)}
-          >
-            Delete
-          </Button>
-        </Group>
-      </Group>
+          </>
+        }
+      />
 
       <DetailTabs
         items={[

@@ -5,18 +5,12 @@ import {
   CopyableValue,
   DetailField,
   DetailSection,
-  RelativeTime,
   ResourceLink,
   ResourceTable,
   StatusBadge,
   Table,
 } from "~/ui";
-import {
-  httpRouteHostUrl,
-  httpRoutesListPath,
-  loadBalancerPath,
-  vmPath,
-} from "~/lib/format";
+import { httpRouteHostUrl, loadBalancerPath, vmPath } from "~/lib/format";
 import { formatLabelSelector, membershipModeLabel } from "~/backends/membership";
 import type { loader as detailLoader } from "./http-routes.$cluster.$namespace.$name";
 
@@ -39,37 +33,8 @@ export default function HttpRouteOverviewTab() {
       <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
         <DetailSection title="Overview">
           <SimpleGrid cols={2} spacing="sm">
-            <DetailField label="Age" value={<RelativeTime value={route.age} age />} />
-            <DetailField
-              label="Cluster"
-              value={
-                <ResourceLink to={httpRoutesListPath({ cluster: route.cluster })} dimmed>
-                  {route.cluster}
-                </ResourceLink>
-              }
-            />
-            <DetailField
-              label="Namespace"
-              value={
-                <ResourceLink
-                  to={httpRoutesListPath({
-                    cluster: route.cluster,
-                    namespace: route.namespace,
-                  })}
-                  dimmed
-                >
-                  {route.namespace}
-                </ResourceLink>
-              }
-            />
             <DetailField label="Gateway" value={parentLabel} />
             <DetailField label="Listener" value={parent?.sectionName} />
-            <DetailField
-              label="Accepted"
-              value={
-                route.accepted == null ? undefined : route.accepted ? "True" : "False"
-              }
-            />
             <DetailField
               label="Address"
               value={route.address ? <CopyableValue value={route.address} /> : undefined}
@@ -117,14 +82,6 @@ export default function HttpRouteOverviewTab() {
                     <Code>{route.serviceName}</Code>
                   )
                 ) : undefined
-              }
-            />
-            <DetailField
-              label="Endpoints"
-              value={
-                route.endpointsTotal != null
-                  ? `${route.endpointsReady ?? 0}/${route.endpointsTotal} ready`
-                  : undefined
               }
             />
           </SimpleGrid>

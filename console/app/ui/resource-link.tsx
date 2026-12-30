@@ -1,7 +1,7 @@
-import { Anchor, Text } from "@mantine/core";
+import { Anchor } from "@mantine/core";
 import type { ReactNode } from "react";
-import { Fragment } from "react";
 import { Link } from "react-router";
+import { StatusBadge } from "./status-badge";
 
 /** In-console link to another resource or filtered list view. */
 export function ResourceLink({
@@ -33,31 +33,25 @@ export function ResourceLink({
   );
 }
 
-/**
- * Breadcrumb-style identity under a detail page title
- * (e.g. `cluster / namespace` with each segment linked).
- */
-export function ResourceIdentity({
-  items,
-  separator = " / ",
+/** Link the primary badge to the inventory and keep a distinct raw phase visible. */
+export function ResourceStatus({
+  resource: { cluster, status, phase },
+  listPath,
 }: {
-  items: Array<{ label: string; to?: string }>;
-  separator?: string;
+  resource: { cluster: string; status?: string; phase?: string };
+  listPath: (filters: { cluster: string; status?: string; phase?: string }) => string;
 }) {
+  const primary = status || phase;
+  if (!primary) return null;
   return (
-    <Text size="sm" c="dimmed" mt={4} component="div">
-      {items.map((item, i) => (
-        <Fragment key={`${item.label}-${i}`}>
-          {i > 0 ? separator : null}
-          {item.to ? (
-            <ResourceLink to={item.to} dimmed>
-              {item.label}
-            </ResourceLink>
-          ) : (
-            item.label
-          )}
-        </Fragment>
-      ))}
-    </Text>
+    <>
+      <ResourceLink
+        to={listPath(status ? { cluster, status } : { cluster, phase })}
+        underline="never"
+      >
+        <StatusBadge status={primary} title={status ? "Status" : "Phase"} />
+      </ResourceLink>
+      {phase && phase !== primary && <StatusBadge status={phase} title="Phase" />}
+    </>
   );
 }

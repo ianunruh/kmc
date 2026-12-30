@@ -5,12 +5,9 @@ import {
   DetailField,
   DetailSection,
   RelativeTime,
-  ResourceLink,
   ResourceTable,
-  StatusBadge,
   Table,
 } from "~/ui";
-import { databasesListPath } from "~/lib/format";
 import { DatabaseMetricsPanel } from "~/databases/db-metrics-panel";
 import type { loader as detailLoader } from "./databases.$cluster.$namespace.$name";
 
@@ -47,44 +44,6 @@ export default function DatabaseOverviewTab() {
       <DetailSection title="Overview">
         <SimpleGrid cols={{ base: 2, md: 3 }} spacing="sm">
           <DetailField
-            label="Status"
-            value={
-              <ResourceLink
-                to={databasesListPath({
-                  cluster: db.cluster,
-                  status: db.status,
-                })}
-                underline="never"
-              >
-                <StatusBadge status={db.status} />
-              </ResourceLink>
-            }
-          />
-          <DetailField label="Phase" value={db.phase} />
-          <DetailField label="Age" value={<RelativeTime value={db.age} age />} />
-          <DetailField
-            label="Cluster"
-            value={
-              <ResourceLink to={databasesListPath({ cluster: db.cluster })} dimmed>
-                {db.cluster}
-              </ResourceLink>
-            }
-          />
-          <DetailField
-            label="Namespace"
-            value={
-              <ResourceLink
-                to={databasesListPath({
-                  cluster: db.cluster,
-                  namespace: db.namespace,
-                })}
-                dimmed
-              >
-                {db.namespace}
-              </ResourceLink>
-            }
-          />
-          <DetailField
             label="Instances"
             value={`${db.readyInstances} ready / ${db.instances} desired`}
           />
@@ -115,7 +74,6 @@ export default function DatabaseOverviewTab() {
             }
           />
           <DetailField label="Database" value={db.databaseName} />
-          <DetailField label="Owner" value={db.owner} />
           <DetailField label="Ownership" value={db.managedByKmc ? "kmc" : "external"} />
           <DetailField label="Size preset" value={db.sizePreset} />
           <DetailField label="UID" value={db.uid ? <Code>{db.uid}</Code> : undefined} />

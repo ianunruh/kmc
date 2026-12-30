@@ -11,7 +11,7 @@ import {
   StatusBadge,
   Table,
 } from "~/ui";
-import { formatReplicaCounts, kubeClustersListPath, vpcPath } from "~/lib/format";
+import { formatReplicaCounts, vpcPath } from "~/lib/format";
 
 const LAYOUT_ID = "routes/clusters.$cluster.$namespace.$name";
 
@@ -30,24 +30,6 @@ export default function ClusterOverviewTab() {
         <DetailSection title="Overview">
           <SimpleGrid cols={2} spacing="sm">
             <DetailField
-              label="Status"
-              value={
-                <ResourceLink
-                  to={kubeClustersListPath({
-                    cluster: kubeCluster.cluster,
-                    status: kubeCluster.status,
-                  })}
-                  underline="never"
-                >
-                  <StatusBadge status={kubeCluster.status} />
-                </ResourceLink>
-              }
-            />
-            <DetailField
-              label="Phase"
-              value={<StatusBadge status={kubeCluster.phase} />}
-            />
-            <DetailField
               label="Version"
               value={kubeCluster.version ? <Code>{kubeCluster.version}</Code> : "—"}
             />
@@ -55,35 +37,6 @@ export default function ClusterOverviewTab() {
               label="Cluster class"
               value={
                 kubeCluster.clusterClass ? <Code>{kubeCluster.clusterClass}</Code> : "—"
-              }
-            />
-            <DetailField
-              label="Age"
-              value={<RelativeTime value={kubeCluster.age} age />}
-            />
-            <DetailField
-              label="Cluster"
-              value={
-                <ResourceLink
-                  to={kubeClustersListPath({ cluster: kubeCluster.cluster })}
-                  dimmed
-                >
-                  {kubeCluster.cluster}
-                </ResourceLink>
-              }
-            />
-            <DetailField
-              label="Namespace"
-              value={
-                <ResourceLink
-                  to={kubeClustersListPath({
-                    cluster: kubeCluster.cluster,
-                    namespace: kubeCluster.namespace,
-                  })}
-                  dimmed
-                >
-                  {kubeCluster.namespace}
-                </ResourceLink>
               }
             />
             <DetailField label="Paused" value={kubeCluster.paused ? "Yes" : "No"} />

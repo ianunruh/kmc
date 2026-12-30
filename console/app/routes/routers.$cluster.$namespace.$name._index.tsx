@@ -30,7 +30,6 @@ import {
   RelativeTime,
   ResourceLink,
   ResourceTable,
-  StatusBadge,
   Table,
 } from "~/ui";
 import { notifyActionError, notifyActionSuccess } from "~/lib/action-feedback";
@@ -166,7 +165,6 @@ export default function RouterOverviewTab() {
       <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
         <DetailSection title="Overview">
           <SimpleGrid cols={2} spacing="sm">
-            <DetailField label="Age" value={<RelativeTime value={router.age} age />} />
             <DetailField
               label="Policy ConfigMap"
               value={<Code>{router.policyConfigMap}</Code>}
@@ -191,48 +189,7 @@ export default function RouterOverviewTab() {
                 )
               }
             />
-            <DetailField
-              label="VM status"
-              value={
-                router.vmMissing ? (
-                  <Badge size="sm" variant="light" color="orange">
-                    Missing
-                  </Badge>
-                ) : router.vmStatus ? (
-                  <Group gap={6} wrap="wrap">
-                    <StatusBadge status={router.vmStatus} />
-                    {router.vmRestartRequired && (
-                      <Badge size="sm" variant="light" color="yellow">
-                        Restart required
-                      </Badge>
-                    )}
-                  </Group>
-                ) : router.vmRestartRequired ? (
-                  <Badge size="sm" variant="light" color="yellow">
-                    Restart required
-                  </Badge>
-                ) : (
-                  "—"
-                )
-              }
-            />
-            <DetailField
-              label="Agent"
-              value={
-                router.agentStatus ? (
-                  <Group gap={6}>
-                    <StatusBadge status={router.agentStatus} />
-                    {router.agentVersion ? (
-                      <Text size="xs" c="dimmed" ff="monospace">
-                        {router.agentVersion}
-                      </Text>
-                    ) : null}
-                  </Group>
-                ) : (
-                  "—"
-                )
-              }
-            />
+            <DetailField label="Agent version" value={router.agentVersion} />
             <DetailField
               label="Heartbeat"
               value={<RelativeTime value={router.agentHeartbeatAt} />}
