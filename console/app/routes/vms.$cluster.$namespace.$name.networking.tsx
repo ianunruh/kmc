@@ -28,6 +28,7 @@ import {
   DetailSection,
   RelativeTime,
   ResourceLink,
+  TableValues,
 } from "~/ui";
 import { StatusBadge } from "~/ui/status-badge";
 import { notifyActionError, notifyActionSuccess } from "~/lib/action-feedback";
@@ -340,7 +341,9 @@ export default function VmNetworkingTab({ loaderData }: Route.ComponentProps) {
                             </ResourceLink>
                           </Group>
                         ) : (
-                          `multus:${net.multusNetworkName}`
+                          <span className="kmc-table-value">
+                            multus:{net.multusNetworkName}
+                          </span>
                         )
                       ) : net.pod ? (
                         "Pod network"
@@ -868,6 +871,7 @@ function PodExposureSections({
                             return (
                               <Group key={host} gap={2} wrap="nowrap">
                                 <Anchor
+                                  className="kmc-table-value"
                                   href={url}
                                   target="_blank"
                                   rel="noopener noreferrer"
@@ -997,13 +1001,11 @@ function PodExposureSections({
                     </Table.Td>
                     <Table.Td>
                       <Text size="sm" c="dimmed">
-                        {lb.ports.length > 0
-                          ? lb.ports
-                              .map(
-                                (p) => `${p.port}→${p.targetPort}/${p.protocol ?? "TCP"}`,
-                              )
-                              .join(", ")
-                          : "—"}
+                        <TableValues
+                          values={lb.ports.map(
+                            (p) => `${p.port}→${p.targetPort}/${p.protocol ?? "TCP"}`,
+                          )}
+                        />
                       </Text>
                     </Table.Td>
                     <Table.Td>

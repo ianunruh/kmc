@@ -17,6 +17,6 @@ export { PageHeader, PageHeaderFact } from "./page-header";
 export { RelativeTime } from "./relative-time";
 export { ResourceFacts } from "./resource-facts";
 export { ResourceLink, ResourceStatus } from "./resource-link";
-export { EmptyResources, ResourceTable, Table } from "./resource-table";
+export { EmptyResources, ResourceTable, Table, TableValues } from "./resource-table";
 export { StatusBadge } from "./status-badge";
 export { YamlPanel } from "./yaml-panel";

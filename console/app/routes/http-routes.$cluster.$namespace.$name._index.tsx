@@ -252,7 +252,9 @@ export default function HttpRouteOverviewTab() {
               rule.matches.map((match, mi) => (
                 <Table.Tr key={`${ri}-${mi}-${match.path}`}>
                   <Table.Td>
-                    <Text size="sm">{route.hosts[0] || "*"}</Text>
+                    <Text size="sm" className="kmc-table-value">
+                      {route.hosts[0] || "*"}
+                    </Text>
                   </Table.Td>
                   <Table.Td>
                     <Code>{match.path}</Code>

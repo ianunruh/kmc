@@ -38,7 +38,7 @@ a {
 code,
 pre,
 kbd,
-.kmc-mono {
+.kmc-mono:where(:not([data-size]), [data-size="sm"]) {
   font-family: var(--mantine-font-family-monospace);
   font-size: min(1em, var(--kmc-compact-font-size));
 }
@@ -191,10 +191,9 @@ kbd,
 
 .kmc-detail-tabs {
   display: flex;
-  gap: 24px;
+  flex-wrap: wrap;
+  container: detail-tabs / inline-size;
   border-bottom: 1px solid var(--kmc-border);
-  overflow-x: auto;
-  scrollbar-width: thin;
 }
 
 .kmc-detail-tabs a {
@@ -213,6 +212,26 @@ kbd,
 .kmc-detail-tabs a[aria-current] {
   color: var(--kmc-accent);
   border-color: currentColor;
+}
+
+@container detail-tabs (width > 710px) {
+  .kmc-detail-tabs a + a {
+    margin-inline-start: 24px;
+  }
+}
+
+@container detail-tabs (max-width: 710px) {
+  .kmc-detail-tabs a {
+    flex: 1 0 25%;
+    min-height: 42px;
+    text-align: center;
+    font-size: clamp(12px, 3.25cqi, 14px);
+  }
+
+  /* Balance shorter sets over two rows. */
+  .kmc-detail-tabs:has(> :last-child:is(:nth-child(5), :nth-child(6))) a {
+    flex-basis: 33.33%;
+  }
 }
 
 .kmc-filters {
@@ -279,6 +298,16 @@ kbd,
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-x: contain;
   max-width: 100%;
+}
+
+/* Keep identifiers intact and let the table scroll instead of splitting values. */
+td :is(code, .kmc-mono, .kmc-table-value) {
+  white-space: nowrap;
+}
+
+.kmc-table-values {
+  white-space: normal;
+  overflow-wrap: normal;
 }
 
 /* Let the table reach the edges of the list panel, keeping horizontal scroll local. */

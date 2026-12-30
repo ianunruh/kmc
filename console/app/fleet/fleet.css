@@ -276,6 +276,16 @@
 .fl-wan-summary > :only-child {
   grid-column: 1 / -1;
 }
+.fl-probe-rate {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 24px;
+  cursor: help;
+  white-space: nowrap;
+  text-decoration: underline dotted var(--kmc-control-border);
+  text-underline-offset: 3px;
+}
 .fl-map-frame {
   display: grid;
   place-items: center;
@@ -570,14 +580,12 @@
     font-size: 11px;
   }
 }
-@container fleet (810px < width <= 890px) {
-  .fleet .fl-wan-summary :is(td, th) {
-    padding-inline: 6px;
-  }
-}
 @container fleet (max-width:810px) {
   .fleet :is(.fl-split, .fl-wan, .fl-wan-summary) {
     grid-template-columns: 1fr;
+  }
+  .fl-wan-summary > :has(> .fl-map-frame) {
+    grid-row: 1;
   }
   .fl-map-frame {
     min-height: 230px;
@@ -644,6 +652,9 @@
     padding: 12px;
     gap: 10px 15px;
     border-top: 1px solid var(--line);
+  }
+  .fleet .fl-wan-summary tr {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .fleet td {
     display: flex;

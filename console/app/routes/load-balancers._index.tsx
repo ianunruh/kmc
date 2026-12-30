@@ -29,6 +29,7 @@ import {
   ResourceLink,
   ResourceTable,
   Table,
+  TableValues,
 } from "~/ui";
 import {
   notifyActionError,
@@ -322,13 +323,11 @@ export default function LoadBalancersPage({ loaderData }: Route.ComponentProps) 
                   </Table.Td>
                   <Table.Td>
                     <Text size="sm" c="dimmed">
-                      {lb.ports.length > 0
-                        ? lb.ports
-                            .map(
-                              (p) => `${p.port}→${p.targetPort}/${p.protocol ?? "TCP"}`,
-                            )
-                            .join(", ")
-                        : "—"}
+                      <TableValues
+                        values={lb.ports.map(
+                          (p) => `${p.port}→${p.targetPort}/${p.protocol ?? "TCP"}`,
+                        )}
+                      />
                     </Text>
                   </Table.Td>
                   <Table.Td>

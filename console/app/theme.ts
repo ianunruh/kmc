@@ -74,10 +74,8 @@ export const theme = createTheme({
     Checkbox: Checkbox.extend({ defaultProps: { iconColor: onPrimary } }),
     Radio: Radio.extend({ defaultProps: { iconColor: onPrimary } }),
     Text: Text.extend({
-      classNames: (_, { ff, size }) =>
-        (ff === "monospace" || ff === "mono") && (size === "sm" || size === undefined)
-          ? { root: "kmc-mono" }
-          : {},
+      classNames: (_, { ff }) =>
+        ff === "monospace" || ff === "mono" ? { root: "kmc-mono" } : {},
     }),
   },
   cursorType: "pointer",

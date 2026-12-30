@@ -1,13 +1,24 @@
+import { Tooltip } from "@mantine/core";
 import { useState } from "react";
 import { sampleTime, type ChartCursor } from "~/ui/time-series-chart";
 import { windows, type Probe } from "./model";
 import { TrendPanel } from "./trend";
 import { fmt, Grid, type Scope } from "./ui";
 
-function errorRate({ failed, probes }: Probe) {
+function ErrorRate({ failed, probes }: Pick<Probe, "failed" | "probes">) {
   if (failed == null || !probes) return "—";
   const rate = (100 * failed) / probes;
-  return rate > 0 && rate < 0.01 ? "<0.01%" : fmt(rate, 2) + "%";
+  return (
+    <Tooltip
+      label={`${fmt(failed, 0)} failed / ${fmt(probes, 0)} total`}
+      events={{ hover: true, focus: true, touch: true }}
+      withArrow
+    >
+      <b tabIndex={0} className={failed ? "fl-probe-rate fl-warn" : "fl-probe-rate"}>
+        {rate > 0 && rate < 0.01 ? "<0.01%" : fmt(rate, 2) + "%"}
+      </b>
+    </Tooltip>
+  );
 }
 
 export function ProbeTable({
@@ -19,11 +30,11 @@ export function ProbeTable({
 }) {
   return (
     <Grid
-      head={[heading, "Latest probe", "Latest RTT", "Failed / total", "Error rate"]}
+      head={[heading, "Latest probe", "Latest RTT", "Error rate"]}
       rows={paths.map((p) => [
         <>
           <b>{p.label}</b>
-          <small>{p.instance}</small>
+          <small className="kmc-table-value">{p.instance}</small>
         </>,
         p.success == null ? (
           <span className="fl-muted">No data</span>
@@ -33,10 +44,7 @@ export function ProbeTable({
           </span>
         ),
         p.rtt == null ? "—" : fmt(p.rtt, 0) + " ms",
-        p.failed == null ? "—" : fmt(p.failed, 0) + " / " + fmt(p.probes, 0),
-        <b key="error-rate" className={p.failed ? "fl-warn" : undefined}>
-          {errorRate(p)}
-        </b>,
+        <ErrorRate key="error-rate" failed={p.failed} probes={p.probes} />,
       ])}
     />
   );

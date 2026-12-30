@@ -1,6 +1,21 @@
 import { Table } from "@mantine/core";
 import { IconInbox } from "@tabler/icons-react";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
+
+/** Allow line breaks between addresses or port mappings, never inside one. */
+export function TableValues({ values }: { values: string[] }) {
+  if (!values.length) return <>—</>;
+  return (
+    <span className="kmc-table-values">
+      {values.map((value, i) => (
+        <Fragment key={i}>
+          {i > 0 && ", "}
+          <span className="kmc-table-value">{value}</span>
+        </Fragment>
+      ))}
+    </span>
+  );
+}
 
 export function EmptyResources({ children }: { children: ReactNode }) {
   return (

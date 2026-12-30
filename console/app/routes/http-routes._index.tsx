@@ -284,7 +284,7 @@ export default function HttpRoutesPage({ loaderData }: Route.ComponentProps) {
                   <Table.Td>
                     <ResourceLink to={httpRoutePath(route)}>{route.name}</ResourceLink>
                     {route.address && (
-                      <Text size="xs" c="dimmed">
+                      <Text size="xs" c="dimmed" className="kmc-table-value">
                         {route.address}
                       </Text>
                     )}
@@ -318,6 +318,7 @@ export default function HttpRoutesPage({ loaderData }: Route.ComponentProps) {
                         {route.hosts.map((host) => (
                           <Group key={host} gap={2} wrap="nowrap">
                             <Anchor
+                              className="kmc-table-value"
                               href={httpRouteHostUrl(host, route.httpsHosts)}
                               target="_blank"
                               rel="noopener noreferrer"

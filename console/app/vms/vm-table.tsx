@@ -67,6 +67,7 @@ import {
   EmptyResources,
   RelativeTime,
   ResourceLink,
+  TableValues,
 } from "~/ui";
 import { StatusBadge } from "~/ui/status-badge";
 import { vmActionLabel } from "./vm-action";
@@ -468,7 +469,7 @@ export function VmTable({ vms }: { vms: VmSummary[] }) {
                             label={`Floating IP${vm.floatingIpv4.length > 1 ? "s" : ""}`}
                           >
                             <Text size="xs" ff="monospace" c="teal">
-                              {vm.floatingIpv4.join(", ")}
+                              <TableValues values={vm.floatingIpv4} />
                             </Text>
                           </Tooltip>
                         ) : null}
@@ -477,7 +478,7 @@ export function VmTable({ vms }: { vms: VmSummary[] }) {
                             label={`HTTP route host${vm.httpRouteHosts.length > 1 ? "s" : ""}`}
                           >
                             <Text size="xs" ff="monospace" c="grape">
-                              {vm.httpRouteHosts.join(", ")}
+                              <TableValues values={vm.httpRouteHosts} />
                             </Text>
                           </Tooltip>
                         ) : null}
@@ -487,7 +488,7 @@ export function VmTable({ vms }: { vms: VmSummary[] }) {
                             label={`Load balancer VIP${vm.loadBalancerAddresses.length > 1 ? "s" : ""}`}
                           >
                             <Text size="xs" ff="monospace" c="cyan">
-                              {vm.loadBalancerAddresses.join(", ")}
+                              <TableValues values={vm.loadBalancerAddresses} />
                             </Text>
                           </Tooltip>
                         ) : null}

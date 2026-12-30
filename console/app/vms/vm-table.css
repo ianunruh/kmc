@@ -110,10 +110,30 @@
   .kmc-vm-table td[data-label] > * {
     min-width: 0;
   }
+
+  .kmc-vm-table td[data-label="IPv4"] > * {
+    overflow-x: auto;
+  }
+
+  .kmc-vm-table td[data-label="IPv4"]:has(.kmc-table-values) {
+    grid-column: 1 / -1;
+  }
+
+  .kmc-vm-table td[data-label="IPv4"]:has(.kmc-table-values) ~ td[data-label] {
+    grid-column: span 6;
+  }
 }
 
 @container vm-list (max-width: 440px) {
   .kmc-vm-name svg {
     display: none;
+  }
+
+  .kmc-vm-table td[data-label="IPv4"] {
+    grid-column: span 6;
+  }
+
+  .kmc-vm-table td[data-label="Age"] {
+    grid-column: span 2;
   }
 }
