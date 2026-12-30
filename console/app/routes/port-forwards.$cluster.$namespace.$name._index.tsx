@@ -36,7 +36,6 @@ export default function PortForwardOverviewTab() {
               value={pf.programmed == null ? "—" : pf.programmed ? "Yes" : "No"}
             />
             <DetailField label="Name" value={<Code>{pf.name}</Code>} />
-            <DetailField label="UID" value={pf.uid ? <Code>{pf.uid}</Code> : "—"} />
           </SimpleGrid>
         </DetailSection>
 

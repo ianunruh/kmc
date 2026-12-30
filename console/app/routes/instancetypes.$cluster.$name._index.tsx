@@ -1,4 +1,4 @@
-import { Code, SimpleGrid, Stack, Text } from "@mantine/core";
+import { SimpleGrid, Stack, Text } from "@mantine/core";
 import { useRouteLoaderData } from "react-router";
 import { DetailField, DetailSection, ResourceLink } from "~/ui";
 import { vmsListPath } from "~/lib/format";
@@ -51,7 +51,6 @@ export default function InstanceTypeOverviewTab() {
             </ResourceLink>
           }
         />
-        <DetailField label="UID" value={it.uid ? <Code>{it.uid}</Code> : undefined} />
       </SimpleGrid>
     </DetailSection>
   );

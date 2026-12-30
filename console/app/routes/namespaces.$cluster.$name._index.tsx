@@ -1,4 +1,4 @@
-import { Button, Code, SimpleGrid, Stack } from "@mantine/core";
+import { Button, SimpleGrid, Stack } from "@mantine/core";
 import { IconAdjustments } from "@tabler/icons-react";
 import { Link, useRouteLoaderData } from "react-router";
 import { DetailField, DetailSection, ResourceLink } from "~/ui";
@@ -17,7 +17,6 @@ export default function NamespaceOverviewTab() {
       <DetailSection title="Overview">
         <SimpleGrid cols={2} spacing="sm">
           <DetailField label="Name" value={ns.name} />
-          <DetailField label="UID" value={ns.uid ? <Code>{ns.uid}</Code> : undefined} />
           <DetailField
             label="Virtual Machines"
             value={

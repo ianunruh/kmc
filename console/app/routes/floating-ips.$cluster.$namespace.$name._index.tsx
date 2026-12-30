@@ -28,7 +28,6 @@ export default function FloatingIpOverviewTab() {
               value={fip.programmed == null ? "—" : fip.programmed ? "Yes" : "No"}
             />
             <DetailField label="Name" value={<Code>{fip.name}</Code>} />
-            <DetailField label="UID" value={fip.uid ? <Code>{fip.uid}</Code> : "—"} />
           </SimpleGrid>
         </DetailSection>
 

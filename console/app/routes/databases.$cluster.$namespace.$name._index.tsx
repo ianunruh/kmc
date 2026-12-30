@@ -76,7 +76,6 @@ export default function DatabaseOverviewTab() {
           <DetailField label="Database" value={db.databaseName} />
           <DetailField label="Ownership" value={db.managedByKmc ? "kmc" : "external"} />
           <DetailField label="Size preset" value={db.sizePreset} />
-          <DetailField label="UID" value={db.uid ? <Code>{db.uid}</Code> : undefined} />
         </SimpleGrid>
       </DetailSection>
 

@@ -1,4 +1,4 @@
-import { Badge, Code, SimpleGrid, Stack, Text } from "@mantine/core";
+import { Badge, SimpleGrid, Stack, Text } from "@mantine/core";
 import { useRouteLoaderData } from "react-router";
 import {
   ClampedText,
@@ -68,7 +68,6 @@ export default function DataVolumeOverviewTab() {
             ) : null}
             <DetailField label="Source" value={dv.sourceKind} />
             <DetailField label="Source detail" value={dv.sourceDetail} />
-            <DetailField label="UID" value={dv.uid ? <Code>{dv.uid}</Code> : undefined} />
           </SimpleGrid>
         </DetailSection>
       </SimpleGrid>
