@@ -3,7 +3,7 @@ import { Panel, type Scope } from "./ui";
 import { WanMap } from "./wan-map";
 
 export function WAN({ scope }: { scope: Scope }) {
-  const chart = useProbeChart(scope);
+  const { chart, cursor } = useProbeChart(scope);
   const paths = scope.clusters.flatMap((c) =>
     (c.wan ?? []).map((p) => {
       const label = c.id + " → " + p.target;
@@ -34,7 +34,7 @@ export function WAN({ scope }: { scope: Scope }) {
         >
           <ProbeTable heading="Path" paths={[...cloudflare, ...remote]} />
         </Panel>
-        <WanMap scope={scope} paths={remote} />
+        <WanMap scope={scope} paths={remote} cursor={cursor} />
       </div>
       <div className="fl-wan">
         {chart(cloudflare, "Cloudflare", "latency", covered(cloudflare))}

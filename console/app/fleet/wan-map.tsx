@@ -1,7 +1,8 @@
 import { IconArrowLeft, IconArrowRight } from "@tabler/icons-react";
+import type { ProbeCursor } from "./icmp";
 import type { WanPath } from "./model";
 import { Panel, type Scope } from "./ui";
-import { fremont, position, reading, USOutline } from "./us-map";
+import { fremont, MapCaption, position, reading, USOutline } from "./us-map";
 
 const aurora = { id: "homelab", place: "Aurora, CO", x: 356, y: 293, color: "blue" };
 const sites = [fremont, aurora];
@@ -15,9 +16,11 @@ const directions = [
 export function WanMap({
   scope,
   paths,
+  cursor,
 }: {
   scope: Scope;
   paths: (WanPath & { source: string })[];
+  cursor: ProbeCursor;
 }) {
   const links = directions.flatMap((direction) => {
     const { from, to } = direction;
@@ -27,11 +30,11 @@ export function WanMap({
         (p.target === to.id || (to === fremont && p.target === "prod")),
     );
     if (!probe) return [];
-    return [{ ...direction, up: probe.success, ...reading(probe, from.color) }];
+    return [{ ...direction, ...reading(probe, from.color, cursor) }];
   });
   if (!links.length) return null;
   return (
-    <Panel title="US sites" actions={<small>Latest RTT</small>}>
+    <Panel title="US sites" actions={<MapCaption cursor={cursor} />}>
       <div className="fl-map-frame">
         <div className="fl-map">
           <svg

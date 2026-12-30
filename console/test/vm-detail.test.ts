@@ -3,10 +3,14 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { firstIpv4 } from "~/lib/ipam/cidr";
 import { IPAM_ANNOTATION_POOL } from "~/lib/ipam/constants";
 import { getVmMetrics } from "~/lib/prometheus/vm-metrics.server";
-import { chartTimeTicks } from "~/vms/time-series-chart";
+import { TimeZoneProvider } from "~/lib/time-zone";
+import { MetricsChart, metricLines, metricPeak } from "~/ui/metrics-chart";
+import { chartTimeTicks } from "~/ui/time-series-chart";
 import { vmConnectionAddresses, vmNetworkAddresses } from "~/vms/vm-addresses";
 import { vmNetworkPlanes } from "~/vms/vm-detail-shared";
 
@@ -140,6 +144,85 @@ void test("time labels fit the plot and keep both ends of the visible range", ()
   assert.deepEqual(chartTimeTicks(0, 86400, 140, "24h"), [0, 86400]);
   assert.deepEqual(chartTimeTicks(120, 120, 480, "6h"), [120]);
   assert.deepEqual(chartTimeTicks(120, 150, 480, "1h"), [150]);
+});
+
+void test("linked metric charts align sparse samples by time and keep zero values", () => {
+  const data = { start: 60, end: 120, stepSec: 15, range: "1h" as const };
+  const series = [
+    {
+      id: "rx",
+      label: "Receive",
+      points: [
+        { t: 60, v: 40 },
+        { t: 75, v: 0 },
+      ],
+    },
+    {
+      id: "tx",
+      label: "Transmit",
+      points: [
+        { t: 90, v: 5 },
+        { t: 120, v: 28 },
+      ],
+    },
+  ];
+  assert.deepEqual(
+    metricLines(series, data).map((line) => line.a),
+    [
+      [40, 0, null, null, null],
+      [null, null, 5, null, 28],
+    ],
+  );
+  const props = {
+    initialTimeZone: "UTC",
+    initialNow: 0,
+    children: createElement(MetricsChart, {
+      title: "Network",
+      data,
+      series,
+      cursor: [{ chart: "CPU", index: 1 }, () => {}],
+      formatValue: (v) => v + " B/s",
+    }),
+  };
+  const html = renderToStaticMarkup(createElement(TimeZoneProvider, props));
+  assert.match(html, /aria-valuetext="Receive 0 B\/s, Transmit — at .*00:01:15 UTC"/);
+  assert.match(html, /Partial · 15 sec samples/);
+  assert.ok(html.indexOf('class="fl-key"') > html.indexOf('class="fl-plot"'));
+  assert.doesNotMatch(html, /<time\b/);
+});
+
+void test("VM peaks use simultaneous rates and exclude memory capacity", () => {
+  const data = { start: 0, end: 30, stepSec: 15, range: "1h" as const };
+  const rx = {
+    id: "rx",
+    label: "Receive",
+    points: [
+      { t: 0, v: 20 },
+      { t: 15, v: 6 },
+      { t: 30, v: 90 },
+    ],
+  };
+  const tx = {
+    id: "tx",
+    label: "Transmit",
+    points: [
+      { t: 0, v: 5 },
+      { t: 15, v: 14 },
+    ],
+  };
+  const rates = metricLines([rx, tx], data);
+  assert.deepEqual(metricPeak(rates, "total"), { label: "Peak total", value: 25 });
+  const used = {
+    id: "used",
+    label: "Used",
+    points: [
+      { t: 0, v: 4 },
+      { t: 15, v: 0 },
+    ],
+  };
+  const domain = { id: "domain", label: "Domain", points: [{ t: 0, v: 32 }] };
+  const memory = metricLines([used, domain], data);
+  assert.deepEqual(metricPeak(memory, used), { label: "Peak used", value: 4 });
 });
 
 function mockMetrics(t: TestContext, samples: (query: string) => string[] | Error) {

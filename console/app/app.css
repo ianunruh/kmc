@@ -1,3 +1,5 @@
+@import "./ui/time-series-chart.css";
+
 :root {
   --kmc-panel: var(--mantine-color-body);
   --kmc-accent: var(--mantine-color-accent-text);

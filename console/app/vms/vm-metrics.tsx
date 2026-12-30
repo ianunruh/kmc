@@ -1,4 +1,3 @@
-import { Text } from "@mantine/core";
 import { useEffect } from "react";
 import { useFetcher } from "react-router";
 import { vmPath } from "~/lib/format";
@@ -41,12 +40,4 @@ export function usageLabels(current: VmMetricsSnapshot["current"]) {
     cpu: current.cpuCores != null ? `${formatCores(current.cpuCores)} cores` : undefined,
     memory: memory != null ? formatBytes(memory) : undefined,
   };
-}
-
-export function MetricValue({ value }: { value: string }) {
-  return (
-    <Text size="lg" fw={600} style={{ fontVariantNumeric: "tabular-nums" }}>
-      {value}
-    </Text>
-  );
 }

@@ -4,7 +4,8 @@ import { useFetcher } from "react-router";
 import type { DatabaseMetricsSnapshot, MetricsRange } from "~/lib/prometheus/types";
 import { useRefresh } from "~/lib/refresh";
 import { ConsolePaper } from "~/ui";
-import { MetricsRangeControl, TimeSeriesChart } from "~/vms/time-series-chart";
+import { MetricsRangeControl, MetricsChart } from "~/ui/metrics-chart";
+import { useChartCursor } from "~/ui/time-series-chart";
 
 function formatCores(v: number): string {
   if (!Number.isFinite(v)) return "—";
@@ -69,17 +70,6 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
   );
 }
 
-function ChartBlock({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <Text size="sm" fw={600} mb={6}>
-        {title}
-      </Text>
-      {children}
-    </div>
-  );
-}
-
 function metricsUrl(
   cluster: string,
   namespace: string,
@@ -98,6 +88,7 @@ export function DatabaseMetricsPanel({
   namespace: string;
   name: string;
 }) {
+  const cursor = useChartCursor();
   const [range, setRange] = useState<MetricsRange>("1h");
   const fetcher = useFetcher<DatabaseMetricsSnapshot>();
   const { lastRefreshedAt } = useRefresh();
@@ -110,6 +101,7 @@ export function DatabaseMetricsPanel({
   }, [url, lastRefreshedAt]);
 
   const data = fetcher.data;
+  const shared = { data, cursor };
   const loading = fetcher.state === "loading" || (fetcher.state === "idle" && !data);
 
   // Not configured for this cluster — hide the whole panel.
@@ -197,41 +189,34 @@ export function DatabaseMetricsPanel({
         </SimpleGrid>
 
         <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
-          <ChartBlock title="Connections">
-            <TimeSeriesChart
-              series={data?.charts.connections ?? []}
-              formatValue={formatRate}
-              range={data?.range ?? range}
-              emptyLabel={loading ? "Loading…" : "No connection series"}
-            />
-          </ChartBlock>
-          <ChartBlock title="Transactions">
-            <TimeSeriesChart
-              series={data?.charts.transactions ?? []}
-              formatValue={(v) => `${formatRate(v)}/s`}
-              range={data?.range ?? range}
-              emptyLabel={loading ? "Loading…" : "No transaction series"}
-            />
-          </ChartBlock>
-          <ChartBlock title="Tuples">
-            <TimeSeriesChart
-              series={data?.charts.tuples ?? []}
-              formatValue={(v) => `${formatRate(v)}/s`}
-              range={data?.range ?? range}
-              emptyLabel={loading ? "Loading…" : "No tuple series"}
-            />
-          </ChartBlock>
-          <ChartBlock title="Resources">
-            <TimeSeriesChart
-              series={data?.charts.resources ?? []}
-              formatValue={(v) =>
-                // Mixed units (cores + GiB) — keep compact numeric.
-                formatRate(v)
-              }
-              range={data?.range ?? range}
-              emptyLabel={loading ? "Loading…" : "No resource series"}
-            />
-          </ChartBlock>
+          <MetricsChart
+            {...shared}
+            title="Connections"
+            series={data?.charts.connections}
+            formatValue={formatRate}
+            emptyLabel={loading ? "Loading…" : "No connection series"}
+          />
+          <MetricsChart
+            {...shared}
+            title="Transactions"
+            series={data?.charts.transactions}
+            formatValue={(v) => `${formatRate(v)}/s`}
+            emptyLabel={loading ? "Loading…" : "No transaction series"}
+          />
+          <MetricsChart
+            {...shared}
+            title="Tuples"
+            series={data?.charts.tuples}
+            formatValue={(v) => `${formatRate(v)}/s`}
+            emptyLabel={loading ? "Loading…" : "No tuple series"}
+          />
+          <MetricsChart
+            {...shared}
+            title="Resources"
+            series={data?.charts.resources}
+            formatValue={formatRate}
+            emptyLabel={loading ? "Loading…" : "No resource series"}
+          />
         </SimpleGrid>
       </Stack>
     </ConsolePaper>

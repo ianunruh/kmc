@@ -5,12 +5,18 @@ The dashboard reads the host clusters in KMC's existing registry. Cluster API
 guests appear in inventory and contribute no extra host capacity.
 
 Use the cluster selector to narrow all views. Select a resource card to
-change the chart and use the arrow keys or a pointer to inspect samples. The
+change the chart. Hover over a graph or focus it and use the arrow keys to
+see each series value and the sample time in your selected time zone. The
 6-hour, 24-hour and 7-day windows use 5-minute, 15-minute and hourly samples,
-respectively. Timestamps are UTC. The window sets the chart range and the
+respectively. The window sets the chart range and the
 period for WAN and Backbone error totals.
 Inventory and Health show the latest observation. Use the console refresh
 control to update both.
+
+On WAN and Backbone, maps show the latest RTTs by default. Inspect a latency
+chart to see average RTTs for that interval or an error chart to see failure
+percentages. Move off the graph, press Escape or leave the control to return
+to the latest RTTs. The summary tables stay unchanged.
 
 Fleet shows available node and capacity data first. The Fleet loader waits
 up to 350 ms for the initial snapshot. Each unfinished cluster then updates
@@ -44,14 +50,14 @@ on Ownership and the fullest claim's history loads on Storage.
   time (RTT) in milliseconds, plus failures and error rate over the window.
   Each chart interval averages successful RTTs or shows the percentage of
   recorded probes that failed. Missing scrapes contribute to neither count.
-  Move the pointer or use the arrow keys in any chart to inspect all four
-  charts at the same time.
+  Inspecting any chart moves all four cursors together. The map shows
+  site-to-site readings for that interval, including when you inspect Cloudflare.
 - **Backbone** (`/fleet?view=backbone`) shows ICMP from `prod-sjc1` to
   Hurricane Electric in San Jose (SJC2), Denver (DEN1) and Kansas City (MCI3).
   The Xfinity handoffs at SJC2 and DEN1 and the IdeaTek handoff at MCI3 share their
   city's map pin with HE. Each interface has its own table row and latency
   and error-rate series. Select **All clusters** or **prod-sjc1** to see
-  these probes. The map shows latest RTTs. Its arcs connect probe endpoints
+  these probes. The map's arcs connect probe endpoints
   and don't trace the physical route. A router can rate-limit ICMP replies
   even when it forwards traffic normally.
 - **Ownership** keeps namespaces distinct by cluster and reads

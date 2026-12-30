@@ -1,8 +1,8 @@
-import { ProbeTable, useProbeChart } from "./icmp";
+import { ProbeTable, useProbeChart, type ProbeCursor } from "./icmp";
 import { backboneSource, type BackbonePath } from "./model";
 import { seriesColor } from "./trend";
 import { Panel, type Scope } from "./ui";
-import { fremont, position, reading, USOutline } from "./us-map";
+import { fremont, MapCaption, position, reading, USOutline } from "./us-map";
 
 // One callout per metro. Fremont and SJC2 share a pin at this scale.
 const sites = [
@@ -11,7 +11,7 @@ const sites = [
   { pop: "MCI3", city: "Kansas City", x: 535, y: 311, bend: 140, side: "right" },
 ];
 
-function displayPaths(paths: BackbonePath[]) {
+function displayPaths(paths: BackbonePath[], cursor: ProbeCursor) {
   return paths
     .map((p) => {
       const site = sites.find((s) => s.pop === p.pop);
@@ -29,17 +29,23 @@ function displayPaths(paths: BackbonePath[]) {
         Number(b.provider === "HE") - Number(a.provider === "HE") ||
         a.provider.localeCompare(b.provider),
     )
-    .map((p, i) => ({ ...p, ...reading(p, seriesColor(i)) }));
+    .map((p, i) => ({ ...p, ...reading(p, seriesColor(i), cursor) }));
 }
 
-function BackboneMap({ paths }: { paths: ReturnType<typeof displayPaths> }) {
+function BackboneMap({
+  paths,
+  cursor,
+}: {
+  paths: ReturnType<typeof displayPaths>;
+  cursor: ProbeCursor;
+}) {
   const groups = sites.flatMap((site) => {
     const rows = paths.filter((p) => p.site === site);
     return rows.length ? [{ ...site, rows }] : [];
   });
   if (!groups.length) return null;
   return (
-    <Panel title="US backbone" actions={<small>Latest RTT</small>}>
+    <Panel title="US backbone" actions={<MapCaption cursor={cursor} />}>
       <div className="fl-map-frame">
         <div className="fl-map">
           <svg
@@ -61,7 +67,7 @@ function BackboneMap({ paths }: { paths: ReturnType<typeof displayPaths> }) {
                   d={`M${fremont.x} ${fremont.y} Q${(x + fremont.x) / 2} ${(y + fremont.y) / 2 + bend} ${x} ${y}`}
                   fill="none"
                   stroke={rows[0].color}
-                  strokeDasharray={rows[0].success ? undefined : "4 3"}
+                  strokeDasharray={rows[0].up ? undefined : "4 3"}
                   strokeWidth="2"
                   vectorEffect="non-scaling-stroke"
                 />
@@ -102,7 +108,7 @@ function BackboneMap({ paths }: { paths: ReturnType<typeof displayPaths> }) {
 }
 
 export function Backbone({ scope }: { scope: Scope }) {
-  const chart = useProbeChart(scope);
+  const { chart, cursor } = useProbeChart(scope);
   const source = scope.clusters.find((c) => c.id === backboneSource);
   if (!source) {
     return (
@@ -128,7 +134,7 @@ export function Backbone({ scope }: { scope: Scope }) {
       </div>
     );
   }
-  const paths = displayPaths(source.backbone);
+  const paths = displayPaths(source.backbone, cursor);
   return (
     <>
       <div className="fl-wan-summary">
@@ -143,7 +149,7 @@ export function Backbone({ scope }: { scope: Scope }) {
         >
           <ProbeTable heading="Destination" paths={paths} />
         </Panel>
-        <BackboneMap paths={paths} />
+        <BackboneMap paths={paths} cursor={cursor} />
       </div>
       <div className="fl-wan">
         {chart(paths, "Backbone", "latency")}

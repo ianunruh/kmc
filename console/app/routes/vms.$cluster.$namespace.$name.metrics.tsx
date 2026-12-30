@@ -1,114 +1,60 @@
 import { Alert, Group, SimpleGrid, Stack, Text } from "@mantine/core";
 import { useState } from "react";
-import type {
-  MetricSeries,
-  MetricsRange,
-  VmMetricsSnapshot,
-} from "~/lib/prometheus/types";
-import { MetricsRangeControl, TimeSeriesChart } from "~/vms/time-series-chart";
-import {
-  formatBytes,
-  formatCores,
-  MetricValue,
-  usageLabels,
-  useVmMetrics,
-} from "~/vms/vm-metrics";
+import type { MetricsRange, VmMetricsSnapshot } from "~/lib/prometheus/types";
+import { MetricsRangeControl, MetricsChart } from "~/ui/metrics-chart";
+import { useChartCursor } from "~/ui/time-series-chart";
+import { formatBytes, formatCores, useVmMetrics } from "~/vms/vm-metrics";
 
 function formatBytesPerSec(v: number): string {
   return `${formatBytes(v)}/s`;
 }
 
-function MetricChart({
-  label,
-  value,
-  hint,
-  series,
-  range,
-  formatValue,
-}: {
-  label: string;
-  value?: string;
-  hint?: string;
-  series: MetricSeries[];
-  range: MetricsRange;
-  formatValue: (value: number) => string;
-}) {
-  if (!series.length) return null;
-  return (
-    <Stack gap="xs">
-      <Group justify="space-between" align="flex-end" gap="xs">
-        <div>
-          <Text size="sm" fw={600} mb={4}>
-            {label}
-          </Text>
-          {value && <MetricValue value={value} />}
-        </div>
-        {hint && (
-          <Text size="sm" c="gray">
-            {hint}
-          </Text>
-        )}
-      </Group>
-      <TimeSeriesChart series={series} formatValue={formatValue} range={range} />
-    </Stack>
-  );
-}
-
 function VmCharts({ data }: { data: VmMetricsSnapshot }) {
-  const { current, charts, range } = data;
-  const { cpu, memory } = usageLabels(current);
-  const memHint =
-    current.memoryDomainBytes != null && memory
-      ? `of ${formatBytes(current.memoryDomainBytes)} domain`
-      : current.memoryResidentBytes != null && current.memoryUsedBytes != null
-        ? `RSS ${formatBytes(current.memoryResidentBytes)}`
-        : undefined;
-  const rx = current.networkReceiveBytesPerSec;
-  const tx = current.networkTransmitBytesPerSec;
-  const read = current.diskReadBytesPerSec;
-  const write = current.diskWriteBytesPerSec;
+  const { charts } = data;
+  const cursor = useChartCursor();
+  const memoryUsage =
+    charts.memory.find((line) => line.id === "used") ??
+    charts.memory.find((line) => line.id === "resident");
+  const shared = { data, cursor };
 
   return (
-    <SimpleGrid cols={{ base: 1, md: 2 }} spacing="xl" verticalSpacing="xl">
-      <MetricChart
-        label="CPU"
-        value={cpu}
-        series={charts.cpu}
-        range={range}
-        formatValue={(v) => `${formatCores(v)}c`}
-      />
-      <MetricChart
-        label="Memory"
-        value={memory}
-        hint={memHint}
-        series={charts.memory}
-        range={range}
-        formatValue={formatBytes}
-      />
-      <MetricChart
-        label="Network"
-        value={formatBytesPerSec((rx ?? 0) + (tx ?? 0))}
-        hint={
-          rx != null && tx != null
-            ? `↓ ${formatBytesPerSec(rx)}  ↑ ${formatBytesPerSec(tx)}`
-            : undefined
-        }
-        series={charts.network}
-        range={range}
-        formatValue={formatBytesPerSec}
-      />
-      <MetricChart
-        label="Disk"
-        value={formatBytesPerSec((read ?? 0) + (write ?? 0))}
-        hint={
-          read != null && write != null
-            ? `R ${formatBytesPerSec(read)}  W ${formatBytesPerSec(write)}`
-            : undefined
-        }
-        series={charts.disk}
-        range={range}
-        formatValue={formatBytesPerSec}
-      />
+    <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
+      {charts.cpu.length > 0 && (
+        <MetricsChart
+          {...shared}
+          title="CPU"
+          series={charts.cpu}
+          formatValue={(v) => `${formatCores(v)} cores`}
+          peak={charts.cpu[0]}
+        />
+      )}
+      {charts.memory.length > 0 && (
+        <MetricsChart
+          {...shared}
+          title="Memory"
+          series={charts.memory}
+          formatValue={formatBytes}
+          peak={memoryUsage}
+        />
+      )}
+      {charts.network.length > 0 && (
+        <MetricsChart
+          {...shared}
+          title="Network"
+          series={charts.network}
+          formatValue={formatBytesPerSec}
+          peak="total"
+        />
+      )}
+      {charts.disk.length > 0 && (
+        <MetricsChart
+          {...shared}
+          title="Disk"
+          series={charts.disk}
+          formatValue={formatBytesPerSec}
+          peak="total"
+        />
+      )}
     </SimpleGrid>
   );
 }

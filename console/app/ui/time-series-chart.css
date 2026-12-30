@@ -1,0 +1,202 @@
+.fleet,
+.fl-panel,
+.fl-chart-tip {
+  --paper: var(--kmc-panel);
+  --line: var(--kmc-border);
+  --muted: var(--mantine-color-dimmed);
+  --sub: var(--kmc-subtle);
+  --mint: var(--kmc-success);
+  --blue: var(--mantine-color-blue-text);
+  --violet: var(--mantine-color-violet-text);
+  --cyan: var(--mantine-color-cyan-text);
+  --amber: var(--mantine-color-yellow-text);
+  --pink: var(--mantine-color-pink-text);
+}
+
+.fl-panel {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--mantine-radius-lg);
+  background: var(--paper);
+  overflow: clip;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.fl-head,
+.fl-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  justify-content: space-between;
+}
+.fl-head h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+.fl-head small,
+.fl-dates small {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.fl-head {
+  padding: 12px 15px;
+  min-height: 49px;
+}
+.fl-head h3 small {
+  margin-left: 4px;
+}
+.fl-foot {
+  background: var(--sub);
+  font-size: 12px;
+  color: var(--muted);
+  padding: 9px 15px;
+  margin-top: auto;
+  border-top: 1px solid var(--line);
+}
+
+.fl-chart {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 12px;
+  padding: 10px 16px 12px 15px;
+}
+.fl-graph {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  gap: 10px 8px;
+  flex: 1;
+  margin-right: 3px;
+  color: var(--kmc-secondary);
+  font-size: 14px;
+}
+.fl-scale {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: right;
+  white-space: nowrap;
+  line-height: 0;
+}
+.fl-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 15px;
+  font-size: 14px;
+  color: var(--kmc-secondary);
+}
+.fl-key b,
+.fl-chart-tip b {
+  color: var(--mantine-color-text);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.fl-key i,
+.fl-chart-tip i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+}
+.fl-plot {
+  position: relative;
+  min-height: 145px;
+}
+.fl-tick {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px solid var(--line);
+}
+.fl-plot svg,
+.fl-plot input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  margin: 0;
+}
+.fl-plot input {
+  opacity: 0;
+  cursor: crosshair;
+}
+.fl-plot:focus-within {
+  outline: 1px solid var(--blue);
+}
+.fl-cursor {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px dashed var(--muted);
+}
+.fl-cursor b {
+  position: absolute;
+  transform: translate(-55%, -50%);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1px solid var(--paper);
+}
+.fl-tip-anchor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+.fl-chart-tip {
+  --tooltip-bg: var(--paper);
+  --tooltip-color: var(--mantine-color-text);
+  pointer-events: none;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  border: 1px solid var(--line);
+  box-shadow: var(--mantine-shadow-md);
+  font-variant-numeric: tabular-nums;
+}
+.fl-chart-tip time {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+.fl-chart-tip > div {
+  display: flex;
+  align-items: center;
+}
+.fl-chart-tip span {
+  flex: 1;
+  margin-right: 16px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.fl-dates {
+  grid-column: 2;
+  display: flex;
+  justify-content: space-between;
+}
+.fl-empty {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  align-items: center;
+  color: var(--muted);
+  gap: 8px;
+  padding: 22px;
+  min-height: 100px;
+}
+
+.fl-dates small {
+  display: block;
+}
+.fl-dates span:last-child {
+  text-align: right;
+}

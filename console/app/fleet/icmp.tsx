@@ -1,5 +1,6 @@
 import { useState } from "react";
-import type { Probe } from "./model";
+import { sampleTime, type ChartCursor } from "~/ui/time-series-chart";
+import { windows, type Probe } from "./model";
 import { TrendPanel } from "./trend";
 import { fmt, Grid, type Scope } from "./ui";
 
@@ -41,24 +42,38 @@ export function ProbeTable({
   );
 }
 
-// All charts in a view inspect the same interval.
+type ProbeMetric = "latency" | "errors";
+export type ProbeCursor = { index: number; metric: ProbeMetric; time: Date } | null;
+
+// All charts inspect the same interval. The active chart selects the map metric.
 export function useProbeChart(scope: Scope) {
-  const cursor = useState<number | null>(null);
-  return function chart(
+  const [selection, setSelection] = useState<
+    (ChartCursor & { metric: ProbeMetric }) | null
+  >(null);
+  const { seconds, step } = windows[scope.range];
+  const last = seconds / step - 1;
+  const index = Math.min(last, selection?.index ?? last);
+  const cursor: ProbeCursor = selection && {
+    index,
+    metric: selection.metric,
+    time: sampleTime(scope.end, step, last, index),
+  };
+
+  function chart(
     group: (Probe & { name: string })[],
     title: string,
-    metric: "latency" | "errors",
+    field: ProbeMetric,
     covered = true,
   ) {
-    const errors = metric === "errors";
-    const lines = group.map((p) => ({ name: p.name, a: p[metric] }));
+    const errors = field === "errors";
+    const lines = group.map((p) => ({ name: p.name, a: p[field] }));
     return (
       <TrendPanel
         scope={scope}
         title={title + (errors ? " error rate" : " latency")}
         unit={errors ? "%" : "ms"}
         lines={lines}
-        cursor={cursor}
+        cursor={[selection, (next) => setSelection(next && { ...next, metric: field })]}
         zero={errors}
         precision={errors ? 2 : 0}
         complete={
@@ -68,5 +83,6 @@ export function useProbeChart(scope: Scope) {
         peakLabel={errors ? "Peak" : "Peak average"}
       />
     );
-  };
+  }
+  return { chart, cursor };
 }

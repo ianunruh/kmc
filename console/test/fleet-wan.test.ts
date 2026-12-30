@@ -1,13 +1,47 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { loadMetrics } from "~/fleet/metrics.server";
-import { emptyCluster, fleetView, type Tab } from "~/fleet/model";
+import { emptyCluster, fleetView, type Probe, type Tab } from "~/fleet/model";
 import { probeQueries } from "~/fleet/icmp.server";
+import { reading } from "~/fleet/us-map";
 
 const cloudflare = { path: "wan", instance: "1.1.1.1" };
 const remote = { path: "remote", instance: "east.example.test", target_cluster: "east" };
 const end = 21600;
 const client = { url: "https://example.invalid" };
+
+void test("map readings use the inspected metric and interval independently of the latest probe", () => {
+  const probe: Probe = {
+    instance: remote.instance,
+    rtt: 28,
+    success: true,
+    latency: [12.6, null, null, 9],
+    errors: [0, 100, null, 2.5],
+    failed: 5,
+    probes: 100,
+  };
+  const inspect = (metric: "latency" | "errors", index: number) =>
+    reading(probe, "blue", { metric, index, time: new Date() });
+
+  assert.equal(reading(probe, "blue", null).value, "28 ms");
+  assert.equal(inspect("latency", 0).value, "13 ms");
+  assert.equal(inspect("errors", 0).value, "0.00%");
+  assert.equal(inspect("latency", 1).value, "Failed");
+  assert.equal(inspect("errors", 1).value, "100.00%");
+  assert.equal(inspect("errors", 1).up, false);
+  assert.equal(inspect("latency", 2).value, "No data");
+  assert.equal(inspect("errors", 2).value, "No data");
+  assert.equal(inspect("errors", 3).value, "2.50%");
+  assert.equal(inspect("latency", 3).value, "9 ms");
+
+  probe.success = false;
+  probe.rtt = null;
+  assert.equal(inspect("latency", 0).up, true);
+  assert.equal(reading(probe, "blue", null).value, "Failed");
+  probe.errors = [];
+  assert.equal(inspect("errors", 0).value, "No data");
+  assert.equal(inspect("latency", 0).value, "13 ms");
+});
 
 function load(view: Tab, identity: string, id = "west") {
   const c = emptyCluster(id, end);
