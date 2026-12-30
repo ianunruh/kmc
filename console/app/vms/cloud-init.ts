@@ -80,6 +80,38 @@ export function workspacePathForRepo(sshUser: string, repoUrl: string): string {
   return `/home/${sshUser}/src/${basename}`;
 }
 
+// Run the whole transaction in runcmd. A failed packages: module would leave
+// cloud-init in an error state even if a later command recovered. Package names
+// come only from the fixed lists below. Keep this small for inline VM user data.
+function installPackages(packages: string[]): string {
+  // Alternate normal resolution and IPv4-only APT requests so an unreachable
+  // IPv6 mirror doesn't block bootstrapping or change the guest's APT config.
+  return `install_packages() {
+  if command -v apt-get >/dev/null; then
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get $family update &&
+      apt-get $family -o DPkg::Lock::Timeout=90 -y --no-upgrade --no-remove install "$@"
+  elif command -v dnf >/dev/null; then
+    dnf -y install "$@"
+  elif command -v yum >/dev/null; then
+    yum -y install "$@"
+  elif command -v zypper >/dev/null; then
+    zypper --non-interactive install "$@"
+  else
+    echo "KMC: unsupported package manager" >&2
+    exit 1
+  fi
+}
+family=
+for delay in 5 15 30 60 120 0; do
+  install_packages ${packages.join(" ")} && break
+  [ "$delay" -gt 0 ] || { echo "KMC: package installation failed" >&2; exit 1; }
+  echo "KMC: retrying package installation in $delay seconds" >&2
+  sleep "$delay"
+  if [ -z "$family" ]; then family=-oAcquire::ForceIPv4=true; else family=; fi
+done`;
+}
+
 /**
  * Compose a #cloud-config document. Launch VM uses ssh (+ optional guest-agent)
  * only; Dev Boxes stack the rest. Output stays line-oriented YAML.
@@ -111,7 +143,7 @@ export function buildCloudInitDocument(opts: CloudInitOpts): string {
     if (opts.traceroute !== false && (opts.guestAgent || opts.traceroute)) {
       packages.push("traceroute");
     }
-    if (!opts.codex) runcmd.push("systemctl enable --now qemu-guest-agent");
+    if (!opts.codex) runcmd.push("systemctl enable --now qemu-guest-agent || exit 1");
   }
   if (opts.basePackages) {
     packages.push("git", "curl", "ca-certificates", "build-essential");
@@ -221,10 +253,9 @@ export function buildCloudInitDocument(opts: CloudInitOpts): string {
     ...keys.map((k) => `  - ${JSON.stringify(k)}`),
   ];
 
-  const uniquePackages = [...new Set(packages)];
   // Codex boxes install these in the retryable setup job to preserve package holds.
-  if (!opts.codex && uniquePackages.length > 0) {
-    lines.push("packages:", ...uniquePackages.map((p) => `  - ${p}`));
+  if (!opts.codex && packages.length > 0) {
+    runcmd.unshift(installPackages([...new Set(packages)]));
   }
 
   if (writeFiles.length > 0) {

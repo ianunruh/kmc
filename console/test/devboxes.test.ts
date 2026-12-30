@@ -235,8 +235,14 @@ void test("cloud-init stages the complete guest helper with only a public key", 
     docker: true,
   });
   assert.doesNotMatch(standard, /kmc-setup/);
-  assert.ok(parse(standard).packages.includes("docker.io"));
-  assert.match(standard, /usermod -aG docker ubuntu/);
+  const { packages: nativePackages, runcmd } = parse(standard);
+  assert.equal(nativePackages, undefined);
+  assert.match(
+    runcmd[0],
+    /install_packages qemu-guest-agent git curl ca-certificates build-essential docker\.io/,
+  );
+  assert.match(runcmd[1], /systemctl enable --now qemu-guest-agent/);
+  assert.equal(runcmd[2], "usermod -aG docker ubuntu");
   for (const url of [
     "https://token@github.com/a/b",
     "https://github.com/a/b?secret=1",

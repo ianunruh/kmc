@@ -590,6 +590,8 @@ Cloud-init on the controller-owned appliance only bootstraps the **pod** NIC (cl
 
 Launch VM and routers clone from Bound PVCs in `vm-images` (or `KMC_IMAGE_NAMESPACE`). The **Images** nav lists those DataVolumes/PVCs, supports **HTTP import** via CDI, and edits the `kmc.ianunruh.com/cluster-preference` label (applied automatically at VM create).
 
+**Install QEMU guest agent** is on by default in Launch VM. On first boot, cloud-init installs `qemu-guest-agent` and `traceroute` using APT, DNF, YUM or Zypper. If installation fails, it retries after 5, 15, 30, 60 and 120 seconds. APT refreshes its package lists on each attempt and uses IPv4 only on attempts 2, 4 and 6. These options apply only to the install commands. If all attempts fail, check `/var/log/cloud-init-output.log` in the guest.
+
 **Import from URL (console)**
 
 1. **Images → Import Image**
