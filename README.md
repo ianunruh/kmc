@@ -260,6 +260,9 @@ the web pod. Invalid credentials or a failed session check return 401.
 Use **Sign in again** to restart gateway sign-in and return to the current
 page. If KMC couldn’t verify the session, **Try again** checks it without
 clearing gateway cookies. Neither action resubmits a form.
+If another tab is signing in, the console pauses automatic refresh. Tabs
+showing a sign-in prompt reopen their own pages once sign-in succeeds.
+Select **Sign in here instead** to take over an interrupted sign-in.
 
 The deployed Dex sessions expire after one hour without Dex activity or
 24 hours total. Using the console doesn’t reset the Dex idle timer, so the
@@ -454,7 +457,12 @@ See [Connect a Dev Box to Codex](docs/devbox-codex.md) for the web setup, GitHub
 - **Events + YAML** on detail pages
 - **URL-driven list filters** — resource lists default to `prod-sjc1` when configured. Select another cluster or **All clusters** (`?cluster=*`) to share a different view.
 - Cross-links between resources
-- Global auto-refresh + top loading bar
+- **Auto-refresh** is on by default for resource lists and live detail tabs.
+  They update every 10 seconds, or every 4–6 seconds during VM transitions,
+  recovery and Dev Box startup. Fleet and Network Map update every 30 seconds.
+  Hidden or offline tabs wait until they are visible and online. Pause or
+  resume from the header across tabs, or use **Refresh now** in the footer
+  for a single update.
 - Multi-cluster via kubeconfig **or** platform SA + impersonation
 
 ### Exposing VMs (HTTPRoute)

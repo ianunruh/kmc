@@ -16,11 +16,12 @@ import {
   IconKey,
   IconLock,
 } from "@tabler/icons-react";
-import { useEffect, useState } from "react";
-import { Link, useFetcher, useRevalidator } from "react-router";
+import { useState } from "react";
+import { Link, useFetcher } from "react-router";
 import type { Route } from "./+types/vms.$cluster.$namespace.$name.recovery";
 import { isEdgeOidc, isImpersonateMode } from "~/lib/auth/mode.server";
 import { canOpenConsole, vmConsolePath } from "~/lib/format";
+import { useActivityRefresh } from "~/lib/refresh";
 import { loadSshAccess } from "~/launch/launch.server";
 import { GithubSignIn, SshAccess, useLaunchKey } from "~/launch/ssh-access";
 import "~/launch/launch.css";
@@ -73,7 +74,6 @@ function RecoveryPanel({
   const [cancelId, setCancelId] = useState<string>();
   const active = recoveryActive(vm.annotations);
   const state = recoveryState(vm.annotations);
-  const { revalidate } = useRevalidator();
   const busy = fetcher.state !== "idle" || finish.state !== "idle";
   const running = vm.status === "Running" && vm.runStrategy === "Always";
   const stopped = vm.status === "Stopped" && vm.runStrategy === "Halted";
@@ -93,11 +93,7 @@ function RecoveryPanel({
     now - state.started < INTERRUPTED_AFTER_MS;
   const polling = (active && (!interrupted || cancelling)) || booting;
 
-  useEffect(() => {
-    if (!polling) return;
-    const timer = window.setInterval(() => void revalidate(), 4000);
-    return () => window.clearInterval(timer);
-  }, [polling, revalidate]);
+  useActivityRefresh(polling ? 4 : null);
 
   const blocked = recoveryBlockReason(vm.labels, vm.annotations);
   if (blocked || !vm.uid)

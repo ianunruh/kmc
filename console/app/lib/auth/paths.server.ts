@@ -3,7 +3,7 @@
  * Auth and chrome need to treat those as the underlying route.
  */
 export function appPathname(pathname: string): string {
-  return pathname.replace(/\.data$/, "");
+  return pathname.replace(/\/_\.data$/, "/").replace(/\.data$/, "");
 }
 
 const GITHUB_PATHS = new Set([
@@ -30,30 +30,30 @@ export function isPublicPath(pathname: string): boolean {
  * API resource paths are not useful post-login destinations → `/`.
  */
 export function safeReturnTo(raw: string | null | undefined): string {
-  if (!raw) return "/";
-  let value = raw;
+  if (!raw || raw.length > 512 || /[\t\r\n]/.test(raw)) return "/";
+  // Keep escaped query values intact across the login and callback hops.
+  const end = raw.search(/[?#]/);
+  const suffix = end < 0 ? "" : raw.slice(end);
+  let path: string;
   try {
-    value = decodeURIComponent(value);
+    path = decodeURIComponent(end < 0 ? raw : raw.slice(0, end));
   } catch {
     return "/";
   }
-  // Absolute or protocol-relative → ignore
-  if (!value.startsWith("/") || value.startsWith("//")) return "/";
+  if (!path.startsWith("/") || path.startsWith("//") || /[\\\t\r\n]/.test(path))
+    return "/";
+  const normalized = appPathname(new URL(path, "https://console.invalid").pathname);
+  const page = normalized.replace(/\/+$/, "").toLowerCase();
 
-  const q = value.indexOf("?");
-  const h = value.indexOf("#");
-  let pathEnd = value.length;
-  if (q >= 0) pathEnd = Math.min(pathEnd, q);
-  if (h >= 0) pathEnd = Math.min(pathEnd, h);
+  if (normalized.startsWith("//") || page.startsWith("/auth/") || isPublicPath(page))
+    return "/";
+  if (
+    page === "/api" ||
+    page.startsWith("/api/") ||
+    page === "/dev-boxes/github" ||
+    page === "/logout"
+  )
+    return "/";
 
-  const pathOnly = value.slice(0, pathEnd) || "/";
-  const suffix = value.slice(pathEnd);
-  const normalized = appPathname(pathOnly);
-
-  if (normalized.startsWith("/auth/") || isPublicPath(normalized)) return "/";
-  if (normalized === "/api" || normalized.startsWith("/api/")) return "/";
-
-  const result = `${normalized}${suffix}`;
-  if (result.length > 512) return "/";
-  return result.startsWith("/") ? result : "/";
+  return normalized + suffix;
 }

@@ -1,7 +1,8 @@
 import { Badge, Box, Button, Group, Popover, Stack, Text } from "@mantine/core";
-import { IconActivityHeartbeat } from "@tabler/icons-react";
+import { IconActivityHeartbeat, IconReload } from "@tabler/icons-react";
 import { useEffect, useSyncExternalStore } from "react";
 import { useLocation, useMatches } from "react-router";
+import { useRefresh } from "~/lib/refresh";
 import {
   formatPerformanceDuration,
   pagePerformanceStore,
@@ -13,6 +14,7 @@ import {
 export function PerformanceFooter() {
   const { key } = useLocation();
   const matches = useMatches();
+  const { refreshNow, isRefreshing } = useRefresh();
   const snapshot = useSyncExternalStore(
     pagePerformanceStore.subscribe,
     pagePerformanceStore.getSnapshot,
@@ -22,7 +24,17 @@ export function PerformanceFooter() {
 
   const metrics = snapshot?.serverMetrics ?? [];
   return (
-    <Group h="100%" justify="flex-end" px="md">
+    <Group h="100%" justify="flex-end" px="sm" gap="xs" wrap="nowrap">
+      <Button
+        color="gray"
+        leftSection={<IconReload size={15} stroke={1.8} />}
+        size="compact-xs"
+        variant="subtle"
+        onClick={refreshNow}
+        loading={isRefreshing}
+      >
+        Refresh now
+      </Button>
       <Popover
         position="top-end"
         shadow="md"

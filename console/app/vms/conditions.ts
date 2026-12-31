@@ -1,4 +1,16 @@
-import type { VmCondition } from "~/lib/types";
+import type { VmCondition, VmSummary } from "~/lib/types";
+
+const changing = new Set([
+  "Provisioning",
+  "Starting",
+  "Migrating",
+  "Stopping",
+  "Terminating",
+]);
+
+export function vmActivitySeconds(vms: Pick<VmSummary, "status">[]) {
+  return vms.some((vm) => changing.has(vm.status)) ? 4 : null;
+}
 
 /** A stopped VM is expected to have no running VirtualMachineInstance. */
 export function vmDisplayConditions(status?: {

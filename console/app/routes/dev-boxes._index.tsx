@@ -38,7 +38,8 @@ import { devBoxCreatePath, devBoxesListPath, vmPath, vmTerminalPath } from "~/li
 import { matchesQuery, useListFilters } from "~/lib/use-list-filters";
 import { deleteDevBox, listDevBoxes } from "~/devboxes/devboxes.server";
 import { DEVBOX_TEMPLATES, type DevBoxTemplateId } from "~/devboxes/options";
-import { useRefresh } from "~/lib/refresh";
+import { useActivityRefresh, useRefresh } from "~/lib/refresh";
+import { vmActivitySeconds } from "~/vms/conditions";
 import { useFetcherResult } from "~/lib/use-fetcher-result";
 import { resourceListLoader } from "~/lib/resource-list.server";
 import type { RootLoaderData } from "~/root";
@@ -83,6 +84,7 @@ function templateLabel(id?: string): string {
 
 export default function DevBoxesPage({ loaderData }: Route.ComponentProps) {
   const { items, clusters } = loaderData;
+  useActivityRefresh(vmActivitySeconds(items));
   const { filters, qDraft, setQ, setFilter } = useListFilters();
   const fetcher = useFetcher<{ ok?: boolean; error?: string; intent?: string }>();
   const { refreshNow } = useRefresh();

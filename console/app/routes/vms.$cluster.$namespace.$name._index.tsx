@@ -12,6 +12,8 @@ import { getConsoleSshUser } from "~/vms/console-ssh-key.server";
 import { loadDevBoxAccess } from "~/devboxes/access.server";
 import { loadVmDnsConnections } from "~/vms/dns.server";
 import { useVmDetail } from "~/vms/vm-detail-shared";
+import { vmActivitySeconds } from "~/vms/conditions";
+import { useActivityRefresh } from "~/lib/refresh";
 import { VmOverview } from "~/vms/vm-overview";
 import { loadDetailVm } from "~/vms/vms.server";
 import { DEVBOX_TEMPLATES, type DevBoxTemplateId } from "~/devboxes/options";
@@ -178,6 +180,7 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
 
 export default function VmOverviewTab({ loaderData }: Route.ComponentProps) {
   const { vm } = useVmDetail();
+  useActivityRefresh(vmActivitySeconds([vm]));
   const { access, dns, sshUser } = loaderData;
   const isDevBox = vm.resource === KMC_RESOURCE_DEVBOX;
   const template = vm.template as DevBoxTemplateId | undefined;

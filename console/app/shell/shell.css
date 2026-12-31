@@ -47,6 +47,7 @@
 
 .kmc-header-tools {
   flex: 1;
+  gap: 10px;
   min-width: 0;
   padding-inline: var(--app-shell-padding);
 }
@@ -87,13 +88,6 @@
   color: var(--kmc-success);
 }
 
-.kmc-refresh-switch .mantine-Switch-label {
-  color: var(--kmc-secondary);
-  font-weight: 500;
-  font-size: 13px;
-  white-space: nowrap;
-}
-
 .kmc-time-zone {
   flex-shrink: 0;
   padding-inline: 8px;
@@ -101,29 +95,6 @@
 
 .kmc-time-zone .mantine-Button-label {
   gap: 6px;
-}
-
-.kmc-theme-selector {
-  flex-shrink: 0;
-  padding: 2px;
-  border: 1px solid var(--kmc-border);
-  background: var(--kmc-subtle);
-}
-
-.kmc-theme-selector .mantine-SegmentedControl-label {
-  padding: 0;
-  border-radius: var(--mantine-radius-sm);
-}
-
-.kmc-theme-selector .mantine-SegmentedControl-indicator {
-  border-radius: var(--mantine-radius-sm);
-}
-
-.kmc-theme-selector .mantine-SegmentedControl-innerLabel > span {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 26px;
 }
 
 .kmc-account {
@@ -293,14 +264,6 @@
   .kmc-time-zone .tabler-icon-chevron-down {
     display: none;
   }
-
-  .kmc-header-tools {
-    gap: 10px;
-  }
-
-  .kmc-refresh-switch .mantine-Switch-label span {
-    display: none;
-  }
 }
 
 /* Keep offscreen navigation out of the keyboard tab order. */
@@ -334,7 +297,6 @@
 
   .kmc-header-tools {
     padding-left: 0;
-    gap: 10px;
   }
 
   .kmc-account {
@@ -351,22 +313,10 @@
   }
 }
 
-@media (max-width: 40em), (min-width: 48em) and (max-width: 50em) {
-  .kmc-refresh-switch .mantine-Switch-label {
-    display: none;
-  }
-}
-
-@media (max-width: 37em) {
+@media (max-width: 29em) {
   .kmc-header .kmc-brand-product,
   .kmc-account .tabler-icon-chevron-down,
   .kmc-account .mantine-Button-section {
-    display: none;
-  }
-}
-
-@media (max-width: 32em) {
-  .kmc-header .kmc-brand span {
     display: none;
   }
 }
@@ -392,16 +342,7 @@
   }
 }
 
-@media (max-width: 23.5em) {
-  .kmc-header .kmc-theme-selector .mantine-SegmentedControl-innerLabel > span {
-    width: 24px;
-  }
-
-  .kmc-header-tools {
-    gap: 4px;
-    padding-inline-end: 4px;
-  }
-
+@media (max-width: 21em) {
   .kmc-account .mantine-Button-root {
     width: 32px;
   }

@@ -5,6 +5,8 @@ import { Link, useRouteLoaderData } from "react-router";
 import type { Route } from "./+types/vms._index";
 import { CONSOLE_NAME, pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
+import { useActivityRefresh } from "~/lib/refresh";
+import { vmActivitySeconds } from "~/vms/conditions";
 import { VmTable } from "~/vms/vm-table";
 import { ConsolePaper, ClusterFilter, FilterBar, PageHeader } from "~/ui";
 import {
@@ -125,6 +127,7 @@ export async function action({ request }: Route.ActionArgs) {
 
 export default function Home({ loaderData }: Route.ComponentProps) {
   const { items, clusters } = loaderData;
+  useActivityRefresh(vmActivitySeconds(items));
   const { filters, qDraft, setQ, setFilter } = useListFilters();
   const root = useRouteLoaderData("root") as RootLoaderData | undefined;
   const currentOwner = root?.user?.githubLogin;

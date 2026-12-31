@@ -3,7 +3,8 @@ import { IconExternalLink, IconRefresh } from "@tabler/icons-react";
 import { PublicKeyInput } from "~/ssh-keys/public-key-input";
 import { GitHubPicker } from "./github-picker";
 import { useEffect, useState, type ReactNode } from "react";
-import { useFetcher, useRevalidator } from "react-router";
+import { useFetcher } from "react-router";
+import { useActivityRefresh, useRefresh } from "~/lib/refresh";
 import {
   CopyableBlock,
   CopyableValue,
@@ -172,7 +173,7 @@ export function CodexSetup({
   renderOverview: (connection: BoxConnection) => ReactNode;
 }) {
   const { submit, state, data, formData } = useFetcher<SetupResult>();
-  const { revalidate, state: refreshState } = useRevalidator();
+  const { enabled, isRefreshing, refreshNow } = useRefresh();
   const [key, setKey] = useState("");
   const [confirmLogout, setConfirmLogout] = useState(false);
   const status = ready ? data?.status : undefined;
@@ -192,38 +193,29 @@ export function CodexSetup({
     status?.network === "NeedsMachineAuth" ||
     data?.retry
   );
+  const refreshVm = !ready || (!personal && !vip && data && !waiting);
+  useActivityRefresh(!stopped && refreshVm ? 6 : null);
+
+  // The guest status check is a separate request. Always load it once.
   useEffect(() => {
-    if (busy || stopped || refreshState !== "idle") return;
-    const refreshVm = !ready || (!personal && !vip && data && !waiting);
-    if (!refreshVm && data && !waiting) return;
+    if (busy || stopped || isRefreshing || !ready || (data && (!enabled || !waiting)))
+      return;
     const poll = () => {
-      if (document.hidden) return;
-      if (refreshVm) void revalidate();
-      else
-        void submit(
-          { uid, intent: "status" },
-          { method: "post", defaultShouldRevalidate: false },
-        );
+      if (document.hidden || !navigator.onLine) return;
+      void submit(
+        { uid, intent: "status" },
+        { method: "post", defaultShouldRevalidate: false },
+      );
     };
-    const timer = window.setTimeout(poll, refreshVm ? 6000 : data ? 4000 : 0);
+    const timer = window.setTimeout(poll, data ? 4000 : 0);
     document.addEventListener("visibilitychange", poll);
+    window.addEventListener("online", poll);
     return () => {
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", poll);
+      window.removeEventListener("online", poll);
     };
-  }, [
-    busy,
-    ready,
-    stopped,
-    refreshState,
-    data,
-    waiting,
-    personal,
-    vip,
-    revalidate,
-    submit,
-    uid,
-  ]);
+  }, [busy, ready, stopped, isRefreshing, data, enabled, waiting, submit, uid]);
 
   const address = personal
     ? status?.network === "Running"
@@ -291,7 +283,7 @@ export function CodexSetup({
               leftSection={<IconRefresh size={14} />}
               loading={pending("status")}
               disabled={busy || stopped}
-              onClick={() => (ready ? send("status") : void revalidate())}
+              onClick={() => (ready ? send("status") : refreshNow())}
             >
               Check again
             </Button>

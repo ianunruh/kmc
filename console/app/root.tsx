@@ -1,3 +1,4 @@
+import { useIsomorphicEffect } from "@mantine/hooks";
 import { Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
 import { ColorSchemeScript, MantineProvider, mantineHtmlProps } from "@mantine/core";
 import { Notifications } from "@mantine/notifications";
@@ -7,6 +8,7 @@ import { consoleVariables, theme } from "./theme";
 import { RouteError } from "~/ui/route-error";
 import { AppChrome, AuthLayout } from "./shell/app-chrome";
 import { sessionError } from "./lib/auth/session-error";
+import { completeSignIn } from "./lib/auth/sign-in";
 import { SessionPrompt } from "./ui/session-prompt";
 import { listClusters } from "./lib/k8s/cluster-health.server";
 import { RefreshProvider } from "./lib/refresh";
@@ -89,6 +91,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 export default function App({ loaderData }: Route.ComponentProps) {
+  const signedIn = !!loaderData.user;
+  useIsomorphicEffect(() => {
+    if (signedIn) completeSignIn();
+  }, [signedIn]);
+
   return (
     <TimeZoneProvider initialTimeZone={loaderData.timeZone} initialNow={loaderData.now}>
       <RefreshProvider>

@@ -1,3 +1,4 @@
+import { useLocalStorage } from "@mantine/hooks";
 import {
   createContext,
   useCallback,
@@ -8,129 +9,125 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { useRevalidator } from "react-router";
+import {
+  useFetchers,
+  useLocation,
+  useMatches,
+  useNavigation,
+  useRevalidator,
+} from "react-router";
 import { measurePageRefresh } from "~/performance/page-performance";
-
-const STORAGE_KEY = "kmc.auto-refresh";
-export const AUTO_REFRESH_INTERVAL_SEC = 10;
+import { useSignInPending } from "./auth/sign-in";
 
 type RefreshContextValue = {
-  /** Auto-refresh enabled (persisted in localStorage). */
   enabled: boolean;
   setEnabled: (enabled: boolean) => void;
-  /** Seconds until the next automatic revalidate (when enabled). */
-  secondsLeft: number;
+  /** Zero on pages without automatic refresh. */
   intervalSec: number;
-  /** True while React Router is revalidating loaders. */
+  register: (seconds: number) => () => void;
   isRefreshing: boolean;
-  /** Epoch ms of last completed revalidation, if any. */
   lastRefreshedAt: number | null;
-  /** Trigger an immediate revalidation and reset the countdown. */
   refreshNow: () => void;
 };
 
 const RefreshContext = createContext<RefreshContextValue | null>(null);
+type RefreshRequest = { seconds: number };
 
-function readStoredEnabled(): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    return window.localStorage.getItem(STORAGE_KEY) === "true";
-  } catch {
-    return false;
+// Resource lists and detail tabs follow the route IDs in routes.ts. Match IDs
+// instead of paths so a resource named "edit" or "terminal" still refreshes.
+function defaultInterval(matches: { id: string }[]) {
+  const page = matches.at(-1)?.id;
+  if (!page) return null;
+  if (page === "routes/fleet" || page === "routes/topology._index") return 30;
+  if (page.endsWith("._index")) return 10;
+  if (matches.at(-2)?.id.endsWith("-tabs") && !/\.(access|yaml|recovery)$/.test(page)) {
+    return 10;
   }
+  return null;
+}
+
+// Use one clock at the shortest requested interval. Zero suspends refresh
+// on errors even if a parent view is still requesting updates.
+export function pageRefreshSeconds(
+  matches: { id: string }[],
+  requests: RefreshRequest[] = [],
+) {
+  let interval = defaultInterval(matches);
+  for (const { seconds } of requests) {
+    interval = interval === null ? seconds : Math.min(interval, seconds);
+  }
+  return interval ?? 0;
 }
 
 export function RefreshProvider({ children }: { children: ReactNode }) {
-  const revalidator = useRevalidator();
-  const revalidatorRef = useRef(revalidator);
-
-  // Default off; hydrate preference from localStorage on the client.
-  const [enabled, setEnabledState] = useState(false);
-  const [hydrated, setHydrated] = useState(false);
-  const [secondsLeft, setSecondsLeft] = useState(AUTO_REFRESH_INTERVAL_SEC);
+  const { revalidate, state } = useRevalidator();
+  const { key } = useLocation();
+  const matches = useMatches();
+  const navigating = useNavigation().state !== "idle";
+  const fetching = useFetchers().some((fetcher) => fetcher.state !== "idle");
+  const signingIn = useSignInPending();
+  const [preference, setEnabled] = useLocalStorage({
+    key: "kmc.auto-refresh",
+    defaultValue: true,
+    deserialize: (value) => value !== "false",
+  });
+  const enabled = preference && !signingIn;
   const [lastRefreshedAt, setLastRefreshedAt] = useState<number | null>(null);
-  const prevState = useRef(revalidator.state);
+  const prevState = useRef(state);
 
-  useEffect(() => {
-    revalidatorRef.current = revalidator;
-  }, [revalidator]);
-
-  useEffect(() => {
-    // Client-only: reading localStorage during render would mismatch SSR HTML.
-    // oxlint-disable-next-line react/set-state-in-effect -- hydrate preference after mount
-    setEnabledState(readStoredEnabled());
-    setHydrated(true);
+  const [requests, setRequests] = useState<RefreshRequest[]>([]);
+  const register = useCallback((seconds: number) => {
+    const request = { seconds };
+    setRequests((current) => [...current, request]);
+    return () => setRequests((current) => current.filter((r) => r !== request));
   }, []);
+  const intervalSec = signingIn ? 0 : pageRefreshSeconds(matches, requests);
 
-  const setEnabled = useCallback((next: boolean) => {
-    setEnabledState(next);
-    try {
-      window.localStorage.setItem(STORAGE_KEY, next ? "true" : "false");
-    } catch {
-      // ignore quota / private mode
-    }
-    if (next) {
-      setSecondsLeft(AUTO_REFRESH_INTERVAL_SEC);
-    }
-  }, []);
-
-  // Mark last refresh when a revalidation finishes.
   useEffect(() => {
-    if (prevState.current !== "idle" && revalidator.state === "idle") {
+    if (prevState.current !== "idle" && state === "idle") {
       setLastRefreshedAt(Date.now());
     }
-    prevState.current = revalidator.state;
-  }, [revalidator.state]);
-
-  // Global auto-refresh clock (single owner for the whole app).
-  useEffect(() => {
-    if (!hydrated || !enabled) return;
-
-    // oxlint-disable-next-line react/set-state-in-effect -- reset countdown when auto-refresh is (re)enabled
-    setSecondsLeft(AUTO_REFRESH_INTERVAL_SEC);
-    const id = window.setInterval(() => {
-      const rv = revalidatorRef.current;
-      if (rv.state !== "idle") return;
-
-      setSecondsLeft((left) => {
-        if (left <= 1) {
-          void measurePageRefresh(rv.revalidate);
-          return AUTO_REFRESH_INTERVAL_SEC;
-        }
-        return left - 1;
-      });
-    }, 1000);
-
-    return () => window.clearInterval(id);
-  }, [enabled, hydrated]);
+    prevState.current = state;
+  }, [state]);
 
   const refreshNow = useCallback(() => {
-    const rv = revalidatorRef.current;
-    if (rv.state === "idle") {
-      void measurePageRefresh(rv.revalidate);
+    if (state === "idle") void measurePageRefresh(revalidate);
+  }, [revalidate, state]);
+
+  // One clock for the current page. Let navigation, fetchers and manual
+  // refreshes finish before starting a new interval.
+  useEffect(() => {
+    if (!enabled || !intervalSec || navigating || fetching || state !== "idle") return;
+    let due = false;
+    function refreshIfDue() {
+      if (!due || document.hidden || !navigator.onLine) return;
+      due = false;
+      refreshNow();
     }
-    setSecondsLeft(AUTO_REFRESH_INTERVAL_SEC);
-  }, []);
+    const timer = window.setInterval(() => {
+      due = true;
+      refreshIfDue();
+    }, intervalSec * 1000);
+    document.addEventListener("visibilitychange", refreshIfDue);
+    window.addEventListener("online", refreshIfDue);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refreshIfDue);
+      window.removeEventListener("online", refreshIfDue);
+    };
+  }, [key, enabled, intervalSec, navigating, fetching, state, refreshNow]);
 
   const value = useMemo<RefreshContextValue>(
     () => ({
-      enabled: hydrated ? enabled : false,
+      enabled,
       setEnabled,
-      secondsLeft: enabled ? secondsLeft : AUTO_REFRESH_INTERVAL_SEC,
-      intervalSec: AUTO_REFRESH_INTERVAL_SEC,
-      isRefreshing: revalidator.state !== "idle",
+      intervalSec,
+      register,
+      isRefreshing: state !== "idle",
       lastRefreshedAt,
       refreshNow,
     }),
-    [
-      hydrated,
-      enabled,
-      setEnabled,
-      secondsLeft,
-      revalidator.state,
-      lastRefreshedAt,
-      refreshNow,
-    ],
+    [enabled, setEnabled, intervalSec, register, state, lastRefreshedAt, refreshNow],
   );
 
   return <RefreshContext.Provider value={value}>{children}</RefreshContext.Provider>;
@@ -142,4 +139,12 @@ export function useRefresh(): RefreshContextValue {
     throw new Error("useRefresh must be used within RefreshProvider");
   }
   return ctx;
+}
+
+/** Request a page refresh while work is in progress, or zero to suspend it. */
+export function useActivityRefresh(seconds: number | null) {
+  const { register } = useRefresh();
+  useEffect(() => {
+    if (seconds !== null) return register(seconds);
+  }, [register, seconds]);
 }
