@@ -45,7 +45,7 @@ const pair = generatePlatformConsoleKeyPair();
 const key = pair.publicKeyOpenSsh.split(" ")[1]!;
 const encode = (value: string) => Buffer.from(value).toString("base64");
 
-void test("home and /vms list VMs while Dev Box links stay under /dev-boxes", () => {
+void test("home, the app catalog, VMs and Dev Boxes have distinct routes", () => {
   function toRoute({ path, index, file, children }: RouteConfigEntry): RouteObject {
     return index
       ? { index, id: file }
@@ -53,9 +53,10 @@ void test("home and /vms list VMs while Dev Box links stay under /dev-boxes", ()
   }
   const tree = routes.map(toRoute);
   const match = (path: string) => matchRoutes(tree, path)?.at(-1)?.route.id;
-  assert.equal(match("/"), "routes/vms._index.tsx");
-  assert.equal(match("/vms?cluster=c"), match("/"));
-  assert.equal(match(vmsListPath({ cluster: "c" })), match("/"));
+  assert.equal(match("/"), "routes/home.tsx");
+  assert.equal(match("/apps"), "routes/apps.tsx");
+  assert.equal(match("/vms"), "routes/vms._index.tsx");
+  assert.equal(match(vmsListPath({ cluster: "c" })), match("/vms"));
   assert.equal(match("/vms/create"), "routes/vms.create.tsx");
   assert.equal(
     match("/vms/c/dev/box"),

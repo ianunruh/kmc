@@ -4,9 +4,10 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
 import { gzipSync } from "node:zlib";
-import { fleet, fleetUpdate } from "~/fleet/fleet.server";
+import { fleet, fleetUpdate, networkMap } from "~/fleet/fleet.server";
+import { runWithActor } from "~/lib/auth/actor.server";
 import { emptyCluster, forView, refreshing } from "~/fleet/model";
 import { metricQueries } from "~/fleet/metrics.server";
 import { project } from "~/fleet/inventory.server";
@@ -55,9 +56,49 @@ void test("only fresh successful rows can remain visible during a pending refres
   assert.equal(refreshing(next, previous, 120000), next);
 });
 
-void test("cold Fleet previews nodes while a list waits, overlaps authorized metrics, and shares pending requests", async (t) => {
+function configureClusters(t: TestContext, endpoints: Record<string, string>) {
   const dir = mkdtempSync(join(tmpdir(), "kmc-fleet-"));
   const env = process.env;
+  t.after(() => {
+    process.env = env;
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const registry = join(dir, "registry.json");
+  const config = join(dir, "config.json");
+  const ids = Object.keys(endpoints);
+  writeFileSync(
+    registry,
+    JSON.stringify({
+      clusters: ids.map((id) => ({
+        id,
+        apiServer: endpoints[id],
+        prometheusUrl: endpoints[id],
+      })),
+    }),
+  );
+  writeFileSync(
+    config,
+    JSON.stringify({
+      apiVersion: "v1",
+      kind: "Config",
+      "current-context": ids[0],
+      clusters: ids.map((name) => ({
+        name,
+        cluster: { server: endpoints[name], "insecure-skip-tls-verify": true },
+      })),
+      contexts: ids.map((name) => ({ name, context: { cluster: name, user: name } })),
+      users: ids.map((name) => ({ name, user: { token: "test" } })),
+    }),
+  );
+  process.env = {
+    ...env,
+    KMC_CLUSTERS_CONFIG: registry,
+    KMC_AUTH_MODE: "kubeconfig",
+    KUBECONFIG: config,
+  };
+}
+
+void test("cold Fleet previews nodes while a list waits, overlaps authorized metrics, and shares pending requests", async (t) => {
   let release!: () => void;
   const blocked = new Promise<void>((resolve) => {
     release = resolve;
@@ -104,38 +145,12 @@ void test("cold Fleet previews nodes while a list waits, overlaps authorized met
     release();
     server.close();
     server.closeAllConnections();
-    process.env = env;
-    rmSync(dir, { recursive: true, force: true });
   });
   const address = server.address();
   assert(address && typeof address !== "string");
   const url = "http://127.0.0.1:" + address.port;
-  const registry = join(dir, "registry.json");
-  const config = join(dir, "config.json");
   const id = "fixture";
-  writeFileSync(
-    registry,
-    JSON.stringify({ clusters: [{ id, apiServer: url, prometheusUrl: url }] }),
-  );
-  writeFileSync(
-    config,
-    JSON.stringify({
-      apiVersion: "v1",
-      kind: "Config",
-      "current-context": id,
-      clusters: [
-        { name: id, cluster: { server: url, "insecure-skip-tls-verify": true } },
-      ],
-      contexts: [{ name: id, context: { cluster: id, user: id } }],
-      users: [{ name: id, user: { token: "test" } }],
-    }),
-  );
-  process.env = {
-    ...env,
-    KMC_CLUSTERS_CONFIG: registry,
-    KMC_AUTH_MODE: "kubeconfig",
-    KUBECONFIG: config,
-  };
+  configureClusters(t, { [id]: url });
   const first = await fleet(new URLSearchParams());
   assert.equal(first.clusters[0].nodes, 1);
   assert.equal(first.clusters[0].pending, "inventory");
@@ -170,4 +185,102 @@ void test("cold Fleet previews nodes while a list waits, overlaps authorized met
     fleetUpdate("unknown", params),
     (e: unknown) => e instanceof Response && e.status === 404,
   );
+});
+
+void test("home only queries current map probes after checking access, including on cache hits", async (t) => {
+  const queries: string[] = [];
+  const reviews: string[] = [];
+  const unexpected: string[] = [];
+  let deny = "";
+  const server = createServer(async (req, res) => {
+    const url = new URL(req.url!, "http://localhost");
+    const source = url.pathname.split("/")[1];
+    res.setHeader("Content-Type", "application/json");
+    if (url.pathname.endsWith("/selfsubjectaccessreviews")) {
+      let body = "";
+      for await (const chunk of req) body += chunk;
+      const { verb, resource, namespace, subresource } =
+        JSON.parse(body).spec.resourceAttributes;
+      reviews.push(
+        [source, verb, namespace, resource, subresource].filter(Boolean).join("/"),
+      );
+      return res.end(
+        JSON.stringify({
+          status: { allowed: source !== "prod-sjc1" || resource !== deny },
+        }),
+      );
+    }
+    if (!url.pathname.endsWith("/api/v1/query")) {
+      unexpected.push(url.pathname);
+      return res.writeHead(500).end();
+    }
+    const query = url.searchParams.get("query")!;
+    queries.push(source + " " + query);
+    const metric = query.includes('path="backbone"')
+      ? { path: "backbone", instance: "router", pop: "DEN1", provider: "HE" }
+      : {
+          path: "remote",
+          instance: "site",
+          target_cluster: source === "homelab" ? "prod" : "homelab",
+        };
+    const result = [
+      { metric, value: [100, source === "homelab" ? "0" : "1"] },
+      { metric: { ...metric, phase: "rtt" }, value: [100, "0.025"] },
+    ];
+    res.end(JSON.stringify({ status: "success", data: { result } }));
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => {
+    server.close();
+    server.closeAllConnections();
+  });
+  const address = server.address();
+  assert(address && typeof address !== "string");
+  const base = "http://127.0.0.1:" + address.port;
+  configureClusters(t, {
+    "prod-sjc1": base + "/prod-sjc1",
+    homelab: base + "/homelab",
+    other: base + "/other",
+  });
+
+  const snapshot = await networkMap("backbone");
+  assert.deepEqual(snapshot.readings, [{ id: "DEN1", success: true, rtt: 25 }]);
+  assert.deepEqual(reviews.sort(), [
+    "prod-sjc1/get/monitoring/services/proxy",
+    "prod-sjc1/list/nodes",
+    "prod-sjc1/list/pods",
+  ]);
+  assert.equal(queries.length, 1);
+  assert.match(
+    queries[0],
+    /^prod-sjc1 probe_success.*path="backbone",provider="HE",pop=~"SJC2\|DEN1\|MCI3"/,
+  );
+  assert.deepEqual(await networkMap("backbone"), snapshot);
+  assert.equal(queries.length, 1);
+  await runWithActor({ user: "another", groups: [] }, () => networkMap("backbone"));
+  assert.equal(queries.length, 2);
+
+  for (deny of ["nodes", "pods", "services"]) {
+    assert.deepEqual((await networkMap("backbone")).readings, []);
+  }
+  assert.equal(queries.length, 2);
+  deny = "";
+  assert.deepEqual(await networkMap("backbone"), snapshot);
+  assert.equal(queries.length, 3);
+
+  const wan = await networkMap("wan");
+  assert.deepEqual(wan.readings, [
+    { id: "prod-sjc1", success: true, rtt: 25 },
+    { id: "homelab", success: false, rtt: null },
+  ]);
+  assert.equal(queries.length, 5);
+  for (const q of queries.slice(3)) assert.match(q, /path="remote",target_cluster/);
+  for (const q of queries) {
+    assert.match(q, /probe_success.* or probe_icmp_duration_seconds.*phase="rtt"/);
+    assert.doesNotMatch(q, /\[|1\.1\.1\.1|path="wan"|path="local"/);
+  }
+  deny = "pods";
+  assert.deepEqual((await networkMap("wan")).readings, [wan.readings[1]]);
+  assert.deepEqual(unexpected, []);
 });

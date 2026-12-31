@@ -1,17 +1,9 @@
 import { IconArrowLeft, IconArrowRight } from "@tabler/icons-react";
-import type { ProbeCursor } from "./icmp";
+import { MapCaption, type ProbeCursor } from "./icmp";
 import type { WanPath } from "./model";
 import { Panel, type Scope } from "./ui";
-import { fremont, MapCaption, position, reading, USOutline } from "./us-map";
-
-const aurora = { id: "homelab", place: "Aurora, CO", x: 356, y: 293, color: "blue" };
-const sites = [fremont, aurora];
-const midX = (fremont.x + aurora.x) / 2;
-const midY = (fremont.y + aurora.y) / 2;
-const directions = [
-  { from: fremont, to: aurora, offset: -42, Arrow: IconArrowRight },
-  { from: aurora, to: fremont, offset: 42, Arrow: IconArrowLeft },
-];
+import { position, reading, USOutline } from "./us-map";
+import { arc, directions, fremont, wanSites as sites } from "./map-sites";
 
 export function WanMap({
   scope,
@@ -30,7 +22,8 @@ export function WanMap({
         (p.target === to.id || (to === fremont && p.target === "prod")),
     );
     if (!probe) return [];
-    return [{ ...direction, ...reading(probe, from.color, cursor) }];
+    const Arrow = from === fremont ? IconArrowRight : IconArrowLeft;
+    return [{ ...direction, Arrow, ...reading(probe, from.color, cursor) }];
   });
   if (!links.length) return null;
   return (
@@ -51,7 +44,7 @@ export function WanMap({
             {links.map(({ from, to, up, offset, color }) => (
               <path
                 key={from.id}
-                d={`M${from.x} ${from.y} Q${midX} ${midY + 2 * offset} ${to.x} ${to.y}`}
+                d={arc(from, to, 2 * offset)}
                 fill="none"
                 stroke={color}
                 strokeWidth="2"
@@ -64,7 +57,10 @@ export function WanMap({
             <span
               key={from.id}
               className="fl-map-rtt"
-              style={{ ...position(midX, midY + offset), color }}
+              style={{
+                ...position((from.x + to.x) / 2, (from.y + to.y) / 2 + offset),
+                color,
+              }}
               title={`${from.id} → ${to.id}`}
               aria-hidden
             >

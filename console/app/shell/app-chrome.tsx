@@ -16,6 +16,8 @@ import {
 } from "@mantine/core";
 import { useDisclosure, useMediaQuery } from "@mantine/hooks";
 import {
+  IconActivityHeartbeat,
+  IconApps,
   IconChevronDown,
   IconDatabase,
   IconHome,
@@ -23,7 +25,6 @@ import {
   IconLayoutSidebarLeftExpand,
   IconLogin,
   IconShieldCheck,
-  IconLayoutDashboard,
   IconCpu,
   IconFolder,
   IconKey,
@@ -77,15 +78,21 @@ const NAV_SECTIONS: NavSection[] = [
     label: "",
     items: [
       {
+        to: "/",
+        label: "Home",
+        icon: IconHome,
+        match: (path) => path === "/",
+      },
+      {
         to: "/apps",
         label: "App Catalog",
-        icon: IconHome,
+        icon: IconApps,
         match: (path) => path === "/apps",
       },
       {
         to: "/fleet",
         label: "Fleet",
-        icon: IconLayoutDashboard,
+        icon: IconActivityHeartbeat,
         match: (path) => path === "/fleet",
       },
     ],
@@ -98,7 +105,7 @@ const NAV_SECTIONS: NavSection[] = [
         label: "Virtual Machines",
         createLabel: "Launch VM",
         icon: IconServer,
-        match: (path: string) => path === "/" || path.startsWith("/vms"),
+        match: (path) => path.startsWith("/vms"),
       },
       {
         to: "/dev-boxes",

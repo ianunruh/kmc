@@ -15,8 +15,8 @@ function detail(path: string, file: string, tabs: RouteConfigEntry[]) {
 }
 
 const pages = [
-  // Serve the same VM inventory at / and /vms, including filtered bookmarks.
-  route("vms?", "routes/vms._index.tsx"),
+  index("routes/home.tsx"),
+  route("vms", "routes/vms._index.tsx"),
   route("apps", "routes/apps.tsx"),
   route("fleet", "routes/fleet.tsx"),
   route("login", "routes/login.tsx"),
@@ -262,6 +262,7 @@ export default [
   ),
   route("api/ssh-keys/github", "routes/api.ssh-keys.github.ts"),
   route("api/fleet/:cluster", "routes/api.fleet.$cluster.ts"),
+  route("api/network-map", "routes/api.network-map.ts"),
   route("api/catalog/:cluster", "routes/api.catalog.$cluster.ts"),
   route("api/networks/:cluster", "routes/api.networks.$cluster.ts"),
   route("api/datavolumes/:cluster", "routes/api.datavolumes.$cluster.ts"),

@@ -19,6 +19,7 @@ void test("live resource pages refresh by default, with longer intervals for fle
     10,
   );
   assert.equal(pageRefreshSeconds(routes("routes/fleet")), 30);
+  assert.equal(pageRefreshSeconds(routes("routes/home")), 30);
   assert.equal(pageRefreshSeconds(routes("routes/topology._index")), 30);
   for (const page of [
     "login",

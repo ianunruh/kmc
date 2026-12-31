@@ -1,0 +1,244 @@
+.kmc-home {
+  container: home / inline-size;
+  width: 62rem;
+  margin-inline: auto;
+  padding-top: clamp(0rem, 25vh - 11rem, 5rem);
+}
+
+.kmc-home h1 {
+  font-size: clamp(1.625rem, 4cqi, 2.25rem);
+}
+
+.home-links {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--mantine-spacing-md);
+  margin-top: var(--mantine-spacing-xl);
+}
+
+.home-links a {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 1.25rem 0.5rem;
+  padding: clamp(1.125rem, 2.5cqi, 1.75rem);
+  border-radius: var(--mantine-radius-lg);
+  background-image:
+    linear-gradient(transparent, var(--kmc-panel) 80%),
+    radial-gradient(var(--kmc-border) 0.85px, transparent 1px);
+  background-size:
+    100% 100%,
+    14px 14px;
+  font-size: clamp(1rem, 2.1cqi, 1.25rem);
+  font-weight: 650;
+  letter-spacing: -0.025em;
+}
+
+.home-links img {
+  grid-column: 1 / -1;
+}
+
+.home-links svg {
+  color: var(--mantine-color-dimmed);
+}
+
+.home-links a:is(:hover, :focus-visible) {
+  color: var(--kmc-accent);
+  border-color: currentColor;
+  box-shadow: 0 0 0 2px var(--kmc-accent-soft);
+}
+
+.home-links a:is(:hover, :focus-visible) svg {
+  color: inherit;
+}
+
+.kmc-home .home-network {
+  --sub: var(--kmc-subtle);
+  --muted: var(--mantine-color-dimmed);
+  --mint: var(--mantine-color-teal-filled);
+  --blue: var(--mantine-color-blue-filled);
+  --violet: var(--kmc-signal);
+  margin-top: var(--mantine-spacing-lg);
+  padding: 0;
+  border-radius: var(--mantine-radius-lg);
+}
+
+.home-network header {
+  padding: 12px var(--panel-gutter);
+  border-bottom: 1px solid var(--kmc-border);
+}
+
+.home-network h2,
+.home-readings a,
+.home-readings dt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.home-network h2 svg,
+.home-readings a {
+  color: var(--kmc-accent);
+}
+
+.home-network-body {
+  display: grid;
+  grid-template-columns: 1.5fr minmax(14rem, 1fr);
+  align-items: center;
+  gap: var(--mantine-spacing-xl);
+  padding: 14px 6cqi;
+}
+
+.home-map {
+  position: relative;
+  container-type: inline-size;
+  width: min(100%, 23rem);
+  margin-inline: auto;
+}
+
+.home-map svg {
+  display: block;
+  width: 100%;
+}
+
+.home-map span {
+  position: absolute;
+  background: var(--kmc-panel);
+  border-radius: var(--mantine-radius-sm);
+  padding: 1px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.home-map [data-side="below"] {
+  transform: translate(-10px, 11cqi);
+}
+
+.home-map [data-side="below"]::before {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  left: 10px;
+  height: 9cqi;
+  border-left: 1px solid var(--kmc-control-border);
+}
+
+.home-map [data-side="above"] {
+  transform: translate(8px, -125%);
+}
+
+.home-map [data-side="right"] {
+  transform: translate(10px, -50%);
+}
+
+.home-readings {
+  font-size: var(--mantine-font-size-sm);
+}
+
+.home-readings h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.home-readings small {
+  color: var(--muted);
+  font-size: var(--mantine-font-size-xs);
+}
+
+.home-readings dl {
+  margin-block: 10px;
+}
+
+.home-readings dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding-block: 8px;
+}
+
+.home-readings dl > div + div {
+  border-top: 1px solid var(--kmc-border);
+}
+
+.home-readings dt span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.home-readings dd {
+  margin: 0;
+  font: 600 var(--kmc-compact-font-size)/1.6 var(--mantine-font-family-monospace);
+  white-space: nowrap;
+}
+
+.home-readings a {
+  width: fit-content;
+  font-weight: 600;
+  font-size: var(--kmc-compact-font-size);
+}
+
+.home-readings a:hover {
+  text-decoration: underline;
+}
+
+@container home (max-width: 35rem) {
+  .home-network-body {
+    grid-template-columns: 1fr;
+    gap: var(--mantine-spacing-md);
+    padding: var(--mantine-spacing-md);
+  }
+
+  .home-network .mantine-SegmentedControl-root {
+    flex-grow: 1;
+  }
+}
+
+@container home (max-width: 43rem) {
+  .home-links {
+    grid-template-columns: 1fr;
+    gap: var(--mantine-spacing-sm);
+    margin-top: var(--mantine-spacing-lg);
+  }
+
+  .home-links a {
+    grid-template-columns: auto 1fr auto;
+    gap: 1rem;
+    font-size: 1.125rem;
+  }
+
+  .home-links img {
+    grid-column: auto;
+    width: 3.25rem;
+    height: 3.25rem;
+  }
+}
+
+@media (min-width: 48em) and (max-height: 47em) {
+  .home-links,
+  .home-network {
+    margin-top: var(--mantine-spacing-md);
+  }
+
+  .home-network-body {
+    padding-block: 10px;
+  }
+
+  .home-map {
+    max-width: 21rem;
+  }
+}
+
+@media (max-width: 47.99em) {
+  .kmc-home {
+    padding-top: var(--mantine-spacing-xl);
+  }
+
+  .kmc-home .mantine-Button-root {
+    padding-inline: 12px;
+  }
+}

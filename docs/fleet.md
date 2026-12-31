@@ -1,6 +1,6 @@
 # Fleet dashboard
 
-Open **Fleet** in the KMC sidebar or visit `/fleet`. The VM list remains at `/`.
+Open **Fleet** in the KMC sidebar or visit `/fleet`. The VM list is at `/vms`.
 The dashboard reads the host clusters in KMC's existing registry. Cluster API
 guests appear in inventory and contribute no extra host capacity.
 
@@ -24,6 +24,18 @@ independently as inventory and metrics arrive. **Updating** identifies these
 clusters. The chart window and selected tab determine which Prometheus
 queries run. Blackbox Exporter probes load on WAN and Backbone, namespace usage loads
 on Ownership and the fullest claim's history loads on Storage.
+
+## Home network map
+
+On **Home**, the network map opens on **Backbone**. Select **WAN** to see
+round-trip times in both directions between Fremont and Aurora. **View in
+Fleet** opens the selected view with historical charts.
+
+The map loads separately from the shortcuts. It queries only the latest ICMP
+success and round-trip time for the selected paths and skips inventory and
+history. The server checks Fleet permissions on each request and caches
+readings per user and source cluster for 30 seconds. **Failed** means the
+probe failed. **No data** means the reading is missing or inaccessible.
 
 ## Reading the numbers
 
@@ -122,5 +134,5 @@ recording rules and matching labels.
 The prod Blackbox Exporter overlay in `kcloud-ops` sets `path="backbone"`,
 `instance` (IP), `pop` and `provider` on each backbone probe. Use a distinct
 provider and PoP pair for each chart line. Add new PoP coordinates to the
-[Backbone map](../console/app/fleet/backbone.tsx). Unmapped destinations
+[map sites](../console/app/fleet/map-sites.ts). Unmapped destinations
 still appear in the table and charts.

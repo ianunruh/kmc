@@ -1,15 +1,9 @@
-import { ProbeTable, useProbeChart, type ProbeCursor } from "./icmp";
+import { MapCaption, ProbeTable, useProbeChart, type ProbeCursor } from "./icmp";
 import { backboneSource, type BackbonePath } from "./model";
 import { seriesColor } from "./trend";
 import { Panel, type Scope } from "./ui";
-import { fremont, MapCaption, position, reading, USOutline } from "./us-map";
-
-// One callout per metro. Fremont and SJC2 share a pin at this scale.
-const sites = [
-  { pop: "SJC2", city: "San Jose", x: fremont.x, y: fremont.y, bend: 0, side: "below" },
-  { pop: "DEN1", city: "Denver", x: 354, y: 289, bend: -150, side: "above" },
-  { pop: "MCI3", city: "Kansas City", x: 535, y: 311, bend: 140, side: "right" },
-];
+import { position, reading, USOutline } from "./us-map";
+import { arc, backboneSites as sites, fremont } from "./map-sites";
 
 function displayPaths(paths: BackbonePath[], cursor: ProbeCursor) {
   return paths
@@ -64,7 +58,7 @@ function BackboneMap({
               .map(({ pop, x, y, bend, rows }) => (
                 <path
                   key={pop}
-                  d={`M${fremont.x} ${fremont.y} Q${(x + fremont.x) / 2} ${(y + fremont.y) / 2 + bend} ${x} ${y}`}
+                  d={arc(fremont, { x, y }, bend)}
                   fill="none"
                   stroke={rows[0].color}
                   strokeDasharray={rows[0].up ? undefined : "4 3"}

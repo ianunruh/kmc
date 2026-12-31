@@ -7,7 +7,14 @@ import {
   type PromInstantSample,
 } from "~/lib/prometheus/client.server";
 import { cache } from "./cache.server";
-import { backbonePaths, probeQueries, wanPaths, type ProbeHistory } from "./icmp.server";
+import {
+  backbonePaths,
+  mapProbeQuery,
+  probeQueries,
+  wanPaths,
+  type ProbeHistory,
+} from "./icmp.server";
+import type { NetworkView } from "./map-sites";
 import type { Read } from "./inventory.server";
 import {
   backboneSource,
@@ -21,21 +28,13 @@ import {
 
 // The Prometheus registry token is a platform credential. Verify equivalent
 // monitoring access as the request actor before making ANY platform queries.
-export async function canReadMonitoring(read: Read) {
+async function accessReview(read: Read, resourceAttributes: Record<string, string>) {
   const res = await read("/apis/authorization.k8s.io/v1/selfsubjectaccessreviews", {
     method: "POST",
     body: JSON.stringify({
       apiVersion: "authorization.k8s.io/v1",
       kind: "SelfSubjectAccessReview",
-      spec: {
-        resourceAttributes: {
-          namespace: "monitoring",
-          group: "",
-          resource: "services",
-          subresource: "proxy",
-          verb: "get",
-        },
-      },
+      spec: { resourceAttributes },
     }),
   });
   if (!res.ok) return false;
@@ -45,6 +44,27 @@ export async function canReadMonitoring(read: Read) {
     !review.status?.denied &&
     !review.status?.evaluationError
   );
+}
+
+export function canReadMonitoring(read: Read) {
+  return accessReview(read, {
+    namespace: "monitoring",
+    group: "",
+    resource: "services",
+    subresource: "proxy",
+    verb: "get",
+  });
+}
+
+// Fleet verifies these list permissions by collecting inventory. Home needs
+// the same visibility, but none of the node or pod objects.
+export async function canReadMap(read: Read) {
+  const checks = await Promise.all([
+    accessReview(read, { group: "", resource: "nodes", verb: "list" }),
+    accessReview(read, { group: "", resource: "pods", verb: "list" }),
+    canReadMonitoring(read),
+  ]);
+  return checks.every(Boolean);
 }
 
 export function combine(
@@ -260,6 +280,29 @@ const instants = cache<PromInstantSample[]>(256);
 export function invalidateMetrics(identity: string) {
   ranges.invalidate(identity);
   instants.invalidate(identity);
+}
+
+export async function loadMapReadings(
+  client: PromClient,
+  identity: string,
+  source: string,
+  view: NetworkView,
+) {
+  const query = mapProbeQuery(view, source);
+  const { value } = instants(
+    [identity, client.url, query],
+    () => 30_000,
+    () => promQuery(client, query),
+  );
+  const samples = (await value).filter(finite);
+  if (view === "backbone") {
+    return backbonePaths(samples, {})
+      .filter((p) => p.provider === "HE")
+      .map(({ pop, success, rtt }) => ({ id: pop, success, rtt }));
+  }
+  return wanPaths(samples, {})
+    .filter((p) => p.path === "remote")
+    .map(({ success, rtt }) => ({ id: source, success, rtt }));
 }
 
 export async function loadMetrics(

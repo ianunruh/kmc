@@ -125,7 +125,7 @@ export async function action({ request }: Route.ActionArgs) {
   }
 }
 
-export default function Home({ loaderData }: Route.ComponentProps) {
+export default function VirtualMachinesPage({ loaderData }: Route.ComponentProps) {
   const { items, clusters } = loaderData;
   useActivityRefresh(vmActivitySeconds(items));
   const { filters, qDraft, setQ, setFilter } = useListFilters();

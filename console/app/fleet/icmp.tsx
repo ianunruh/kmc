@@ -1,6 +1,6 @@
 import { Tooltip } from "@mantine/core";
 import { useState } from "react";
-import { sampleTime, type ChartCursor } from "~/ui/time-series-chart";
+import { SampleTime, sampleTime, type ChartCursor } from "~/ui/time-series-chart";
 import { windows, type Probe } from "./model";
 import { TrendPanel } from "./trend";
 import { fmt, Grid, type Scope } from "./ui";
@@ -52,6 +52,16 @@ export function ProbeTable({
 
 type ProbeMetric = "latency" | "errors";
 export type ProbeCursor = { index: number; metric: ProbeMetric; time: Date } | null;
+
+export function MapCaption({ cursor }: { cursor: ProbeCursor }) {
+  if (!cursor) return <small>Latest RTT</small>;
+  return (
+    <small>
+      {cursor.metric === "errors" ? "Error rate" : "Avg RTT"} ·{" "}
+      <SampleTime sample={cursor.time} />
+    </small>
+  );
+}
 
 // All charts inspect the same interval. The active chart selects the map metric.
 export function useProbeChart(scope: Scope) {

@@ -1,8 +1,21 @@
 import { getClusterIdentity, listClusterIds } from "~/lib/k8s/cluster-config.server";
 import type { PromInstantSample, PromMetric } from "~/lib/prometheus/client.server";
 import type { BackbonePath, Probe, Series, WanPath } from "./model";
+import { backboneSites, fremont, type NetworkView } from "./map-sites";
 
 const probes = 'job="blackbox-exporter",module="icmp"';
+
+// Home needs only the visible links, without the ISP handoffs or Cloudflare.
+export function mapProbeQuery(view: NetworkView, source: string) {
+  const target =
+    view === "backbone"
+      ? `path="backbone",provider="HE",pop=~"${backboneSites.map((s) => s.pop).join("|")}"`
+      : source === fremont.id
+        ? 'path="remote",target_cluster="homelab"'
+        : 'path="remote",target_cluster=~"prod|prod-sjc1"';
+  const match = probes + "," + target;
+  return `probe_success{${match}} or probe_icmp_duration_seconds{${match},phase="rtt"}`;
+}
 
 export function probeQueries(view: "WAN" | "Backbone", step: number) {
   const selectors =

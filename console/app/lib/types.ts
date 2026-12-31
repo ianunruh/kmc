@@ -547,7 +547,7 @@ export type VmLifecycleIntent =
   | "unpause"
   | "delete";
 
-/** Bulk lifecycle intents on the VM list (home action). */
+/** Bulk lifecycle intents on the VM list. */
 export type VmBulkLifecycleIntent = "bulk-start" | "bulk-stop" | "bulk-delete";
 
 /** One target in a bulk action (namespaced cluster resource). */

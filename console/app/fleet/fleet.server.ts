@@ -13,7 +13,14 @@ import {
 import { inventory } from "./collect.server";
 import { fleetRead } from "./read.server";
 import { cache } from "./cache.server";
-import { canReadMonitoring, invalidateMetrics, loadMetrics } from "./metrics.server";
+import {
+  canReadMap,
+  canReadMonitoring,
+  invalidateMetrics,
+  loadMapReadings,
+  loadMetrics,
+} from "./metrics.server";
+import { fremont, wanSites, type NetworkView } from "./map-sites";
 import type { Read } from "./inventory.server";
 
 export { inventory } from "./collect.server";
@@ -24,6 +31,35 @@ const summaries = cache<Cluster>(64);
 function invalidateMonitoring(identity: string) {
   summaries.invalidate(identity);
   invalidateMetrics(identity);
+}
+
+function clusterIdentity(id: string) {
+  const actor = getActor();
+  return JSON.stringify([getAuthMode(), actor?.user, actor?.groups, id]);
+}
+
+export async function networkMap(view: NetworkView) {
+  const sources = view === "backbone" ? [fremont] : wanSites;
+  const results = await Promise.all(
+    sources.map(async ({ id }) => {
+      try {
+        const client = getClusterPrometheus(id);
+        if (!client) return [];
+        const identity = clusterIdentity(id);
+        const read = fleetRead(getClusterClients(id).kc);
+        const signal = AbortSignal.timeout(3500);
+        if (!(await canReadMap((path, init) => read(path, { ...init, signal })))) {
+          invalidateMonitoring(identity);
+          return [];
+        }
+        return await loadMapReadings({ ...client, signal }, identity, id, view);
+      } catch {
+        // A missing or slow source must not hide the other direction or Home.
+        return [];
+      }
+    }),
+  );
+  return { view, readings: results.flat() };
 }
 
 async function monitoring(
@@ -84,8 +120,7 @@ async function cluster(
   phase: Phase,
   preview?: (c: Cluster) => void,
 ): Promise<Cluster> {
-  const actor = getActor();
-  const identity = JSON.stringify([getAuthMode(), actor?.user, actor?.groups, id]);
+  const identity = clusterIdentity(id);
   try {
     let reader: Read | undefined;
     const read: Read = (path, init) =>

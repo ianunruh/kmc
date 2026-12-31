@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80">
+  <defs>
+    <g id="tile">
+      <path fill="#f48747" d="M0 9h34v11q0 2-2 3l-13 7q-2 1-4 0L2 23q-2-1-2-3z"/>
+      <path fill="#d85a2a" d="M17 18 34 9v11q0 2-2 3l-13 7-2 .5z"/>
+      <path fill="#ffc382" d="m2 7 13-6q2-1 4 0l13 6q4 2 0 4l-13 7q-2 1-4 0L2 11q-4-2 0-4z"/>
+    </g>
+  </defs>
+  <use href="#tile" x="3" y="29"/>
+  <use href="#tile" x="43" y="29"/>
+  <use href="#tile" x="23" y="42"/>
+  <use href="#tile" x="23" y="5"/>
+</svg>

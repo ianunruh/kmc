@@ -38,7 +38,12 @@ type RefreshRequest = { seconds: number };
 function defaultInterval(matches: { id: string }[]) {
   const page = matches.at(-1)?.id;
   if (!page) return null;
-  if (page === "routes/fleet" || page === "routes/topology._index") return 30;
+  if (
+    page === "routes/home" ||
+    page === "routes/fleet" ||
+    page === "routes/topology._index"
+  )
+    return 30;
   if (page.endsWith("._index")) return 10;
   if (matches.at(-2)?.id.endsWith("-tabs") && !/\.(access|yaml|recovery)$/.test(page)) {
     return 10;
