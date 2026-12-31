@@ -472,7 +472,7 @@ export function isForbiddenError(err: unknown): boolean {
   return message.includes("forbidden");
 }
 
-function apiStatusCode(err: unknown): number | undefined {
+export function apiStatusCode(err: unknown): number | undefined {
   const e = err as {
     statusCode?: number;
     code?: number | string;

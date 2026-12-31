@@ -331,7 +331,7 @@ clusters:
     apiServer: https://kubernetes.den1.kcloud.zone:6443
     caData: LS0t...
     tokenFile: config/secrets/homelab.token
-    # Optional — enables VM/database metrics graphs (KubeVirt / CNPG)
+    # Optional — enables VM, database and cache metrics (KubeVirt, CNPG, Valkey)
     # Prefer in-cluster URLs when kmc runs in the same cluster:
     #   http://kube-prometheus-stack-prometheus.monitoring.svc:9090
     # Cross-cluster: the edge-sso hostname works if kmc sends this cluster's
@@ -436,6 +436,16 @@ See [Connect a Dev Box to Codex](docs/devbox-codex.md) for the web setup, GitHub
 - **Expose VMs** — two planes (see matrix below): VPC L3 (floating IPs / port forwards) and pod L4/L7 (HTTPRoute / LoadBalancer)
 - **HTTP routes** — create/list/detail/edit/delete Gateway API HTTPRoutes (companion ClusterIP Service, or expose-existing backend)
 - **Load balancers** — Service type LoadBalancer with membership (single VM / group / labels) and multi-port edit
+
+### Cache
+
+Open **Data → Cache** (`/caches`) to see Hyperspike `hyperspike.io/v1` Valkeys and standalone Valkey Helm Deployments. A service named `valkey` appears under its application namespace. Other names appear as `namespace / name`. GitOps instances show their managing application and are read-only. KMC only offers deletion and generated passwords for its own resources.
+
+To enable creation, install the Valkey operator through kcloud-ops, include the namespace in its watch scope and RBAC, and label that namespace `kmc.ianunruh.com/cache-allowed=true`. The label controls placement. Kubernetes still authorizes each request as the current user. Inventory uses list/get on Valkeys and Deployments. Creation checks the namespace and existing Services, Secrets, ConfigMaps, PVCs, StatefulSets and Deployments before creating a Valkey. KMC deletes only the Valkey and lets its operator clean up.
+
+New caches are standalone and password protected. The default ephemeral mode evicts least recently used keys and loses data on restart. Append-only mode uses the default storage class and rejects writes at capacity. Deleting a KMC cache also deletes its managed volume. Use the **Access** tab for the service address and Secret reference.
+
+Configure `prometheusUrl` in the cluster registry for metrics. New caches enable an exporter and ServiceMonitor and allow scrapes from the `monitoring` namespace. The charts query `redis_*` series by namespace, metrics service and exporter endpoint. If the exporter reports `redis_up=0`, check its credentials and connectivity separately from the workload's readiness.
 
 ### Exposing a VM
 

@@ -42,6 +42,7 @@ import {
   IconCloudComputing,
   IconHexagon,
   IconStack2,
+  IconBolt,
   IconBucket,
   IconAffiliate,
 } from "@tabler/icons-react";
@@ -142,6 +143,12 @@ const NAV_SECTIONS: NavSection[] = [
         label: "Databases",
         icon: IconStack2,
         match: (path: string) => path.startsWith("/databases"),
+      },
+      {
+        to: "/caches",
+        label: "Cache",
+        icon: IconBolt,
+        match: (path: string) => path.startsWith("/caches"),
       },
       {
         to: "/object-storage",

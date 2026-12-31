@@ -10,6 +10,7 @@ import {
   IconStack2,
   IconServer,
   IconBox,
+  IconBolt,
   IconAlertTriangle,
   IconCircleCheck,
   IconInfoCircle,
@@ -181,6 +182,10 @@ export function Usage({
           <IconDatabase />
           <b>{pair(s.count("Databases", "healthyDb"), s.count("Databases", "db"))}</b> DBs
           healthy
+        </span>
+        <span>
+          <IconBolt />
+          <b>{pair(s.cacheCount("readyCaches"), s.cacheCount("caches"))}</b> caches ready
         </span>
       </div>
       <div className="fl-metrics">
@@ -521,9 +526,9 @@ export function Health({ scope }: { scope: Scope }) {
             "Workload controllers",
           ],
           [
-            "PostgreSQL",
-            pair(s.count("Databases", "healthyDb"), s.count("Databases", "db")),
-            "Healthy database clusters",
+            "Data services",
+            pair(s.count("Databases", "healthyDb"), s.count("Databases", "db")) + " DBs",
+            pair(s.cacheCount("readyCaches"), s.cacheCount("caches")) + " caches ready",
           ],
           [
             "VM failures",

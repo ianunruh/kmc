@@ -1,4 +1,10 @@
 import type { K8sRequestInit } from "~/lib/k8s/clients.server";
+import {
+  cacheStatus,
+  isValkeyDeployment,
+  type Deployment,
+} from "~/caches/inventory.server";
+import { cachePath } from "~/caches/options";
 import { KMC_ANN_OWNER, CAPI_VERSION, CAPI_VERSION_FALLBACK } from "~/lib/k8s/constants";
 import { KMC_API } from "~/lib/k8s/networking-cr.server";
 import { parseQuantity } from "~/namespaces/quantity";
@@ -15,6 +21,7 @@ export const paths = {
   DaemonSets: "/apis/apps/v1/daemonsets",
   PVCs: "/api/v1/persistentvolumeclaims",
   Databases: "/apis/postgresql.cnpg.io/v1/clusters",
+  Caches: "/apis/hyperspike.io/v1/valkeys",
   Guests: "/apis/cluster.x-k8s.io/" + CAPI_VERSION + "/clusters",
   Volumes: "/apis/cdi.kubevirt.io/v1beta1/datavolumes",
   Buckets: "/apis/objectbucket.io/v1alpha1/objectbucketclaims",
@@ -36,8 +43,10 @@ type Requests = { requests?: Record<string, string> };
 // Only fields used by the projections. API objects, pod specs and arbitrary annotations
 // never enter the response or the cache.
 export type Resource = {
+  cacheState?: ReturnType<typeof cacheStatus>;
   metadata: {
     name: string;
+    generation?: number;
     uid?: string;
     namespace?: string;
     labels?: Record<string, string>;
@@ -51,6 +60,7 @@ export type Resource = {
     }[];
   };
   spec?: {
+    template?: Deployment["spec"]["template"];
     unschedulable?: boolean;
     nodeName?: string;
     replicas?: number;
@@ -64,6 +74,7 @@ export type Resource = {
     instances?: number;
   };
   status?: {
+    observedGeneration?: number;
     phase?: string;
     printableStatus?: string;
     vmName?: string;
@@ -90,6 +101,12 @@ function compact(
 ): Resource {
   const owner = m.annotations?.[KMC_ANN_OWNER];
   return {
+    cacheState:
+      source === "Caches"
+        ? cacheStatus(m, t)
+        : source === "Deployments" && isValkeyDeployment({ metadata: m, spec: s })
+          ? cacheStatus(m, t, s?.replicas ?? 1)
+          : undefined,
     metadata: {
       name: m.name,
       namespace: m.namespace,
@@ -142,6 +159,7 @@ function compact(
 const optional = new Set<Source>([
   "VMs",
   "Databases",
+  "Caches",
   "Guests",
   "Volumes",
   "Buckets",
@@ -479,6 +497,27 @@ export function project(c: Cluster, resources: Resources) {
         action: "Inspect database conditions, storage and replica status.",
         tab: "Health",
         href: `/databases/${c.id}/${m.namespace}/${m.name}`,
+      });
+  }
+  // Reuse the existing Deployment scan on clusters with legacy Helm caches.
+  // A Valkey CR wins if a migration temporarily has both resources.
+  const caches = new Map<string, Resource>();
+  for (const r of [...(resources.Deployments ?? []), ...(resources.Caches ?? [])]) {
+    if (r.cacheState && r.metadata.namespace)
+      caches.set(r.metadata.namespace + "/" + r.metadata.name, r);
+  }
+  for (const [resource, { metadata: m, cacheState }] of caches) {
+    add("caches");
+    if (cacheState === "Ready") add("readyCaches");
+    else if (cacheState === "Degraded" || cacheState === "Progressing")
+      problems.push({
+        level: "warning",
+        title: "Cache not ready",
+        resource,
+        evidence: cacheState,
+        action: "Inspect the cache conditions and events.",
+        tab: "Health",
+        href: cachePath({ cluster: c.id, namespace: m.namespace!, name: m.name }),
       });
   }
   for (const { metadata: m, status } of resources.Routers ?? []) {

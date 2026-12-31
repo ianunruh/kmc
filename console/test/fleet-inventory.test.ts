@@ -3,7 +3,7 @@ import test from "node:test";
 import { gzipSync } from "node:zlib";
 import { inventory } from "~/fleet/collect.server";
 import { inventoryList, paths, type Resource } from "~/fleet/inventory.server";
-import { coverageWarning, emptyCluster } from "~/fleet/model";
+import { coverageWarning, emptyCluster, summarize } from "~/fleet/model";
 import { cache } from "~/fleet/cache.server";
 
 function pod(name: string, namespace = "app", phase = "Pending") {
@@ -20,6 +20,34 @@ function pod(name: string, namespace = "app", phase = "Pending") {
 }
 const page = (items: Resource[] = []) => Response.json({ items });
 const notFound = () => new Response("", { status: 404 });
+
+void test("Fleet counts Helm-only caches, prefers a migrated CR and links unready caches", async () => {
+  const deploy = {
+    metadata: {
+      namespace: "app",
+      name: "valkey",
+      labels: { "app.kubernetes.io/name": "valkey", "helm.sh/chart": "valkey-1" },
+    },
+    spec: { template: { spec: { containers: [{ name: "valkey" }] } } },
+    status: { readyReplicas: 1 },
+  };
+  const load = (code: number) =>
+    inventory("test", async (path) => {
+      if (path.startsWith(paths.Deployments)) return page([deploy]);
+      if (path.startsWith(paths.Caches))
+        return code === 200
+          ? page([{ metadata: deploy.metadata, status: { ready: false } }])
+          : new Response("", { status: code });
+      return page();
+    });
+  const helm = await load(404);
+  assert.equal(summarize([helm]).cacheCount("readyCaches"), 1);
+  const migrated = await load(200);
+  assert.equal(migrated.counts.caches, 1);
+  assert.equal(summarize([migrated]).cacheCount("readyCaches"), 0);
+  assert.ok(migrated.problems.some((p) => p.href === "/caches/test/app/valkey"));
+  assert.equal(summarize([await load(403)]).cacheCount("caches"), null);
+});
 
 void test("inventory accepts mixed gzip and plain pages, counts wire bytes and rejects a broken page", async () => {
   const compressed = gzipSync(

@@ -170,6 +170,15 @@ export function summarize(clusters: Cluster[]) {
   const workers = online.flatMap((c) => c.workers);
   const count = (source: string, key: string) =>
     total(online.map((c) => (c.sources[source] === "ok" ? (c.counts[key] ?? 0) : null)));
+  const cacheCount = (key: "readyCaches" | "caches") =>
+    total(
+      online.map((c) =>
+        c.sources.Deployments === "ok" &&
+        (c.sources.Caches === "ok" || c.sources.Caches === "absent")
+          ? (c.counts[key] ?? 0)
+          : null,
+      ),
+    );
   const reading = (k: Metric) => total(online.map((c) => last(c, k)));
   const request = (key: "cpuReq" | "ramReq") =>
     online.length && online.every((c) => c.sources.Pods === "ok")
@@ -179,6 +188,7 @@ export function summarize(clusters: Cluster[]) {
     online,
     workers,
     count,
+    cacheCount,
     reading,
     cpu: sum(workers, (n) => n.cpu),
     ram: sum(workers, (n) => n.ram),

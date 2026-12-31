@@ -76,6 +76,19 @@ const pages = [
     ],
   ),
 
+  route("caches", "routes/caches._index.tsx"),
+  route("caches/create", "routes/caches.create.tsx"),
+  detail(
+    "caches/:cluster/:namespace/:name",
+    "routes/caches.$cluster.$namespace.$name.tsx",
+    [
+      index("routes/caches.$cluster.$namespace.$name._index.tsx"),
+      route("access", "routes/caches.$cluster.$namespace.$name.access.tsx"),
+      route("events", "routes/caches.$cluster.$namespace.$name.events.tsx"),
+      route("yaml", "routes/caches.$cluster.$namespace.$name.yaml.tsx"),
+    ],
+  ),
+
   route("databases", "routes/databases._index.tsx"),
   route("databases/create", "routes/databases.create.tsx"),
   route(
@@ -258,6 +271,10 @@ export default [
   route(
     "api/vms/:cluster/:namespace/:name/metrics",
     "routes/api.vms.$cluster.$namespace.$name.metrics.ts",
+  ),
+  route(
+    "api/caches/:cluster/:namespace/:name/metrics",
+    "routes/api.caches.$cluster.$namespace.$name.metrics.ts",
   ),
   route(
     "api/databases/:cluster/:namespace/:name/metrics",
