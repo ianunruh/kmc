@@ -113,7 +113,7 @@ export default defineConfig({
       "@mantine/hooks",
       "@mantine/form",
       "@mantine/notifications",
-      "@fontsource-variable/geist",
+      "@fontsource-variable/ibm-plex-sans",
       "@fontsource/geist-mono",
     ],
   },

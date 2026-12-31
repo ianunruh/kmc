@@ -10,7 +10,7 @@ import {
   type MantineColorsTuple,
 } from "@mantine/core";
 
-const sans = '"Geist Variable", system-ui, -apple-system, "Segoe UI", sans-serif';
+const sans = '"IBM Plex Sans Variable", system-ui, -apple-system, "Segoe UI", sans-serif';
 
 const accent: MantineColorsTuple = [
   "#f5f2ff",
@@ -92,8 +92,8 @@ export const theme = createTheme({
   },
 });
 
-export const consoleVariables: CSSVariablesResolver = ({ colors, white }) => {
-  const { dark, gray, accent } = colors;
+export const consoleVariables: CSSVariablesResolver = ({ colors }) => {
+  const { dark, accent } = colors;
   const common = {
     "--mantine-color-anchor": "var(--mantine-color-accent-text)",
     "--mantine-color-error": "var(--mantine-color-red-text)",
@@ -104,14 +104,22 @@ export const consoleVariables: CSSVariablesResolver = ({ colors, white }) => {
   };
   const light: Record<string, string> = {
     ...common,
-    "--kmc-bg": gray[0],
-    "--kmc-chrome": white,
-    "--kmc-subtle": gray[1],
-    "--kmc-border": gray[3],
-    "--kmc-secondary": gray[7],
-    "--kmc-control-border": gray[5],
-    "--mantine-color-text": gray[9],
-    "--mantine-color-dimmed": gray[6],
+    "--kmc-bg": "#f0f0fb",
+    "--kmc-bg-glow": "#ded7ff",
+    "--kmc-chrome": "#fcfbff",
+    "--kmc-chrome-border": "#cbc8e4",
+    "--kmc-sidebar-end": "#dfdef3",
+    "--kmc-subtle": "#eeecfa",
+    "--kmc-border": "#d4d1e8",
+    "--kmc-secondary": "#423c61",
+    "--kmc-control-border": "#7e7896",
+    "--mantine-color-text": "#222039",
+    "--mantine-color-bright": "#1d153b",
+    "--mantine-color-dimmed": "#605c7b",
+    "--mantine-color-accent-filled": "#623bd5",
+    "--mantine-color-gray-1": "var(--kmc-subtle)",
+    "--mantine-color-gray-7": "var(--kmc-secondary)",
+    "--mantine-radius-lg": "0.75rem",
   };
   const night: Record<string, string> = {
     ...common,
@@ -129,14 +137,14 @@ export const consoleVariables: CSSVariablesResolver = ({ colors, white }) => {
     const prefix = `--mantine-color-${name}`;
     const ink =
       name === "accent"
-        ? accent[8]
+        ? "#5030b6"
         : name === "gray"
-          ? gray[7]
-          : darken(shades[9], name === "yellow" || name === "lime" ? 0.38 : 0.24);
+          ? light["--kmc-secondary"]
+          : darken(shades[9], name === "yellow" || name === "lime" ? 0.38 : 0.27);
     light[`${prefix}-text`] = ink;
     night[`${prefix}-text`] = name === "gray" || name === "dark" ? dark[1] : shades[3];
     for (const scheme of [light, night]) {
-      const tint = scheme === light ? shades[6] : shades[4];
+      const tint = scheme[`${prefix}-filled`] ?? shades[scheme === light ? 6 : 4];
       scheme[`${prefix}-light`] = alpha(tint, 0.1);
       scheme[`${prefix}-light-hover`] = alpha(tint, 0.16);
       scheme[`${prefix}-light-color`] = `var(${prefix}-text)`;

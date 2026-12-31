@@ -88,6 +88,7 @@
   color: inherit;
   background: var(--kmc-panel);
   border-radius: var(--mantine-radius-lg);
+  box-shadow: var(--kmc-panel-shadow, none);
   text-decoration: none;
   transition: border-color 150ms;
 }

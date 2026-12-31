@@ -25,13 +25,35 @@
   border-radius: var(--mantine-radius-lg);
   background-image:
     linear-gradient(transparent, var(--kmc-panel) 80%),
-    radial-gradient(var(--kmc-border) 0.85px, transparent 1px);
+    radial-gradient(var(--shortcut-dot, var(--kmc-border)) 0.85px, transparent 1px),
+    radial-gradient(ellipse at 9% 0%, var(--shortcut-tint, transparent), transparent 88%);
   background-size:
     100% 100%,
-    14px 14px;
+    14px 14px,
+    100% 100%;
   font-size: clamp(1rem, 2.1cqi, 1.25rem);
   font-weight: 650;
   letter-spacing: -0.025em;
+}
+
+[data-mantine-color-scheme="light"] .home-links {
+  --shortcut-dot: #c9c0ea;
+}
+
+[data-mantine-color-scheme="light"] .home-links [data-tone="violet"] {
+  --shortcut-tint: #ede7ff;
+}
+
+[data-mantine-color-scheme="light"] .home-links [data-tone="mint"] {
+  --shortcut-tint: #e2f8f3;
+}
+
+[data-mantine-color-scheme="light"] .home-links [data-tone="peach"] {
+  --shortcut-tint: #fff0df;
+}
+
+[data-mantine-color-scheme="light"] .home-links img {
+  filter: drop-shadow(0 5px 3px #28136014);
 }
 
 .home-links img {
@@ -68,6 +90,11 @@
   border-bottom: 1px solid var(--kmc-border);
 }
 
+[data-mantine-color-scheme="light"] .home-network header {
+  background: linear-gradient(90deg, #eeeaff, #faf9ff 75%);
+  border-radius: var(--mantine-radius-lg) var(--mantine-radius-lg) 0 0;
+}
+
 .home-network h2,
 .home-readings a,
 .home-readings dt {
@@ -83,11 +110,26 @@
 }
 
 .home-network-body {
+  position: relative;
   display: grid;
   grid-template-columns: 1.5fr minmax(14rem, 1fr);
   align-items: center;
   gap: var(--mantine-spacing-xl);
   padding: 14px 6cqi;
+}
+
+[data-mantine-color-scheme="light"] .home-network-body::before {
+  content: "";
+  position: absolute;
+  inset: 0 39% 0 0;
+  background: radial-gradient(#c6c4e4 0.8px, transparent 1px) center / 14px 14px;
+  mask-image: linear-gradient(to right, #0009 65%, transparent);
+  pointer-events: none;
+}
+
+[data-mantine-color-scheme="light"] .home-map {
+  --sub: #dfdef9;
+  --kmc-control-border: #9d96c9;
 }
 
 .home-map {
@@ -187,6 +229,11 @@
 }
 
 @container home (max-width: 35rem) {
+  [data-mantine-color-scheme="light"] .home-network-body::before {
+    inset: 0 0 50%;
+    mask-image: linear-gradient(#0008, transparent);
+  }
+
   .home-network-body {
     grid-template-columns: 1fr;
     gap: var(--mantine-spacing-md);

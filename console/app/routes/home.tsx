@@ -21,18 +21,24 @@ export function loader({ url }: Route.LoaderArgs) {
 }
 
 const destinations = [
-  { label: "Virtual Machines", to: vmsListPath(), icon: "/home/vms.svg" },
-  { label: "Dev Boxes", to: devBoxesListPath(), icon: "/home/dev-boxes.svg" },
-  { label: "App Catalog", to: "/apps", icon: "/home/apps.svg" },
+  { label: "Virtual Machines", to: vmsListPath(), icon: "/home/vms.svg", tone: "violet" },
+  {
+    label: "Dev Boxes",
+    to: devBoxesListPath(),
+    icon: "/home/dev-boxes.svg",
+    tone: "mint",
+  },
+  { label: "App Catalog", to: "/apps", icon: "/home/apps.svg", tone: "peach" },
 ];
 
 export default function Home() {
-  const username = useRouteLoaderData<RootLoaderData>("root")?.user?.githubLogin;
+  const user = useRouteLoaderData<RootLoaderData>("root")?.user;
+  const greetingName = user?.name?.match(/\S+/)?.[0] ?? user?.githubLogin;
 
   return (
     <div className="kmc-home">
       <Group justify="space-between">
-        <Title>Welcome back{username && `, ${username}`}</Title>
+        <Title>Welcome back{greetingName && `, ${greetingName}`}</Title>
         <Group gap="xs">
           <Button component={Link} to="/vms/create" leftSection={<IconPlus size={16} />}>
             Launch VM
@@ -48,8 +54,8 @@ export default function Home() {
         </Group>
       </Group>
       <nav aria-label="Shortcuts" className="home-links">
-        {destinations.map(({ label, to, icon }) => (
-          <Link className="kmc-panel" key={to} to={to}>
+        {destinations.map(({ label, to, icon, tone }) => (
+          <Link className="kmc-panel" key={to} to={to} data-tone={tone}>
             <img src={icon} width="80" height="80" alt="" />
             {label}
             <IconArrowRight size={22} stroke={1.7} aria-hidden />

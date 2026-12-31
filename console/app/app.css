@@ -13,11 +13,24 @@
   --kmc-title-size: clamp(1.4rem, 2.15vw, 1.75rem);
 }
 
+:root[data-mantine-color-scheme="light"] {
+  --kmc-panel-shadow: inset 0 1px 0 #fff, 0 2px 3px #2b166710, 0 8px 20px -7px #39237720;
+}
+
 html,
 body {
   min-height: 100%;
   margin: 0;
   background: var(--kmc-bg);
+}
+
+[data-mantine-color-scheme="light"] body {
+  min-height: 100dvh;
+  background-image:
+    radial-gradient(90% 78% at 103% 4%, #dfeefa, transparent 68%),
+    radial-gradient(68% 80% at 35% -10%, var(--kmc-bg-glow), transparent 86%),
+    linear-gradient(162deg, #f4f4ff 10%, #eeeefb 77%, #e4e4f8);
+  background-attachment: fixed;
 }
 
 a {
@@ -61,6 +74,21 @@ kbd,
   box-shadow:
     inset 0 1px 0 #ffffff30,
     inset 0 -1px 0 #00000024;
+}
+
+/* A translucent highlight keeps each button's own fill and hover color. */
+[data-mantine-color-scheme="light"]
+  .mantine-Button-root:is(:not([data-variant]), [data-variant="filled"]):not(
+    :disabled,
+    [data-disabled]
+  ),
+[data-mantine-color-scheme="light"] .mantine-SegmentedControl-indicator,
+[data-mantine-color-scheme="light"] .mantine-SegmentedControl-label[data-active]::before {
+  background-image: linear-gradient(#ffffff20, #0e042610);
+  box-shadow:
+    inset 0 1px 0 #ffffff45,
+    inset 0 -1px 0 #00000030,
+    0 2px 4px #3c1b9d26;
 }
 
 .mantine-Badge-root {
@@ -113,6 +141,10 @@ kbd,
 
 .mantine-SegmentedControl-root {
   --sc-color: var(--kmc-signal);
+}
+
+[data-mantine-color-scheme="light"] .mantine-SegmentedControl-root {
+  --sc-radius: 0.5rem;
 }
 
 .mantine-SegmentedControl-root:has(input:focus-visible) {
@@ -203,7 +235,7 @@ kbd,
   padding: var(--panel-gutter);
   background: var(--kmc-panel);
   border: 1px solid var(--kmc-border);
-  box-shadow: 0 2px 0 #10141306;
+  box-shadow: var(--kmc-panel-shadow, 0 2px 0 #10141306);
 }
 
 .kmc-section-title {
@@ -269,6 +301,7 @@ kbd,
 .kmc-filters .mantine-Select-root {
   flex: 0 1 clamp(130px, 14cqi, 180px);
   min-width: 0;
+  --input-right-section-width: 28px;
 }
 
 .kmc-filters .mantine-Input-input {
@@ -297,7 +330,6 @@ kbd,
 
   .kmc-filters .mantine-Select-root {
     flex: 1 1 142px;
-    --input-right-section-width: 28px;
   }
 }
 

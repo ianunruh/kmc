@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { createMemoryRouter, RouterContextProvider, RouterProvider } from "react-router";
 import Home, { loader } from "~/routes/home";
 
-function renderHome(user: { githubLogin: string; name: string } | null) {
+function renderHome(user: { githubLogin: string; name?: string } | null) {
   const router = createMemoryRouter(
     [{ id: "root", path: "/", children: [{ index: true, Component: Home }] }],
     { hydrationData: { loaderData: { root: { user } } } },
@@ -16,11 +16,17 @@ function renderHome(user: { githubLogin: string; name: string } | null) {
   );
 }
 
-void test("home greets the user by login and links to the three views and both forms", () => {
-  const html = renderHome({ githubLogin: "fox", name: "Alex Fox" });
-  assert.match(html, /Welcome back, fox/);
-  assert.doesNotMatch(html, /Alex Fox/);
+void test("home greets by first name, falling back to the login or a plain greeting", () => {
+  const user = { githubLogin: "fox" };
+  assert.match(renderHome({ ...user, name: "  Alex  Fox " }), /Welcome back, Alex<\/h1>/);
+  assert.match(renderHome({ ...user, name: "Alex-Jo" }), /Welcome back, Alex-Jo<\/h1>/);
+  assert.match(renderHome({ ...user, name: "   " }), /Welcome back, fox<\/h1>/);
+  assert.match(renderHome(user), /Welcome back, fox<\/h1>/);
   assert.match(renderHome(null), /Welcome back<\/h1>/);
+});
+
+void test("home links to the three views and both forms", () => {
+  const html = renderHome(null);
   assert.match(html, /Network latency/);
   assert.match(html, /href="\/fleet\?view=backbone"/);
   assert.match(html, /aria-busy="true"/);

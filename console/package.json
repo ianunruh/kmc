@@ -16,7 +16,7 @@
     "snapshot-run": "tsx ./scripts/snapshot-run.ts"
   },
   "dependencies": {
-    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/ibm-plex-sans": "^5.3.1",
     "@fontsource/geist-mono": "^5.3.1",
     "@kubernetes/client-node": "^2.0.3",
     "@mantine/core": "^9.9.1",

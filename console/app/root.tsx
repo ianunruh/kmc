@@ -21,7 +21,7 @@ import { isPublicPath } from "./lib/auth/paths.server";
 import type { AuthMode, SessionUser } from "./lib/auth/types";
 import { serverPerformanceMiddleware } from "./performance/performance.server";
 
-import "@fontsource-variable/geist";
+import "@fontsource-variable/ibm-plex-sans";
 import "@fontsource/geist-mono/400.css";
 import "@fontsource/geist-mono/500.css";
 import "@fontsource/geist-mono/600.css";

@@ -53,8 +53,10 @@ for (const mode of ["light", "dark"] as const) {
       "--kmc-chrome",
       "--mantine-color-body",
       "--kmc-subtle",
+      ...(mode === "light" ? ["--kmc-bg-glow", "--kmc-sidebar-end"] : []),
     ]) {
       const background = color(variables[surface]);
+      check("var(--mantine-color-bright)", background);
       check("var(--mantine-color-text)", background);
       check("var(--mantine-color-dimmed)", background);
       check("var(--kmc-secondary)", background);

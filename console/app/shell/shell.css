@@ -2,7 +2,15 @@
 .kmc-sidebar,
 .kmc-footer {
   background: var(--kmc-chrome);
-  border-color: var(--kmc-border);
+  border-color: var(--kmc-chrome-border, var(--kmc-border));
+}
+
+[data-mantine-color-scheme="light"] .kmc-header {
+  box-shadow: 0 2px 8px #2b16670a;
+}
+
+[data-mantine-color-scheme="light"] .kmc-sidebar {
+  background-image: linear-gradient(166deg, #eeebff, #e8e6fa 55%, var(--kmc-sidebar-end));
 }
 
 .kmc-brand {
@@ -11,7 +19,7 @@
   width: fit-content;
   gap: 9px;
   font-size: 25px;
-  font-weight: 750;
+  font-weight: 700;
   letter-spacing: -0.055em;
   line-height: 1;
   white-space: nowrap;
@@ -42,7 +50,7 @@
   width: var(--app-shell-navbar-width);
   padding-inline: 16px 10px;
   gap: 6px;
-  border-right: 1px solid var(--kmc-border);
+  border-right: 1px solid var(--kmc-chrome-border, var(--kmc-border));
 }
 
 .kmc-header-tools {
@@ -172,6 +180,14 @@
 .kmc-nav-item:has(> .kmc-nav-link[aria-current]) {
   background: var(--kmc-accent-soft);
   box-shadow: inset 3px 0 var(--kmc-signal);
+}
+
+[data-mantine-color-scheme="light"] .kmc-nav-item:has(> .kmc-nav-link[aria-current]) {
+  background: var(--kmc-panel);
+  box-shadow:
+    inset 3px 0 #7150e5,
+    0 0 0 1px #d7cff4,
+    0 2px 4px #31266c13;
 }
 
 .kmc-nav-link {
