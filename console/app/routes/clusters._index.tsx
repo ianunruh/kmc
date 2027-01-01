@@ -6,7 +6,6 @@ import { pageTitle } from "~/lib/brand";
 import { StatusBadge } from "~/ui/status-badge";
 import {
   ConsolePaper,
-  ClusterFilter,
   FilterBar,
   PageHeader,
   RelativeTime,
@@ -28,11 +27,6 @@ export const loader = resourceListLoader(listKubeClusters);
 export default function ClustersPage({ loaderData }: Route.ComponentProps) {
   const { items, clusters } = loaderData;
   const { filters, qDraft, setQ, setFilter } = useListFilters();
-
-  const namespaces = useMemo(() => {
-    const set = new Set(items.map((c) => c.namespace));
-    return Array.from(set).sort();
-  }, [items]);
 
   const statuses = useMemo(() => {
     const set = new Set(items.map((c) => c.status));
@@ -78,16 +72,6 @@ export default function ClustersPage({ loaderData }: Route.ComponentProps) {
             value={qDraft}
             onChange={(e) => setQ(e.currentTarget.value)}
             style={{ flex: 1, minWidth: 200 }}
-          />
-          <ClusterFilter {...loaderData.clusterFilter} />
-          <Select
-            placeholder="Namespace"
-            clearable
-            searchable
-            data={namespaces}
-            value={filters.namespace}
-            onChange={(v) => setFilter("namespace", v)}
-            w={180}
           />
           <Select
             placeholder="Status"

@@ -1,3 +1,4 @@
+import { ScopedLink as Link } from "~/shell/scope";
 import {
   Alert,
   Button,
@@ -10,7 +11,7 @@ import {
 } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { useEffect, useMemo } from "react";
-import { Link, redirect, useFetcher, useNavigation, useSubmit } from "react-router";
+import { redirect, useFetcher, useNavigation, useSubmit } from "react-router";
 import type { Route } from "./+types/http-routes.create";
 import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";

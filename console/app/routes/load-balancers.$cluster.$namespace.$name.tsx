@@ -50,7 +50,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
   try {
     await deleteLoadBalancer(cluster, namespace, name);
-    return redirect("/load-balancers");
+    return redirect(loadBalancersListPath({ cluster, namespace }));
   } catch (err) {
     return actionFailure("loadbalancer.delete", err, {
       intent,

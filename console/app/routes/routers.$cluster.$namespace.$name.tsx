@@ -79,7 +79,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (intent === "delete") {
     try {
       await deleteRouter(cluster, namespace, name);
-      return redirect("/routers");
+      return redirect(routersListPath({ cluster, namespace }));
     } catch (err) {
       return actionFailure("router.delete", err, { cluster, namespace, name });
     }

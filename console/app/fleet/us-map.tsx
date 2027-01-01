@@ -40,7 +40,7 @@ export function USOutline() {
   return (
     <use
       href="/continental-us.svg#land"
-      fill="var(--sub)"
+      fill="var(--kmc-map-land)"
       stroke="var(--kmc-control-border)"
     />
   );

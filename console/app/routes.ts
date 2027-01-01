@@ -260,6 +260,7 @@ export default [
     "vms/:cluster/:namespace/:name/access",
     "routes/vms.$cluster.$namespace.$name.access.ts",
   ),
+  route("api/search", "routes/api.search.ts"),
   route("api/ssh-keys/github", "routes/api.ssh-keys.github.ts"),
   route("api/fleet/:cluster", "routes/api.fleet.$cluster.ts"),
   route("api/network-map", "routes/api.network-map.ts"),

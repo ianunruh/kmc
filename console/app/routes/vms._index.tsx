@@ -1,14 +1,15 @@
+import { ScopedLink as Link } from "~/shell/scope";
 import { Alert, Button, Select, Stack, TextInput } from "@mantine/core";
 import { IconPlus, IconSearch } from "@tabler/icons-react";
 import { useMemo } from "react";
-import { Link, useRouteLoaderData } from "react-router";
+import { useRouteLoaderData } from "react-router";
 import type { Route } from "./+types/vms._index";
 import { CONSOLE_NAME, pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
 import { useActivityRefresh } from "~/lib/refresh";
 import { vmActivitySeconds } from "~/vms/conditions";
 import { VmTable } from "~/vms/vm-table";
-import { ConsolePaper, ClusterFilter, FilterBar, PageHeader } from "~/ui";
+import { ConsolePaper, FilterBar, PageHeader } from "~/ui";
 import {
   namespacedKey,
   parseNamespacedBulkTargets,
@@ -132,11 +133,6 @@ export default function VirtualMachinesPage({ loaderData }: Route.ComponentProps
   const root = useRouteLoaderData("root") as RootLoaderData | undefined;
   const currentOwner = root?.user?.githubLogin;
 
-  const namespaces = useMemo(() => {
-    const set = new Set(items.map((v) => v.namespace));
-    return Array.from(set).sort();
-  }, [items]);
-
   const statuses = useMemo(() => {
     const set = new Set(items.map((v) => v.status));
     return Array.from(set).sort();
@@ -219,17 +215,6 @@ export default function VirtualMachinesPage({ loaderData }: Route.ComponentProps
             value={qDraft}
             onChange={(e) => setQ(e.currentTarget.value)}
             style={{ flex: 1, minWidth: 200 }}
-          />
-          <ClusterFilter {...loaderData.clusterFilter} />
-          <Select
-            placeholder="Namespace"
-            aria-label="Namespace"
-            clearable
-            searchable
-            data={namespaces}
-            value={filters.namespace}
-            onChange={(v) => setFilter("namespace", v)}
-            w={180}
           />
           <Select
             placeholder="Status"

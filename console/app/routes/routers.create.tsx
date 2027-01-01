@@ -1,3 +1,4 @@
+import { ScopedLink as Link } from "~/shell/scope";
 import {
   Alert,
   Button,
@@ -14,7 +15,6 @@ import {
 import { useForm } from "@mantine/form";
 import { useEffect, useMemo } from "react";
 import {
-  Link,
   redirect,
   useFetcher,
   useNavigation,

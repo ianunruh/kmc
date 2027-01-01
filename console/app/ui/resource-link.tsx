@@ -1,6 +1,6 @@
 import { Anchor } from "@mantine/core";
 import type { ReactNode } from "react";
-import { Link } from "react-router";
+import { ScopedLink as Link } from "~/shell/scope";
 import { StatusBadge } from "./status-badge";
 
 /** In-console link to another resource or filtered list view. */

@@ -1,6 +1,7 @@
+import { ScopedLink as Link, usePlacement } from "~/shell/scope";
 import { Alert, Button, Select, SimpleGrid, Stack, Text, TextInput } from "@mantine/core";
 import { useState } from "react";
-import { Form, Link, redirect, useNavigation } from "react-router";
+import { Form, redirect, useNavigation } from "react-router";
 import type { Route } from "./+types/caches.create";
 import { createCache, listCacheTargets } from "~/caches/caches.server";
 import { CACHE_SIZES, cachePath } from "~/caches/options";
@@ -35,8 +36,18 @@ export default function CreateCache({
   loaderData: { targets, errors },
   actionData,
 }: Route.ComponentProps) {
-  const [cluster, setCluster] = useState(targets[0]?.cluster);
-  const [namespace, setNamespace] = useState<string | undefined>(targets[0]?.namespace);
+  const placement = usePlacement(
+    targets.map((t) => ({ id: t.cluster })),
+    targets[0]?.cluster,
+  );
+  const [cluster, setCluster] = useState(placement.cluster);
+  const [namespace, setNamespace] = useState(
+    targets.find(
+      (t) =>
+        t.cluster === cluster &&
+        (!placement.namespace || t.namespace === placement.namespace),
+    )?.namespace ?? "",
+  );
   const target = targets.find((t) => t.cluster === cluster && t.namespace === namespace);
   const [customName, setCustomName] = useState<string>();
   const name = customName ?? (target?.defaultTaken ? "" : "valkey");
@@ -82,7 +93,7 @@ export default function CreateCache({
                   onChange={(v) => {
                     if (v) {
                       setCluster(v);
-                      setNamespace(targets.find((t) => t.cluster === v)?.namespace);
+                      setNamespace(targets.find((t) => t.cluster === v)?.namespace ?? "");
                     }
                   }}
                 />

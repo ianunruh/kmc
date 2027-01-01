@@ -1,7 +1,8 @@
+import { ScopedLink as Link, usePlacement } from "~/shell/scope";
 import { Alert, Button, Select, Stack, Text, TextInput } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { useEffect } from "react";
-import { Link, redirect, useNavigation, useSubmit } from "react-router";
+import { redirect, useNavigation, useSubmit } from "react-router";
 import type { Route } from "./+types/namespaces.create";
 import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
@@ -76,9 +77,10 @@ export default function CreateNamespacePage({
 
   const reachable = clusters.filter((c) => c.reachable);
 
+  const placement = usePlacement(reachable, reachable[0]?.id);
   const form = useForm<CreateFormValues>({
     initialValues: {
-      cluster: reachable[0]?.id ?? "",
+      cluster: placement.cluster,
       name: "",
       ...DEFAULT_QUOTA_FORM,
     },

@@ -64,7 +64,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (intent === "delete") {
     try {
       await deleteVpc(cluster, namespace, name);
-      return redirect("/vpcs");
+      return redirect(vpcsListPath({ cluster, namespace }));
     } catch (err) {
       return actionFailure("vpc.delete", err, {
         intent,

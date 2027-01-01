@@ -50,7 +50,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       vpcName: pf.vpcName,
       id: pf.name,
     });
-    return redirect(portForwardsListPath());
+    return redirect(portForwardsListPath({ cluster, namespace }));
   } catch (err) {
     return actionFailure("portForward.delete", err, {
       intent,

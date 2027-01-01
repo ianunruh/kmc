@@ -1,6 +1,6 @@
+import { ScopedLink as Link } from "~/shell/scope";
 import { Alert, Button, Select, Stack, Text, TextInput } from "@mantine/core";
 import { IconPlus, IconSearch } from "@tabler/icons-react";
-import { Link } from "react-router";
 import type { Route } from "./+types/caches._index";
 import { listCaches } from "~/caches/caches.server";
 import { cacheDisplayName, cachePath, cachesListPath } from "~/caches/options";
@@ -8,7 +8,6 @@ import { pageTitle } from "~/lib/brand";
 import { resourceListLoader } from "~/lib/resource-list.server";
 import { matchesQuery, useListFilters } from "~/lib/use-list-filters";
 import {
-  ClusterFilter,
   ConsolePaper,
   FilterBar,
   PageHeader,
@@ -25,7 +24,7 @@ export function meta() {
 export const loader = resourceListLoader(listCaches);
 
 export default function CacheList({ loaderData }: Route.ComponentProps) {
-  const { items, clusters, errors, clusterFilter } = loaderData;
+  const { items, clusters, errors } = loaderData;
   const { filters, qDraft, setQ, setFilter } = useListFilters();
   const filtered = items.filter(
     (c) =>
@@ -78,17 +77,6 @@ export default function CacheList({ loaderData }: Route.ComponentProps) {
             onChange={(e) => setQ(e.currentTarget.value)}
             leftSection={<IconSearch size={14} />}
             style={{ flex: 1, minWidth: 190 }}
-          />
-          <ClusterFilter {...clusterFilter} />
-          <Select
-            clearable
-            searchable
-            placeholder="Namespace"
-            aria-label="Namespace"
-            data={[...new Set(items.map((c) => c.namespace))].sort()}
-            value={filters.namespace}
-            onChange={(v) => setFilter("namespace", v)}
-            w={170}
           />
           <Select
             clearable

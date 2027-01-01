@@ -1,6 +1,7 @@
 export type ClusterId = string;
 
 export interface ClusterInfo {
+  displayName?: string;
   id: ClusterId;
   reachable: boolean;
   error?: string;

@@ -1,3 +1,4 @@
+.home-network,
 .fleet,
 .fl-panel,
 .fl-chart-tip {
@@ -11,6 +12,21 @@
   --cyan: var(--mantine-color-cyan-text);
   --amber: var(--mantine-color-yellow-text);
   --pink: var(--mantine-color-pink-text);
+}
+
+.kmc-metric-selector {
+  border: 1px solid var(--kmc-control-border);
+}
+
+/* Let longer options like “All workers” use their full label width. */
+.kmc-metric-selector .mantine-SegmentedControl-control {
+  flex: none;
+}
+
+.kmc-metric-selector .mantine-SegmentedControl-label {
+  min-width: 52px;
+  padding: 6px 12px;
+  font-weight: 600;
 }
 
 .fl-panel {

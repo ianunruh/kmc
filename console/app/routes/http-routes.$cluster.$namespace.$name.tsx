@@ -50,7 +50,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
   try {
     await deleteHttpRoute(cluster, namespace, name);
-    return redirect("/http-routes");
+    return redirect(httpRoutesListPath({ cluster, namespace }));
   } catch (err) {
     return actionFailure("httproute.delete", err, {
       intent,

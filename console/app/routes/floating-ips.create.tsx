@@ -1,7 +1,8 @@
+import { ScopedLink as Link } from "~/shell/scope";
 import { Alert, Button, Code, Select, Stack, Text, TextInput } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { useEffect, useMemo } from "react";
-import { Link, redirect, useNavigation, useSubmit } from "react-router";
+import { redirect, useNavigation, useSubmit } from "react-router";
 import type { Route } from "./+types/floating-ips.create";
 import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
@@ -189,8 +190,14 @@ export default function FloatingIpCreatePage({
   }, [clusterOptions]); // oxlint-disable-line react/exhaustive-deps
 
   useEffect(() => {
-    if (!form.values.vpcKey && vpcOptions[0]) {
-      form.setFieldValue("vpcKey", vpcOptions[0].value);
+    const preferred =
+      prefill.namespace && prefill.cluster === form.values.cluster
+        ? vpcOptions.find((o) =>
+            o.value.startsWith(prefill.cluster + "/" + prefill.namespace + "/"),
+          )
+        : vpcOptions[0];
+    if (!form.values.vpcKey && preferred) {
+      form.setFieldValue("vpcKey", preferred.value);
     }
   }, [vpcOptions]); // oxlint-disable-line react/exhaustive-deps
 

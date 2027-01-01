@@ -1,7 +1,7 @@
+import { ScopedLink as Link } from "~/shell/scope";
 import { Anchor, Group, Stack, Text, Title } from "@mantine/core";
 import { IconArrowLeft } from "@tabler/icons-react";
 import type { ReactNode } from "react";
-import { Link } from "react-router";
 
 export function PageHeader({
   back,

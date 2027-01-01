@@ -15,7 +15,7 @@ function formatPercent(percent: number | null): string {
 function CapacityRow({ row }: { row: NamespaceQuotaResource }) {
   const pct = row.percent;
   const barValue = pct == null ? 0 : Math.min(100, Math.max(0, pct));
-  const color = capacityColor(pct);
+  const color = `var(--mantine-color-${capacityColor(pct)}-text)`;
   const usedLabel = formatQuotaQuantity(row.used ?? "0", row.unitKind, "0");
   const hardLabel = formatQuotaQuantity(row.hard, row.unitKind);
 

@@ -1,3 +1,4 @@
+import { ScopedLink as Link } from "~/shell/scope";
 import {
   ActionIcon,
   Alert,
@@ -19,7 +20,7 @@ import {
   IconTrash,
 } from "@tabler/icons-react";
 import { useMemo, useState } from "react";
-import { Link, useFetcher } from "react-router";
+import { useFetcher } from "react-router";
 import type { Route } from "./+types/datavolumes._index";
 import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
@@ -30,7 +31,6 @@ import {
   ConfirmBulkDeleteModal,
   ConfirmDeleteModal,
   ConsolePaper,
-  ClusterFilter,
   FilterBar,
   PageHeader,
   RelativeTime,
@@ -177,11 +177,6 @@ export default function DataVolumesPage({ loaderData }: Route.ComponentProps) {
     }
   });
 
-  const namespaces = useMemo(() => {
-    const set = new Set(items.map((dv) => dv.namespace));
-    return Array.from(set).sort();
-  }, [items]);
-
   const phases = useMemo(() => {
     const set = new Set(items.map((dv) => dv.phase));
     return Array.from(set).sort();
@@ -220,16 +215,6 @@ export default function DataVolumesPage({ loaderData }: Route.ComponentProps) {
             value={qDraft}
             onChange={(e) => setQ(e.currentTarget.value)}
             style={{ flex: 1, minWidth: 200 }}
-          />
-          <ClusterFilter {...loaderData.clusterFilter} />
-          <Select
-            placeholder="Namespace"
-            clearable
-            searchable
-            data={namespaces}
-            value={filters.namespace}
-            onChange={(v) => setFilter("namespace", v)}
-            w={180}
           />
           <Select
             placeholder="Phase"

@@ -1,7 +1,8 @@
+import { ScopedLink as Link, usePlacement } from "~/shell/scope";
 import { Alert, Button, NumberInput, Select, Stack, TextInput } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { useEffect } from "react";
-import { Link, redirect, useNavigation, useSubmit } from "react-router";
+import { redirect, useNavigation, useSubmit } from "react-router";
 import type { Route } from "./+types/instancetypes.create";
 import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
@@ -46,9 +47,10 @@ export default function CreateInstanceTypePage({
   const submit = useSubmit();
   const submitting = navigation.state === "submitting";
 
+  const placement = usePlacement(clusters.filter((c) => c.reachable));
   const form = useForm({
     initialValues: {
-      cluster: "",
+      cluster: placement.cluster,
       name: "",
       cpu: 1,
       memory: "4Gi",

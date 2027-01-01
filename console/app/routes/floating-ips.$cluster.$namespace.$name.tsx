@@ -78,7 +78,7 @@ export async function action({ request, params }: Route.ActionArgs) {
         vpcName: fip.vpcName,
         idOrPublic: fip.name,
       });
-      return redirect(floatingIpsListPath());
+      return redirect(floatingIpsListPath({ cluster, namespace }));
     } catch (err) {
       return actionFailure("floatingIp.release", err, {
         intent,

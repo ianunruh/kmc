@@ -45,7 +45,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
   try {
     await deleteDataVolume(cluster, namespace, name);
-    return redirect("/datavolumes");
+    return redirect(dataVolumesListPath({ cluster, namespace }));
   } catch (err) {
     return actionFailure("datavolume.delete", err, {
       intent,

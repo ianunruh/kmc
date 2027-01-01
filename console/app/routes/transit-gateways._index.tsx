@@ -6,7 +6,6 @@ import { pageTitle } from "~/lib/brand";
 import { StatusBadge } from "~/ui/status-badge";
 import {
   ConsolePaper,
-  ClusterFilter,
   FilterBar,
   PageHeader,
   RelativeTime,
@@ -74,7 +73,6 @@ export default function TransitGatewaysPage({ loaderData }: Route.ComponentProps
             onChange={(e) => setQ(e.currentTarget.value)}
             style={{ flex: 1, minWidth: 200 }}
           />
-          <ClusterFilter {...loaderData.clusterFilter} />
           <Select
             placeholder="Phase"
             clearable

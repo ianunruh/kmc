@@ -223,7 +223,8 @@ export default function VmDetailLayout({ loaderData }: Route.ComponentProps) {
   const { vm } = loaderData;
   const root = useRouteLoaderData("root") as RootLoaderData | undefined;
   const isDevBox = vm.resource === "devbox";
-  const backPath = isDevBox ? devBoxesListPath() : vmsListPath();
+  const placement = { cluster: vm.cluster, namespace: vm.namespace };
+  const backPath = isDevBox ? devBoxesListPath(placement) : vmsListPath(placement);
   const fetcher = useFetcher<VmDetailActionResult>({
     key: `vm-action:${vm.cluster}/${vm.namespace}/${vm.name}`,
   });

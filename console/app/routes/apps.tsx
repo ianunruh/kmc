@@ -10,39 +10,19 @@ import {
   Tooltip,
 } from "@mantine/core";
 import {
-  IconActivityHeartbeat,
   IconArrowUpRight,
-  IconBellRinging,
   IconBrandGithub,
-  IconBrandGitlab,
-  IconChartArcs,
-  IconChartBar,
-  IconChartDots,
-  IconChartHistogram,
-  IconDatabase,
-  IconDeviceTv,
-  IconDownload,
-  IconGitMerge,
-  IconHeartRateMonitor,
-  IconKey,
-  IconListCheck,
   IconLock,
-  IconMovie,
-  IconNetwork,
-  IconPackages,
   IconPlayerPlay,
-  IconRocket,
   IconSearch,
-  IconServer,
-  IconShieldCheck,
-  IconSubtitles,
-  IconTopologyStar3,
   IconWorld,
 } from "@tabler/icons-react";
 import { useState } from "react";
 import { useSearchParams } from "react-router";
 import type { Route } from "./+types/apps";
 import { catalog, loadCatalog, type CatalogApp } from "~/apps/catalog.server";
+import { appIcons, appLabel, regionLabels } from "~/apps/shortcuts";
+import { PinButton } from "~/shell/pins";
 import { pageTitle } from "~/lib/brand";
 import { patchSearchParams } from "~/lib/search-params";
 import { useListFilters } from "~/lib/use-list-filters";
@@ -71,87 +51,63 @@ export async function loader({ request }: Route.LoaderArgs) {
   return catalog(new URL(request.url).searchParams, config);
 }
 
-const icons: Record<string, typeof IconWorld> = {
-  "activity-heartbeat": IconActivityHeartbeat,
-  "bell-ringing": IconBellRinging,
-  "brand-gitlab": IconBrandGitlab,
-  "chart-arcs": IconChartArcs,
-  "chart-bar": IconChartBar,
-  "chart-dots": IconChartDots,
-  "chart-histogram": IconChartHistogram,
-  database: IconDatabase,
-  "device-tv": IconDeviceTv,
-  download: IconDownload,
-  "git-merge": IconGitMerge,
-  "heart-rate-monitor": IconHeartRateMonitor,
-  key: IconKey,
-  "list-check": IconListCheck,
-  movie: IconMovie,
-  network: IconNetwork,
-  packages: IconPackages,
-  "player-play": IconPlayerPlay,
-  rocket: IconRocket,
-  server: IconServer,
-  "shield-check": IconShieldCheck,
-  subtitles: IconSubtitles,
-  "topology-star3": IconTopologyStar3,
-};
-const regionLabels = { prod: "Prod", homelab: "Homelab" };
-
 function AppCard({ app, showCategory }: { app: CatalogApp; showCategory: boolean }) {
-  const Icon = Object.hasOwn(icons, app.icon) ? icons[app.icon] : IconWorld;
+  const Icon = Object.hasOwn(appIcons, app.icon) ? appIcons[app.icon] : IconWorld;
   const vpn = app.access === "vpn";
   const NetworkIcon = vpn ? IconLock : IconWorld;
   const ProviderIcon = app.sso === "github" ? IconBrandGithub : IconPlayerPlay;
   const ssoLabel = app.sso === "github" ? "GitHub SSO" : "Plex SSO";
   const [showSsoOnFocus, setShowSsoOnFocus] = useState(false);
   return (
-    <a
-      className="app-card"
-      href={app.url}
-      target="_blank"
-      rel="noopener noreferrer"
-      onFocus={(event) =>
-        setShowSsoOnFocus(event.currentTarget.matches(":focus-visible"))
-      }
-      onBlur={() => setShowSsoOnFocus(false)}
-      onKeyDown={(event) => {
-        if (event.key === "Escape") setShowSsoOnFocus(false);
-      }}
-    >
-      <Group gap={10} wrap="nowrap">
-        <ThemeIcon size={32} variant="light" color={app.color} aria-hidden>
-          <Icon size={20} stroke={1.8} />
-        </ThemeIcon>
-        <div>
-          {showCategory && <small>{app.category}</small>}
-          <h4>{app.name}</h4>
+    <div className="app-tile">
+      <a
+        className="app-card"
+        href={app.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        onFocus={(event) =>
+          setShowSsoOnFocus(event.currentTarget.matches(":focus-visible"))
+        }
+        onBlur={() => setShowSsoOnFocus(false)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") setShowSsoOnFocus(false);
+        }}
+      >
+        <Group gap={10} wrap="nowrap">
+          <ThemeIcon size={32} variant="light" color={app.color} aria-hidden>
+            <Icon size={20} stroke={1.8} />
+          </ThemeIcon>
+          <div>
+            {showCategory && <small>{app.category}</small>}
+            <h4>{app.name}</h4>
+          </div>
+          <IconArrowUpRight className="app-arrow" size={17} aria-hidden />
+        </Group>
+        <p>{app.description}</p>
+        <div className="app-meta">
+          <span className="app-region" data-region={app.region}>
+            {regionLabels[app.region]}
+          </span>
+          <span className="app-network" data-access={app.access}>
+            <NetworkIcon size={14} aria-hidden />
+            {vpn ? "VPN" : "Public"}
+          </span>
+          {app.sso && (
+            <Tooltip label={ssoLabel} withArrow opened={showSsoOnFocus || undefined}>
+              <span className="app-sso" role="img" aria-label={ssoLabel}>
+                <ProviderIcon size={16} aria-hidden />
+              </span>
+            </Tooltip>
+          )}
         </div>
-        <IconArrowUpRight className="app-arrow" size={17} aria-hidden />
-      </Group>
-      <p>{app.description}</p>
-      <div className="app-meta">
-        <span className="app-region" data-region={app.region}>
-          {regionLabels[app.region]}
-        </span>
-        <span className="app-network" data-access={app.access}>
-          <NetworkIcon size={14} aria-hidden />
-          {vpn ? "VPN" : "Public"}
-        </span>
-        {app.sso && (
-          <Tooltip label={ssoLabel} withArrow opened={showSsoOnFocus || undefined}>
-            <span className="app-sso" role="img" aria-label={ssoLabel}>
-              <ProviderIcon size={16} aria-hidden />
-            </span>
-          </Tooltip>
-        )}
-      </div>
-    </a>
+      </a>
+      <PinButton to={app.url} label={appLabel(app)} />
+    </div>
   );
 }
 
 export default function Apps({ loaderData }: Route.ComponentProps) {
-  const { statusUrl, region, access, sso, groupBy, groups, count } = loaderData;
+  const { region, access, sso, groupBy, groups, count } = loaderData;
   const { qDraft, setQ } = useListFilters();
   const [params, setParams] = useSearchParams();
   const scope = region === "all" ? "across all regions" : `in ${regionLabels[region]}`;
@@ -167,21 +123,6 @@ export default function Apps({ loaderData }: Route.ComponentProps) {
       <PageHeader
         title="App Catalog"
         description={`${count} ${count === 1 ? "app" : "apps"} ${scope}`}
-        actions={
-          statusUrl && (
-            <Button
-              component="a"
-              href={statusUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              variant="default"
-              leftSection={<IconActivityHeartbeat size={16} />}
-              rightSection={<IconArrowUpRight size={15} />}
-            >
-              Status
-            </Button>
-          )
-        }
       />
       <div className="app-filters">
         <TextInput
@@ -191,19 +132,6 @@ export default function Apps({ loaderData }: Route.ComponentProps) {
           leftSection={<IconSearch size={17} />}
           value={qDraft}
           onChange={(event) => setQ(event.currentTarget.value)}
-        />
-        <Select
-          aria-label="Region"
-          allowDeselect={false}
-          value={region}
-          onChange={(region) =>
-            update(region === "homelab" ? { region, access: null } : { region })
-          }
-          data={[
-            { value: "prod", label: "Prod" },
-            { value: "homelab", label: "Homelab" },
-            { value: "all", label: "All regions" },
-          ]}
         />
         <Select
           aria-label="Network access"
@@ -241,9 +169,7 @@ export default function Apps({ loaderData }: Route.ComponentProps) {
               { value: "region", label: "Region" },
               { value: "none", label: "Name" },
             ]}
-            onChange={(group) =>
-              update(group === "region" ? { group, region: "all" } : { group })
-            }
+            onChange={(group) => update({ group })}
           />
         </Group>
       </div>
@@ -254,7 +180,15 @@ export default function Apps({ loaderData }: Route.ComponentProps) {
             variant="default"
             onClick={() => {
               setQ("");
-              setParams({ region: "all", access: "all" }, { replace: true });
+              setParams(
+                patchSearchParams(params, {
+                  access: "all",
+                  sso: null,
+                  q: null,
+                  group: null,
+                }),
+                { replace: true },
+              );
             }}
           >
             Clear filters

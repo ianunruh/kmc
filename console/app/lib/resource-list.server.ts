@@ -1,8 +1,6 @@
 import { listClusterIds } from "./k8s/cluster-config.server";
-import { ALL_CLUSTERS, clusterFromRequest } from "./search-params";
+import { ALL_CLUSTERS, clusterFromRequest, DEFAULT_LIST_CLUSTER } from "./search-params";
 import type { ClusterInfo } from "./types";
-
-const DEFAULT_LIST_CLUSTER = "prod-sjc1";
 
 /** Keep the picker complete while scoping resource queries, counts and alerts together. */
 export function resourceListLoader<Data extends { clusters: ClusterInfo[] }>(

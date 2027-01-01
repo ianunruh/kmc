@@ -1,7 +1,8 @@
+import { ScopedLink as Link } from "~/shell/scope";
 import { Group, SegmentedControl } from "@mantine/core";
 import { IconActivityHeartbeat, IconArrowRight } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
-import { Link, useFetcher } from "react-router";
+import { useFetcher } from "react-router";
 import type { loader } from "~/routes/api.network-map";
 import { arc, backboneSites, directions, fremont, type NetworkView } from "./map-sites";
 import { latestReading, position, USOutline } from "./us-map";

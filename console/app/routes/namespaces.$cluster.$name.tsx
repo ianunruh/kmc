@@ -44,7 +44,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
   try {
     await deleteNamespace(cluster, name);
-    return redirect("/namespaces");
+    return redirect(namespacesListPath({ cluster }));
   } catch (err) {
     return actionFailure("namespace.delete", err, {
       intent,

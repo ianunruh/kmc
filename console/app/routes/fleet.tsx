@@ -272,16 +272,6 @@ export default function Fleet({ loaderData }: Route.ComponentProps) {
               </>
             )}
           </small>
-          <select
-            aria-label="Cluster scope"
-            value={cluster}
-            onChange={(e) => go(tab, { cluster: e.target.value })}
-          >
-            <option value="">All clusters</option>
-            {ids.map((id) => (
-              <option key={id}>{id}</option>
-            ))}
-          </select>
           <Segment
             label="Trend window"
             options={["6h", "24h", "7d"] as const}

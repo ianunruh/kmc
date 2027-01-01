@@ -30,7 +30,9 @@ export async function action({ params, request }: Route.ActionArgs) {
   if (formText(form, "intent") !== "delete") return { error: "Unknown cache action" };
   try {
     await deleteCache(params, formText(form, "uid"));
-    return redirect(cachesListPath({ cluster: params.cluster }));
+    return redirect(
+      cachesListPath({ cluster: params.cluster, namespace: params.namespace }),
+    );
   } catch (error) {
     return actionFailure("cache.delete", error, params);
   }

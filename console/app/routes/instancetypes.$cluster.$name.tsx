@@ -1,7 +1,8 @@
 import { Alert, Button, Stack } from "@mantine/core";
 import { IconPencil, IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
-import { Link, Outlet, redirect, useFetcher } from "react-router";
+import { ScopedLink as Link } from "~/shell/scope";
+import { Outlet, redirect, useFetcher } from "react-router";
 import type { Route } from "./+types/instancetypes.$cluster.$name";
 import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
@@ -52,7 +53,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
   try {
     await deleteClusterInstanceType(cluster, name);
-    return redirect("/instancetypes");
+    return redirect(instanceTypesListPath({ cluster }));
   } catch (err) {
     return actionFailure("instancetype.delete", err, {
       intent,

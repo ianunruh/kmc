@@ -1,7 +1,8 @@
+import { ScopedLink as Link, usePlacement } from "~/shell/scope";
 import { Alert, Button, Select, Stack, TextInput } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { useEffect, useMemo } from "react";
-import { Link, redirect, useFetcher, useNavigation, useSubmit } from "react-router";
+import { redirect, useFetcher, useNavigation, useSubmit } from "react-router";
 import type { Route } from "./+types/datavolumes.create";
 import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
@@ -73,10 +74,11 @@ export default function CreateDataVolumePage({
   const catalogFetcher = useFetcher<ClusterCatalog>();
   const submitting = navigation.state === "submitting";
 
+  const placement = usePlacement(clusters.filter((c) => c.reachable));
   const form = useForm({
     initialValues: {
-      cluster: "",
-      namespace: "",
+      cluster: placement.cluster,
+      namespace: placement.namespace,
       name: "",
       size: "100Gi",
       storageClass: "",

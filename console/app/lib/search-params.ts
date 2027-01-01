@@ -43,6 +43,7 @@ export function patchSearchParams(
 
 /** Explicit opt-out of the resource list default, including in shared links. */
 export const ALL_CLUSTERS = "*";
+export const DEFAULT_LIST_CLUSTER = "prod-sjc1";
 
 /** Read cluster filter from a request URL (loaders). */
 export function clusterFromRequest(request: Request): string | undefined {

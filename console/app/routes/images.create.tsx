@@ -1,7 +1,8 @@
+import { ScopedLink as Link, usePlacement } from "~/shell/scope";
 import { Alert, Button, Select, Stack, Text, TextInput } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { useEffect, useMemo } from "react";
-import { Link, redirect, useFetcher, useNavigation, useSubmit } from "react-router";
+import { redirect, useFetcher, useNavigation, useSubmit } from "react-router";
 import type { Route } from "./+types/images.create";
 import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
@@ -64,9 +65,10 @@ export default function CreateImagePage({
   const catalogFetcher = useFetcher<ClusterCatalog>();
   const submitting = navigation.state === "submitting";
 
+  const placement = usePlacement(clusters.filter((c) => c.reachable));
   const form = useForm({
     initialValues: {
-      cluster: "",
+      cluster: placement.cluster,
       name: "",
       url: "",
       size: "10Gi",

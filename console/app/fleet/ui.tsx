@@ -24,6 +24,7 @@ export const count = (c: Cluster, source: string, key: string) =>
 export const pair = (a: Reading, b: Reading) =>
   a == null || b == null ? "—" : a + " / " + b;
 export { Panel } from "~/ui/panel";
+export { Segment } from "~/ui/time-series-chart";
 export function Stats({
   items,
 }: {
@@ -111,27 +112,6 @@ export function Gauge({
         )}
       </div>
       <span>{percent(value)}</span>
-    </div>
-  );
-}
-export function Segment<T extends string>({
-  options,
-  label,
-  selected,
-  onChange,
-}: {
-  options: readonly T[];
-  label: string;
-  selected: T;
-  onChange: (value: T) => void;
-}) {
-  return (
-    <div className="fl-segment" role="group" aria-label={label}>
-      {options.map((o) => (
-        <button key={o} aria-pressed={selected === o} onClick={() => onChange(o)}>
-          {o}
-        </button>
-      ))}
     </div>
   );
 }

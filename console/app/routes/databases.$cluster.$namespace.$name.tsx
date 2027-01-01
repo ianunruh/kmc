@@ -59,7 +59,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
   try {
     await deleteDatabase(cluster, namespace, name);
-    return redirect("/databases");
+    return redirect(databasesListPath({ cluster, namespace }));
   } catch (err) {
     return actionFailure("database.delete", err, {
       intent,

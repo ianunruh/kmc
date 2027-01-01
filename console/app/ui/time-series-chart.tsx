@@ -1,5 +1,5 @@
 import { memo, useId, useState, type ReactNode } from "react";
-import { Tooltip } from "@mantine/core";
+import { SegmentedControl, Tooltip } from "@mantine/core";
 import { useElementSize } from "@mantine/hooks";
 import { useTimeZone } from "~/lib/time-zone";
 import { Panel } from "./panel";
@@ -11,6 +11,29 @@ export type ChartControl = [ChartCursor | null, (cursor: ChartCursor | null) => 
 
 export function useChartCursor(): ChartControl {
   return useState<ChartCursor | null>(null);
+}
+
+export function Segment<T extends string>({
+  options,
+  label,
+  selected,
+  onChange,
+}: {
+  options: readonly T[];
+  label: string;
+  selected: T;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <SegmentedControl<T>
+      className="kmc-metric-selector"
+      aria-label={label}
+      data={options}
+      value={selected}
+      onChange={onChange}
+      size="sm"
+    />
+  );
 }
 
 const colors = ["mint", "blue", "violet", "cyan", "amber", "pink"];

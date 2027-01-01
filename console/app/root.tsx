@@ -7,9 +7,12 @@ import type { Route } from "./+types/root";
 import { consoleVariables, theme } from "./theme";
 import { RouteError } from "~/ui/route-error";
 import { AppChrome, AuthLayout } from "./shell/app-chrome";
+import { loadCatalog } from "./apps/catalog.server";
+import type { AppShortcut } from "./apps/shortcuts";
 import { sessionError } from "./lib/auth/session-error";
 import { completeSignIn } from "./lib/auth/sign-in";
 import { SessionPrompt } from "./ui/session-prompt";
+import { getClusterIdentity } from "./lib/k8s/cluster-config.server";
 import { listClusters } from "./lib/k8s/cluster-health.server";
 import { RefreshProvider } from "./lib/refresh";
 import { readTimeZone } from "./lib/time";
@@ -44,6 +47,8 @@ export const middleware: Route.MiddlewareFunction[] = [
 
 export type RootLoaderData = {
   clusters: ClusterInfo[];
+  apps: AppShortcut[];
+  statusUrl?: string;
   authMode: AuthMode;
   user: SessionUser | null;
   timeZone: string;
@@ -54,9 +59,25 @@ export async function loader({ request }: Route.LoaderArgs) {
   const url = new URL(request.url);
   const publicAuth = isPublicPath(url.pathname);
 
-  const clusters = publicAuth ? [] : await listClusters().catch(() => []);
+  // Keep the console available without a catalog. Never expose destinations
+  // on the public sign-in routes.
+  const [clusters, catalog] = await Promise.all([
+    publicAuth ? [] : listClusters().catch(() => []),
+    publicAuth ? null : loadCatalog().catch(() => null),
+  ]);
   return {
-    clusters,
+    statusUrl: catalog?.statusUrl,
+    apps: (catalog?.apps ?? []).map(({ name, url, region, icon, access }) => ({
+      name,
+      url,
+      region,
+      icon,
+      access,
+    })),
+    clusters: clusters.map((c) => ({
+      ...c,
+      displayName: getClusterIdentity(c.id)?.displayName,
+    })),
     authMode: getAuthMode(),
     user: getRequestSession()?.user ?? null,
     timeZone: readTimeZone(request.headers.get("cookie")),
@@ -101,6 +122,7 @@ export default function App({ loaderData }: Route.ComponentProps) {
       <RefreshProvider>
         <AppChrome
           clusters={loaderData.clusters}
+          apps={loaderData.apps}
           authMode={loaderData.authMode}
           user={loaderData.user}
         >

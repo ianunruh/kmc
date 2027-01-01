@@ -1,3 +1,4 @@
+import { ScopedLink as Link } from "~/shell/scope";
 import {
   ActionIcon,
   Alert,
@@ -22,7 +23,7 @@ import {
   IconUnlink,
 } from "@tabler/icons-react";
 import { useMemo, useRef, useState } from "react";
-import { Link, useFetcher, useSearchParams } from "react-router";
+import { useFetcher, useSearchParams } from "react-router";
 import type { Route } from "./+types/floating-ips._index";
 import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
@@ -31,7 +32,6 @@ import {
   ConfirmActionModal,
   ConsolePaper,
   CopyButton,
-  ClusterFilter,
   FilterBar,
   PageHeader,
   ResourceLink,
@@ -183,7 +183,7 @@ export default function FloatingIpsPage({ loaderData }: Route.ComponentProps) {
   const { items, clusters } = loaderData;
   const fetcher = useFetcher<ActionResult>();
   const { refreshNow } = useRefresh();
-  const { filters, qDraft, setQ, setFilter } = useListFilters();
+  const { filters, qDraft, setQ } = useListFilters();
   const [searchParams, setSearchParams] = useSearchParams();
   const vpcFilter = getSearchParam(searchParams, "vpc");
   const stateFilter = getSearchParam(searchParams, "state");
@@ -194,11 +194,6 @@ export default function FloatingIpsPage({ loaderData }: Route.ComponentProps) {
   const [bulkDisassociateOpen, setBulkDisassociateOpen] = useState(false);
   const [bulkReleaseOpen, setBulkReleaseOpen] = useState(false);
   const clientSkippedRef = useRef(0);
-
-  const namespaces = useMemo(() => {
-    const set = new Set(items.map((f) => f.namespace));
-    return Array.from(set).sort();
-  }, [items]);
 
   const vpcs = useMemo(() => {
     const set = new Set(items.map((f) => f.vpcName));
@@ -335,15 +330,6 @@ export default function FloatingIpsPage({ loaderData }: Route.ComponentProps) {
             value={qDraft}
             onChange={(e) => setQ(e.currentTarget.value)}
             style={{ flex: 1, minWidth: 200 }}
-          />
-          <ClusterFilter {...loaderData.clusterFilter} />
-          <Select
-            placeholder="Namespace"
-            clearable
-            data={namespaces}
-            value={filters.namespace}
-            onChange={(v) => setFilter("namespace", v)}
-            w={160}
           />
           <Select
             placeholder="VPC"

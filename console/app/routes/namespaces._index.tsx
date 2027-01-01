@@ -1,3 +1,4 @@
+import { ScopedLink as Link } from "~/shell/scope";
 import {
   ActionIcon,
   Alert,
@@ -11,7 +12,7 @@ import {
 } from "@mantine/core";
 import { IconDotsVertical, IconPlus, IconSearch, IconTrash } from "@tabler/icons-react";
 import { useMemo, useState } from "react";
-import { Link, useFetcher } from "react-router";
+import { useFetcher } from "react-router";
 import type { Route } from "./+types/namespaces._index";
 import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
@@ -20,7 +21,6 @@ import {
   ConfirmBulkDeleteModal,
   ConfirmDeleteModal,
   ConsolePaper,
-  ClusterFilter,
   FilterBar,
   PageHeader,
   RelativeTime,
@@ -184,7 +184,6 @@ export default function NamespacesPage({ loaderData }: Route.ComponentProps) {
             onChange={(e) => setQ(e.currentTarget.value)}
             style={{ flex: 1, minWidth: 200 }}
           />
-          <ClusterFilter {...loaderData.clusterFilter} />
         </FilterBar>
 
         <Stack gap="sm">

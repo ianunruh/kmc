@@ -147,7 +147,6 @@ export const consoleVariables: CSSVariablesResolver = ({ colors }) => {
     "--kmc-map-header-end": ["#faf9ff", "#1e1f29"],
     "--kmc-map-dot": ["#c6c4e4", "#b39dff33"],
     "--kmc-map-land": ["#dfdef9", "var(--kmc-subtle)"],
-    "--kmc-map-outline": ["#9d96c9", dark[3]],
   } satisfies Record<string, [light: string, dark: string]>;
 
   const light: Record<string, string> = {

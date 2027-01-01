@@ -1,11 +1,10 @@
-import { SegmentedControl } from "@mantine/core";
 import { useMemo } from "react";
 import {
   METRICS_RANGES,
   type MetricSeries,
   type MetricsRange,
 } from "~/lib/prometheus/types";
-import { TimeSeriesChart, type ChartControl } from "./time-series-chart";
+import { Segment, TimeSeriesChart, type ChartControl } from "./time-series-chart";
 import { Panel } from "./panel";
 
 export function MetricsRangeControl({
@@ -16,16 +15,11 @@ export function MetricsRangeControl({
   onChange: (value: MetricsRange) => void;
 }) {
   return (
-    <SegmentedControl<MetricsRange>
-      aria-label="Time range"
-      data={METRICS_RANGES}
-      value={value}
+    <Segment
+      label="Time range"
+      options={METRICS_RANGES}
+      selected={value}
       onChange={onChange}
-      size="sm"
-      styles={{
-        root: { border: "1px solid var(--kmc-control-border)" },
-        label: { minWidth: 52, padding: "6px 12px", fontWeight: 600 },
-      }}
     />
   );
 }

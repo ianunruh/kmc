@@ -418,7 +418,7 @@ export default function VmNetworkingTab({ loaderData }: Route.ComponentProps) {
                   label="Copy SSH service address"
                 />
               ) : (
-                <Badge color="gray">Pending</Badge>
+                <StatusBadge status="Pending" />
               )}
             </Group>
             <Text size="sm" c="dimmed">

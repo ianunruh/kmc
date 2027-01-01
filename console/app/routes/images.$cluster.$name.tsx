@@ -1,7 +1,8 @@
 import { Alert, Button, Stack } from "@mantine/core";
 import { IconPencil, IconRocket, IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
-import { Link, Outlet, redirect, useFetcher } from "react-router";
+import { ScopedLink as Link } from "~/shell/scope";
+import { Outlet, redirect, useFetcher } from "react-router";
 import type { Route } from "./+types/images.$cluster.$name";
 import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
@@ -49,7 +50,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
   try {
     await deleteImage(cluster, name);
-    return redirect("/images");
+    return redirect(imagesListPath({ cluster }));
   } catch (err) {
     return actionFailure("image.delete", err, {
       intent,

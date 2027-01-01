@@ -2,13 +2,19 @@ import assert from "node:assert/strict";
 import { globSync, readFileSync } from "node:fs";
 import test from "node:test";
 import {
+  alpha,
   DEFAULT_THEME,
   defaultCssVariablesResolver,
   luminance,
+  MantineProvider,
   mergeMantineTheme,
   toRgba,
 } from "@mantine/core";
 import { parse } from "postcss";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { NamespaceCapacityPanel } from "~/namespaces/capacity-panel";
+import { mapResourceQuota } from "~/namespaces/quota";
 import { consoleVariables, theme } from "~/theme";
 
 const resolved = mergeMantineTheme(DEFAULT_THEME, theme);
@@ -50,12 +56,27 @@ void test("light and dark share component geometry and typography", () => {
   );
 });
 
-// Mantine's light variants are translucent on top of the surrounding panel.
+// Composite translucent labels over the surrounding panel.
 function over(tint: string, surface: string) {
   const fg = toRgba(tint);
   const bg = toRgba(surface);
   const mix = (key: "r" | "g" | "b") => Math.round(fg[key] * fg.a + bg[key] * (1 - fg.a));
   return `rgb(${mix("r")}, ${mix("g")}, ${mix("b")})`;
+}
+
+// Read the colors Mantine actually applies to the four quota levels.
+function quotaFills() {
+  const hard = { cpu: "100", memory: "100", storage: "100", pods: "100" };
+  const used = { cpu: "25", memory: "70", storage: "85", pods: "100" };
+  const quota = mapResourceQuota({ status: { hard, used } }, true);
+  const panel = createElement(NamespaceCapacityPanel, { quotas: [quota] });
+  const html = renderToStaticMarkup(createElement(MantineProvider, { theme }, panel));
+  const fills = Array.from(
+    html.matchAll(/--progress-section-color:([^;"]+)/g),
+    (m) => m[1],
+  );
+  assert.equal(fills.length, 4);
+  return fills;
 }
 
 for (const mode of ["light", "dark"] as const) {
@@ -90,6 +111,21 @@ for (const mode of ["light", "dark"] as const) {
       check("var(--mantine-color-accent-text)", tint);
     }
     check("var(--mantine-color-disabled-color)", "var(--mantine-color-disabled)");
+
+    // Mantine Progress uses different tracks in each scheme.
+    const track =
+      mode === "light" ? "var(--mantine-color-gray-2)" : "var(--mantine-color-dark-4)";
+    for (const fill of quotaFills()) check(fill, track, 3);
+
+    const land = "var(--kmc-map-land)";
+    check("var(--kmc-control-border)", land, 3);
+    check("var(--mantine-color-dimmed)", land, 3);
+    for (const name of Object.keys(resolved.colors)) {
+      const ink = color(`var(--mantine-color-${name}-text)`);
+      check(ink, land, 3);
+      // Status badges tint the panel with 8% of their foreground color.
+      check(ink, over(alpha(ink, 0.08), color("var(--mantine-color-body)")));
+    }
 
     for (const surface of [
       "--kmc-bg",

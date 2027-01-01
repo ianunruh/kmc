@@ -1,3 +1,4 @@
+import { ScopedLink as Link } from "~/shell/scope";
 import {
   ActionIcon,
   Alert,
@@ -16,7 +17,7 @@ import {
   IconTrash,
 } from "@tabler/icons-react";
 import { useMemo, useState } from "react";
-import { Link, useFetcher, useRouteLoaderData } from "react-router";
+import { useFetcher, useRouteLoaderData } from "react-router";
 import type { Route } from "./+types/dev-boxes._index";
 import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
@@ -24,7 +25,6 @@ import { StatusBadge } from "~/ui/status-badge";
 import {
   ConfirmDeleteModal,
   ConsolePaper,
-  ClusterFilter,
   FilterBar,
   PageHeader,
   RelativeTime,
@@ -92,11 +92,6 @@ export default function DevBoxesPage({ loaderData }: Route.ComponentProps) {
   const root = useRouteLoaderData("root") as RootLoaderData | undefined;
   const currentOwner = root?.user?.githubLogin;
   const busy = fetcher.state !== "idle";
-
-  const namespaces = useMemo(() => {
-    const set = new Set(items.map((v) => v.namespace));
-    return Array.from(set).sort();
-  }, [items]);
 
   const statuses = useMemo(() => {
     const set = new Set(items.map((v) => v.status));
@@ -180,16 +175,6 @@ export default function DevBoxesPage({ loaderData }: Route.ComponentProps) {
             value={qDraft}
             onChange={(e) => setQ(e.currentTarget.value)}
             style={{ flex: 1, minWidth: 200 }}
-          />
-          <ClusterFilter {...loaderData.clusterFilter} />
-          <Select
-            placeholder="Namespace"
-            clearable
-            searchable
-            data={namespaces}
-            value={filters.namespace}
-            onChange={(v) => setFilter("namespace", v)}
-            w={180}
           />
           <Select
             placeholder="Owner"

@@ -1,6 +1,12 @@
+import { ScopedLink as Link } from "~/shell/scope";
 import { Button, Group, Title } from "@mantine/core";
-import { IconArrowRight, IconPlus } from "@tabler/icons-react";
-import { Link, redirect, useRouteLoaderData } from "react-router";
+import {
+  IconActivityHeartbeat,
+  IconArrowRight,
+  IconArrowUpRight,
+  IconPlus,
+} from "@tabler/icons-react";
+import { redirect, useRouteLoaderData } from "react-router";
 import { HomeNetwork } from "~/fleet/home-network";
 import { pageTitle } from "~/lib/brand";
 import { devBoxCreatePath, devBoxesListPath, vmsListPath } from "~/lib/format";
@@ -32,14 +38,14 @@ const destinations = [
 ];
 
 export default function Home() {
-  const user = useRouteLoaderData<RootLoaderData>("root")?.user;
+  const { user, statusUrl } = useRouteLoaderData<RootLoaderData>("root") ?? {};
   const greetingName = user?.name?.match(/\S+/)?.[0] ?? user?.githubLogin;
 
   return (
     <div className="kmc-home">
-      <Group justify="space-between">
+      <header className="home-heading">
         <Title>Welcome back{greetingName && `, ${greetingName}`}</Title>
-        <Group gap="xs">
+        <Group gap="xs" className="home-create">
           <Button component={Link} to="/vms/create" leftSection={<IconPlus size={16} />}>
             Launch VM
           </Button>
@@ -52,7 +58,22 @@ export default function Home() {
             Create Dev Box
           </Button>
         </Group>
-      </Group>
+        {statusUrl && (
+          <Button
+            component="a"
+            href={statusUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            variant="subtle"
+            color="gray"
+            px="xs"
+            leftSection={<IconActivityHeartbeat size={16} />}
+            rightSection={<IconArrowUpRight size={15} />}
+          >
+            Status
+          </Button>
+        )}
+      </header>
       <nav aria-label="Shortcuts" className="home-links">
         {destinations.map(({ label, to, icon, tone }) => (
           <Link className="kmc-panel" key={to} to={to} data-tone={tone}>

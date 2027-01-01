@@ -1,3 +1,4 @@
+import { ScopedLink as Link, usePlacement } from "~/shell/scope";
 import {
   Alert,
   Button,
@@ -11,7 +12,7 @@ import {
 } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { useEffect, useMemo } from "react";
-import { Link, redirect, useFetcher, useNavigation, useSubmit } from "react-router";
+import { redirect, useFetcher, useNavigation, useSubmit } from "react-router";
 import type { Route } from "./+types/vpcs.create";
 import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
@@ -104,10 +105,11 @@ export default function CreateVpcPage({ loaderData, actionData }: Route.Componen
     [clusters, vlanByCluster],
   );
 
+  const placement = usePlacement(reachableWithVlan, reachableWithVlan[0]?.id);
   const form = useForm({
     initialValues: {
-      cluster: reachableWithVlan[0]?.id ?? "",
-      namespace: "",
+      cluster: placement.cluster,
+      namespace: placement.namespace,
       name: "",
       description: "",
       enableIpam: false,

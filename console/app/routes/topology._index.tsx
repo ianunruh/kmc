@@ -1,8 +1,8 @@
-import { Alert, Select, Stack, Text } from "@mantine/core";
+import { Alert, Stack } from "@mantine/core";
 import { useMemo } from "react";
 import type { Route } from "./+types/topology._index";
 import { pageTitle } from "~/lib/brand";
-import { ConsolePaper, FilterBar, PageHeader } from "~/ui";
+import { ConsolePaper, PageHeader } from "~/ui";
 import { clusterFromRequest } from "~/lib/search-params";
 import { useListFilters } from "~/lib/use-list-filters";
 import { NetworkGraph } from "~/topology/network-graph";
@@ -19,16 +19,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 
 export default function TopologyPage({ loaderData }: Route.ComponentProps) {
   const { topology, clusters } = loaderData;
-  const { filters, setFilter } = useListFilters();
-
-  const namespaces = useMemo(() => {
-    const set = new Set<string>();
-    for (const n of topology.networks) {
-      if (n.namespace) set.add(n.namespace);
-    }
-    for (const v of topology.vms) set.add(v.namespace);
-    return Array.from(set).sort();
-  }, [topology.networks, topology.vms]);
+  const { filters } = useListFilters();
 
   const filtered = useMemo(() => {
     const cluster = filters.cluster;
@@ -78,7 +69,7 @@ export default function TopologyPage({ loaderData }: Route.ComponentProps) {
   const edgeCount = filtered.edges.length;
   const description = scoped
     ? `${filtered.networks.length} network${filtered.networks.length === 1 ? "" : "s"} · ${filtered.vms.length} VM${filtered.vms.length === 1 ? "" : "s"} · ${edgeCount} link${edgeCount === 1 ? "" : "s"}`
-    : "Select a cluster and namespace to focus the graph (or browse all reachable resources)";
+    : "Select a region and project to focus the graph (or browse all reachable resources)";
 
   return (
     <Stack gap="md">
@@ -91,31 +82,6 @@ export default function TopologyPage({ loaderData }: Route.ComponentProps) {
       ))}
 
       <ConsolePaper>
-        <FilterBar>
-          <Select
-            placeholder="Cluster"
-            clearable
-            data={clusters.map((c) => c.id)}
-            value={filters.cluster}
-            onChange={(v) => setFilter("cluster", v)}
-            w={200}
-          />
-          <Select
-            placeholder="Namespace"
-            clearable
-            searchable
-            data={namespaces}
-            value={filters.namespace}
-            onChange={(v) => setFilter("namespace", v)}
-            w={200}
-          />
-          {!filters.cluster && !filters.namespace && (
-            <Text size="xs" c="dimmed" style={{ alignSelf: "center" }}>
-              Showing all clusters and namespaces
-            </Text>
-          )}
-        </FilterBar>
-
         <NetworkGraph
           networks={filtered.networks}
           vms={filtered.vms}

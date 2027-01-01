@@ -1,3 +1,4 @@
+import { ScopedLink as Link } from "~/shell/scope";
 import {
   ActionIcon,
   Alert,
@@ -6,14 +7,13 @@ import {
   Checkbox,
   Group,
   Menu,
-  Select,
   Stack,
   Text,
   TextInput,
 } from "@mantine/core";
 import { IconDotsVertical, IconPlus, IconSearch, IconTrash } from "@tabler/icons-react";
 import { useMemo, useState } from "react";
-import { Link, useFetcher } from "react-router";
+import { useFetcher } from "react-router";
 import type { Route } from "./+types/http-routes._index";
 import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
@@ -23,7 +23,6 @@ import {
   ConfirmDeleteModal,
   ConsolePaper,
   CopyButton,
-  ClusterFilter,
   FilterBar,
   PageHeader,
   RelativeTime,
@@ -124,14 +123,9 @@ export default function HttpRoutesPage({ loaderData }: Route.ComponentProps) {
   const { items, clusters } = loaderData;
   const fetcher = useFetcher<ActionResult>();
   const { refreshNow } = useRefresh();
-  const { filters, qDraft, setQ, setFilter } = useListFilters();
+  const { filters, qDraft, setQ } = useListFilters();
   const [deleteTarget, setDeleteTarget] = useState<HttpRouteSummary | null>(null);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
-
-  const namespaces = useMemo(() => {
-    const set = new Set(items.map((route) => route.namespace));
-    return Array.from(set).sort();
-  }, [items]);
 
   const filtered = useMemo(() => {
     return items.filter((route) => {
@@ -219,16 +213,6 @@ export default function HttpRoutesPage({ loaderData }: Route.ComponentProps) {
             value={qDraft}
             onChange={(e) => setQ(e.currentTarget.value)}
             style={{ flex: 1, minWidth: 200 }}
-          />
-          <ClusterFilter {...loaderData.clusterFilter} />
-          <Select
-            placeholder="Namespace"
-            clearable
-            searchable
-            data={namespaces}
-            value={filters.namespace}
-            onChange={(v) => setFilter("namespace", v)}
-            w={180}
           />
         </FilterBar>
 

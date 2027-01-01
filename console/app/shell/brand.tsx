@@ -1,4 +1,4 @@
-import { Link } from "react-router";
+import { ScopedLink as Link } from "~/shell/scope";
 import { BRAND_NAME, CONSOLE_NAME } from "~/lib/brand";
 
 export function Brand({ onClick }: { onClick?: () => void }) {

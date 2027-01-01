@@ -1,3 +1,4 @@
+import { ScopedLink as Link } from "~/shell/scope";
 import {
   ActionIcon,
   Alert,
@@ -13,7 +14,7 @@ import {
 } from "@mantine/core";
 import { IconDotsVertical, IconPlus, IconSearch, IconTrash } from "@tabler/icons-react";
 import { useMemo, useState } from "react";
-import { Link, useFetcher } from "react-router";
+import { useFetcher } from "react-router";
 import type { Route } from "./+types/object-storage._index";
 import { pageTitle } from "~/lib/brand";
 import { formText } from "~/lib/form";
@@ -23,7 +24,6 @@ import {
   ConfirmBulkDeleteModal,
   ConfirmDeleteModal,
   ConsolePaper,
-  ClusterFilter,
   FilterBar,
   PageHeader,
   RelativeTime,
@@ -118,11 +118,6 @@ export default function ObjectStoragePage({ loaderData }: Route.ComponentProps) 
   const { filters, qDraft, setQ, setFilter } = useListFilters();
   const [deleteTarget, setDeleteTarget] = useState<ObjectBucketSummary | null>(null);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
-
-  const namespaces = useMemo(() => {
-    const set = new Set(items.map((b) => b.namespace));
-    return Array.from(set).sort();
-  }, [items]);
 
   const statuses = useMemo(() => {
     const set = new Set(items.map((b) => b.status));
@@ -219,16 +214,6 @@ export default function ObjectStoragePage({ loaderData }: Route.ComponentProps) 
             value={qDraft}
             onChange={(e) => setQ(e.currentTarget.value)}
             style={{ flex: 1, minWidth: 200 }}
-          />
-          <ClusterFilter {...loaderData.clusterFilter} />
-          <Select
-            placeholder="Namespace"
-            clearable
-            searchable
-            data={namespaces}
-            value={filters.namespace}
-            onChange={(v) => setFilter("namespace", v)}
-            w={180}
           />
           <Select
             placeholder="Status"

@@ -17,7 +17,11 @@ export function useMachineSettings(
   const { placement } = context;
   const clusters = context.clusters.filter((c) => c.reachable).map((c) => c.id);
   const [cluster, setCluster] = useState(() =>
-    clusters.includes(placement.cluster) ? placement.cluster : (clusters[0] ?? ""),
+    placement.cluster
+      ? clusters.includes(placement.cluster)
+        ? placement.cluster
+        : ""
+      : (clusters[0] ?? ""),
   );
   const [namespaceChoice, setNamespace] = useState(placement.namespace);
   const [storageChoice, setStorageClass] = useState<string>();
@@ -30,8 +34,10 @@ export function useMachineSettings(
   // Ignore a previous cluster's fetcher data while the next request is pending.
   const catalog = data?.cluster === cluster ? data : undefined;
   const namespaces = catalog?.namespaces.map((n) => n.name) ?? [];
-  const namespace = namespaces.includes(namespaceChoice)
-    ? namespaceChoice
+  const namespace = namespaceChoice
+    ? namespaces.includes(namespaceChoice)
+      ? namespaceChoice
+      : ""
     : (namespaces[0] ?? "");
   const storageOptions =
     catalog?.storageClasses.map((sc) => ({
@@ -49,11 +55,15 @@ export function useMachineSettings(
     setInstanceType("");
   }
   const issue = !cluster
-    ? "No clusters are reachable. Check cluster access before launching."
+    ? clusters.length
+      ? "Selected region is unavailable. Choose another cluster."
+      : "No clusters are reachable. Check cluster access before launching."
     : !catalog
       ? "Loading cluster settings…"
       : !namespace
-        ? "No VM namespaces are available. Choose another cluster."
+        ? namespaces.length
+          ? "Selected project is unavailable. Choose another namespace."
+          : "No VM namespaces are available. Choose another cluster."
         : undefined;
   return {
     clusters,

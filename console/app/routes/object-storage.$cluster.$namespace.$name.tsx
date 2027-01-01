@@ -50,7 +50,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
   try {
     await deleteObjectBucket(cluster, namespace, name);
-    return redirect("/object-storage");
+    return redirect(objectStorageListPath({ cluster, namespace }));
   } catch (err) {
     return actionFailure("object-storage.delete", err, {
       intent,

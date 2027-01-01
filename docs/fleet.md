@@ -4,7 +4,7 @@ Open **Fleet** in the KMC sidebar or visit `/fleet`. The VM list is at `/vms`.
 The dashboard reads the host clusters in KMC's existing registry. Cluster API
 guests appear in inventory and contribute no extra host capacity.
 
-Use the cluster selector to narrow all views. Select a resource card to
+Use the region selector in the header to narrow all views. Select a resource card to
 change the chart. Hover over a graph or focus it and use the arrow keys to
 see each series value and the sample time in your selected time zone. The
 6-hour, 24-hour and 7-day windows use 5-minute, 15-minute and hourly samples,

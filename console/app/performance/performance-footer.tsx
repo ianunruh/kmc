@@ -1,4 +1,4 @@
-import { Badge, Box, Button, Group, Popover, Stack, Text } from "@mantine/core";
+import { ActionIcon, Badge, Box, Button, Popover, Stack, Text } from "@mantine/core";
 import { IconActivityHeartbeat, IconReload } from "@tabler/icons-react";
 import { useEffect, useSyncExternalStore } from "react";
 import { useLocation, useMatches } from "react-router";
@@ -24,7 +24,7 @@ export function PerformanceFooter() {
 
   const metrics = snapshot?.serverMetrics ?? [];
   return (
-    <Group h="100%" justify="flex-end" px="sm" gap="xs" wrap="nowrap">
+    <>
       <Button
         color="gray"
         leftSection={<IconReload size={15} stroke={1.8} />}
@@ -42,17 +42,21 @@ export function PerformanceFooter() {
         withArrow
       >
         <Popover.Target>
-          <Button
+          <ActionIcon
             aria-label="Show page performance details"
+            title={
+              snapshot
+                ? snapshot.headline +
+                  " in " +
+                  formatPerformanceDuration(snapshot.overallMs)
+                : "Page performance"
+            }
             color="gray"
-            leftSection={<IconActivityHeartbeat size={15} stroke={1.8} />}
-            size="compact-xs"
+            size={30}
             variant="subtle"
           >
-            {snapshot
-              ? `${snapshot.headline} in ${formatPerformanceDuration(snapshot.overallMs)}`
-              : "Measuring performance…"}
-          </Button>
+            <IconActivityHeartbeat size={16} stroke={1.8} />
+          </ActionIcon>
         </Popover.Target>
         <Popover.Dropdown>
           <Stack className="kmc-performance-details" gap="md" tabIndex={0}>
@@ -60,6 +64,11 @@ export function PerformanceFooter() {
               <Text fw={700} size="sm">
                 Page performance
               </Text>
+              {snapshot && (
+                <Text size="xs">
+                  {snapshot.headline} in {formatPerformanceDuration(snapshot.overallMs)}
+                </Text>
+              )}
               <Text c="dimmed" size="xs">
                 {snapshot?.contextLabel ?? "Waiting for the page to settle"}
               </Text>
@@ -95,7 +104,7 @@ export function PerformanceFooter() {
           </Stack>
         </Popover.Dropdown>
       </Popover>
-    </Group>
+    </>
   );
 }
 
