@@ -12,7 +12,7 @@ const regional = new Set([
   "/transit-gateways",
   "/fleet",
 ]);
-const globalPages = new Set(["/", "/me", "/ssh-keys"]);
+const globalPages = new Set(["/", "/dashboard", "/me", "/ssh-keys"]);
 const projectPages = new Set([
   "/vms",
   "/dev-boxes",

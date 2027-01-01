@@ -1,5 +1,6 @@
 import { Alert, Button, Stack } from "@mantine/core";
-import { IconTrash } from "@tabler/icons-react";
+import { IconFolderOpen, IconTrash } from "@tabler/icons-react";
+import { ScopedLink } from "~/shell/scope";
 import { useState } from "react";
 import { Outlet, redirect, useFetcher } from "react-router";
 import type { Route } from "./+types/namespaces.$cluster.$name";
@@ -80,15 +81,25 @@ export default function NamespaceDetailLayout({ loaderData }: Route.ComponentPro
           </ResourceFacts>
         }
         actions={
-          <Button
-            color="red"
-            variant="light"
-            leftSection={<IconTrash size={16} />}
-            disabled={busy || hasVms}
-            onClick={() => setDeleteOpen(true)}
-          >
-            Delete
-          </Button>
+          <>
+            <Button
+              component={ScopedLink}
+              to="/dashboard"
+              variant="default"
+              leftSection={<IconFolderOpen size={16} />}
+            >
+              Open project
+            </Button>
+            <Button
+              color="red"
+              variant="light"
+              leftSection={<IconTrash size={16} />}
+              disabled={busy || hasVms}
+              onClick={() => setDeleteOpen(true)}
+            >
+              Delete
+            </Button>
+          </>
         }
       />
 

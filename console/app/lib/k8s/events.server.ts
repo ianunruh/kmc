@@ -19,7 +19,7 @@ export interface ListResourceEventsOptions {
   limit?: number;
 }
 
-interface KubeEvent {
+export interface KubeEvent {
   type?: string;
   reason?: string;
   message?: string;
@@ -38,6 +38,8 @@ interface KubeEvent {
     uid?: string;
   };
   metadata?: {
+    name?: string;
+    namespace?: string;
     creationTimestamp?: string;
   };
 }
@@ -130,7 +132,7 @@ export async function listMatchingEvents(opts: {
   }
 }
 
-function mapEvent(ev: KubeEvent): ResourceEvent {
+export function mapEvent(ev: KubeEvent): ResourceEvent {
   const sourceParts = [
     ev.source?.component,
     ev.source?.host,
@@ -157,7 +159,7 @@ function mapEvent(ev: KubeEvent): ResourceEvent {
   };
 }
 
-function eventSortTime(ev: ResourceEvent): number {
+export function eventSortTime(ev: ResourceEvent): number {
   const iso = ev.lastTimestamp || ev.firstTimestamp;
   if (!iso) return 0;
   const t = new Date(iso).getTime();

@@ -267,7 +267,7 @@ function Picker({
           to: scopedHref(service.to, scope),
           icon: service.icon,
         },
-        service.to.slice(1).replaceAll("-", " "),
+        service.keywords ?? service.to.slice(1).replaceAll("-", " "),
       );
     }
     for (const action of actions) {

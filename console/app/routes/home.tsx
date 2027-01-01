@@ -1,15 +1,15 @@
 import { ScopedLink as Link } from "~/shell/scope";
-import { Button, Group, Title } from "@mantine/core";
+import { Button, Title } from "@mantine/core";
 import {
   IconActivityHeartbeat,
   IconArrowRight,
   IconArrowUpRight,
-  IconPlus,
 } from "@tabler/icons-react";
 import { redirect, useRouteLoaderData } from "react-router";
+import { LaunchActions } from "~/launch/launch-actions";
 import { HomeNetwork } from "~/fleet/home-network";
 import { pageTitle } from "~/lib/brand";
-import { devBoxCreatePath, devBoxesListPath, vmsListPath } from "~/lib/format";
+import { devBoxesListPath, vmsListPath } from "~/lib/format";
 import type { RootLoaderData } from "~/root";
 import type { Route } from "./+types/home";
 
@@ -45,19 +45,7 @@ export default function Home() {
     <div className="kmc-home">
       <header className="home-heading">
         <Title>Welcome back{greetingName && `, ${greetingName}`}</Title>
-        <Group gap="xs" className="home-create">
-          <Button component={Link} to="/vms/create" leftSection={<IconPlus size={16} />}>
-            Launch VM
-          </Button>
-          <Button
-            component={Link}
-            to={devBoxCreatePath()}
-            variant="default"
-            leftSection={<IconPlus size={16} />}
-          >
-            Create Dev Box
-          </Button>
-        </Group>
+        <LaunchActions />
         {statusUrl && (
           <Button
             component="a"

@@ -1,4 +1,5 @@
 @import "./home.css";
+@import "./projects/dashboard.css";
 @import "./ui/time-series-chart.css";
 @import "./ui/resource-table.css";
 

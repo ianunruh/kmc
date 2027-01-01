@@ -55,6 +55,7 @@ void test("old filtered home bookmarks open the VM list with their query intact"
 
   assert.equal(load(""), null);
   assert.equal(load("?source=bookmark"), null);
+  assert.equal(load("?region=homelab&project=sandbox"), null);
   const query = "?cluster=west&q=a%26b&owner=fox";
   assert.equal(load(query)?.headers.get("Location"), "/vms" + query);
 });

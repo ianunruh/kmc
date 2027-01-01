@@ -60,6 +60,18 @@ void test("scope round trips through navigation, including Home, Fleet, Apps and
   }
   assert.equal(scopedHref("/", scope), "/?region=homelab&project=sandbox");
   assert.equal(
+    scopedHref("/dashboard", scope),
+    "/dashboard?region=homelab&project=sandbox",
+  );
+  assert.equal(
+    switchScope(loc("/dashboard?region=homelab&project=sandbox"), all),
+    "/dashboard?region=*",
+  );
+  assert.equal(
+    switchScope(loc("/?region=homelab"), scope),
+    "/?region=homelab&project=sandbox",
+  );
+  assert.equal(
     scopedHref("/vms/create", scope),
     "/vms/create?cluster=homelab&namespace=sandbox",
   );

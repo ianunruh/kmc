@@ -50,6 +50,7 @@ const RESOURCE_META: Record<
 export type KubeResourceQuota = {
   metadata?: {
     name?: string;
+    namespace?: string;
     labels?: Record<string, string>;
     resourceVersion?: string;
   };
@@ -174,11 +175,13 @@ export function mapResourceQuota(
   };
 }
 
+export const QUOTA_WARNING_PERCENT = 85;
+
 /** Progress bar color from usage percent. */
 export function capacityColor(percent: number | null): string {
   if (percent == null) return "gray";
   if (percent >= 100) return "red";
-  if (percent >= 85) return "orange";
+  if (percent >= QUOTA_WARNING_PERCENT) return "orange";
   if (percent >= 70) return "yellow";
   return "teal";
 }

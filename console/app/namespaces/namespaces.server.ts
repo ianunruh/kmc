@@ -17,7 +17,11 @@ import {
   VM_ALLOWED_LABEL,
   VM_ALLOWED_LABEL_SELECTOR,
 } from "~/lib/k8s/constants";
-import { getClusterClients, getConfiguredContexts } from "~/lib/k8s/clients.server";
+import {
+  getClusterClients,
+  getConfiguredContexts,
+  listClusterIds,
+} from "~/lib/k8s/clients.server";
 import { toResourceYaml } from "~/lib/k8s/yaml.server";
 import { DNS1123_LABEL } from "~/lib/format";
 import { listClusters } from "~/lib/k8s/cluster-health.server";
@@ -122,6 +126,20 @@ export async function listNamespaces(clusterFilter?: ClusterId): Promise<{
   return { items, clusters };
 }
 
+/** Keep the header picker and dashboard directory on the same authorized list. */
+export async function listProjectOptions(cluster?: ClusterId) {
+  if (cluster && !listClusterIds().includes(cluster)) {
+    return { items: [], partial: [cluster] };
+  }
+  const { items, clusters } = await listNamespaces(cluster);
+  return {
+    items: items.map(({ cluster, name }) => ({ cluster, name })),
+    partial: clusters
+      .filter((c) => (!cluster || cluster === c.id) && !c.reachable)
+      .map((c) => c.id),
+  };
+}
+
 async function countVms(cluster: ClusterId, namespace: string): Promise<number> {
   const { custom } = getClusterClients(cluster);
   try {
@@ -137,7 +155,7 @@ async function countVms(cluster: ClusterId, namespace: string): Promise<number> 
   }
 }
 
-function isManagedQuota(rq: KubeResourceQuota): boolean {
+export function isManagedQuota(rq: KubeResourceQuota): boolean {
   const labels = rq.metadata?.labels ?? {};
   return (
     labels[MANAGED_BY_LABEL] === KMC_MANAGED_BY &&

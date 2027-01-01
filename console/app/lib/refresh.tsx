@@ -40,6 +40,7 @@ function defaultInterval(matches: { id: string }[]) {
   if (!page) return null;
   if (
     page === "routes/home" ||
+    page === "routes/dashboard" ||
     page === "routes/fleet" ||
     page === "routes/topology._index"
   )

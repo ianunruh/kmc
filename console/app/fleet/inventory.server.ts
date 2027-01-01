@@ -5,7 +5,13 @@ import {
   type Deployment,
 } from "~/caches/inventory.server";
 import { cachePath } from "~/caches/options";
-import { KMC_ANN_OWNER, CAPI_VERSION, CAPI_VERSION_FALLBACK } from "~/lib/k8s/constants";
+import {
+  KMC_ANN_OWNER,
+  KMC_LABEL_RESOURCE,
+  KMC_RESOURCE_DEVBOX,
+  CAPI_VERSION,
+  CAPI_VERSION_FALLBACK,
+} from "~/lib/k8s/constants";
 import { KMC_API } from "~/lib/k8s/networking-cr.server";
 import { parseQuantity } from "~/namespaces/quantity";
 import { vmPath, type Cluster, type Namespace, type Problem } from "./model";
@@ -43,6 +49,7 @@ type Requests = { requests?: Record<string, string> };
 // Only fields used by the projections. API objects, pod specs and arbitrary annotations
 // never enter the response or the cache.
 export type Resource = {
+  devBox?: boolean;
   cacheState?: ReturnType<typeof cacheStatus>;
   metadata: {
     name: string;
@@ -101,6 +108,9 @@ function compact(
 ): Resource {
   const owner = m.annotations?.[KMC_ANN_OWNER];
   return {
+    devBox:
+      (source === "VMs" && m.labels?.[KMC_LABEL_RESOURCE] === KMC_RESOURCE_DEVBOX) ||
+      undefined,
     cacheState:
       source === "Caches"
         ? cacheStatus(m, t)
@@ -178,29 +188,65 @@ export async function inventoryList(
   read: Read,
   source: Source,
   consume: (rows: Resource[]) => void,
+  scope?: { namespace: string; selector?: string },
 ) {
   let path = paths[source];
+  if (scope) {
+    const split = path.lastIndexOf("/");
+    path =
+      path.slice(0, split) +
+      "/namespaces/" +
+      encodeURIComponent(scope.namespace) +
+      path.slice(split);
+  }
+  return inventoryPages<Resource>(
+    read,
+    path,
+    (items) => {
+      const rows = scope
+        ? items.filter((r) => r.metadata.namespace === scope.namespace)
+        : items;
+      consume(rows.map((item) => compact(item, source)));
+    },
+    {
+      optional: optional.has(source),
+      selector: scope?.selector,
+      fallback:
+        source === "Guests"
+          ? path.replace(CAPI_VERSION, CAPI_VERSION_FALLBACK)
+          : undefined,
+    },
+  );
+}
+
+export async function inventoryPages<T>(
+  read: Read,
+  path: string,
+  consume: (rows: T[]) => void,
+  options: { optional?: boolean; selector?: string; fallback?: string } = {},
+) {
   let token = "";
   do {
     const params = new URLSearchParams({ limit: "250" });
+    if (options.selector) params.set("labelSelector", options.selector);
     if (token) params.set("continue", token);
     let res = await read(path + "?" + params);
-    if (source === "Guests" && res.status === 404 && !token) {
-      path = path.replace(CAPI_VERSION, CAPI_VERSION_FALLBACK);
+    if (options.fallback && res.status === 404 && !token) {
+      path = options.fallback;
       res = await read(path + "?" + params);
     }
     if (!res.ok)
-      return res.status === 404 && !token && optional.has(source)
+      return res.status === 404 && !token && options.optional
         ? "absent"
         : res.status === 403 || res.status === 401
           ? "forbidden"
           : "unavailable";
     const body = (await res.json()) as {
-      items: Resource[];
+      items: T[];
       metadata?: { continue?: string };
     };
     if (!Array.isArray(body.items)) return "unavailable";
-    consume(body.items.map((item) => compact(item, source)));
+    consume(body.items);
     token = body.metadata?.continue ?? "";
   } while (token);
   return "ok";

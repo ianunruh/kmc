@@ -5,6 +5,7 @@ import {
   IconHome,
   IconCpu,
   IconFolder,
+  IconFolderOpen,
   IconKey,
   IconNetwork,
   IconPhoto,
@@ -27,6 +28,7 @@ import { appIcon, type AppShortcut } from "~/apps/shortcuts";
 type NavItem = {
   to: string;
   label: string;
+  keywords?: string;
   beta?: boolean;
   createLabel?: string;
   icon: typeof IconServer;
@@ -46,6 +48,12 @@ export const NAV_SECTIONS: NavSection[] = [
         to: "/",
         label: "Home",
         icon: IconHome,
+      },
+      {
+        to: "/dashboard",
+        label: "Projects",
+        keywords: "project overview project dashboard",
+        icon: IconFolderOpen,
       },
       {
         to: "/apps",

@@ -1,0 +1,310 @@
+.kmc-home.project-home {
+  width: min(100%, 76rem);
+  padding-top: 0;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.project-kicker {
+  font: 600 11px var(--mantine-font-family-monospace);
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--kmc-accent);
+  margin-bottom: 3px;
+}
+
+.project-meta a,
+.project-panel header a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--kmc-accent);
+}
+
+.project-meta a:hover,
+.project-panel header a:hover,
+.project-problem a:hover {
+  text-decoration: underline;
+}
+
+.project-meta {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  color: var(--mantine-color-dimmed);
+  margin: 4px 0 18px;
+  font-size: 13px;
+}
+
+.project-meta > span,
+.project-meta a {
+  margin-left: 10px;
+}
+
+.project-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--mantine-spacing-md);
+  margin-top: var(--mantine-spacing-md);
+}
+
+.project-panel.kmc-panel {
+  padding: 0;
+  border-radius: var(--mantine-radius-lg);
+  overflow-wrap: anywhere;
+}
+
+.project-panel > header,
+.project-limit,
+.project-requests div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.project-panel > header {
+  padding: 9px var(--panel-gutter);
+  min-height: 52px;
+  border-bottom: 1px solid var(--kmc-border);
+  background: linear-gradient(
+    110deg,
+    var(--kmc-map-header-start),
+    var(--kmc-map-header-end)
+  );
+  border-radius: var(--mantine-radius-lg) var(--mantine-radius-lg) 0 0;
+  flex-wrap: wrap;
+}
+
+.project-panel h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+
+.project-panel h2 svg {
+  width: 19px;
+  height: 19px;
+  color: var(--kmc-accent);
+}
+
+.project-panel footer {
+  border-top: 1px solid var(--kmc-border);
+  padding: 10px var(--panel-gutter);
+  font-size: 12px;
+  color: var(--mantine-color-dimmed);
+  margin-top: auto;
+}
+
+.project-resources {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 6px;
+  column-gap: 8px;
+  flex: 1;
+}
+
+.project-resources a {
+  display: flex;
+  align-items: center;
+  min-height: 39px;
+  gap: 9px;
+  padding: 6px 11px;
+  border-radius: var(--mantine-radius-md);
+  font-weight: 500;
+  color: var(--kmc-secondary);
+}
+.project-resources a:hover {
+  background: var(--kmc-accent-soft);
+  color: var(--kmc-accent);
+}
+.project-resources svg {
+  color: var(--mantine-color-dimmed);
+  flex-shrink: 0;
+}
+.project-resources strong {
+  margin-left: auto;
+  color: var(--mantine-color-bright);
+  font: 600 15px var(--mantine-font-family-monospace);
+}
+
+.project-panel:has(.project-resources),
+.project-panel:has(.project-limits, .project-requests) {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+}
+.project-panel select {
+  max-width: 50%;
+  background: var(--kmc-panel);
+  border: 1px solid var(--kmc-control-border);
+  border-radius: var(--mantine-radius-sm);
+  padding: 4px 8px;
+  color: inherit;
+}
+.project-limits,
+.project-requests {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  flex: 1;
+  gap: 12px;
+  margin: 0;
+  padding: 12px var(--panel-gutter);
+  max-height: 23rem;
+  overflow: auto;
+}
+.project-limits > div {
+  flex-shrink: 0;
+}
+.project-limit {
+  line-height: 1.25;
+  margin-bottom: 5px;
+}
+.project-limit > span:first-child {
+  font-weight: 550;
+  margin-right: auto;
+}
+.project-limit > span:last-child {
+  min-width: 3em;
+  text-align: right;
+}
+.project-requests dd {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.project-healthy,
+.project-problem,
+.project-event summary {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 13px var(--panel-gutter);
+}
+.project-healthy {
+  padding-block: var(--panel-gutter);
+}
+.project-event summary > svg:first-child {
+  color: var(--kmc-success);
+}
+.project-panel svg {
+  flex-shrink: 0;
+}
+.project-problem svg,
+.project-event summary > svg {
+  margin-top: 2px;
+}
+.project-problem a {
+  color: var(--kmc-accent);
+}
+.project-warning,
+.project-event summary svg.project-warning {
+  color: var(--mantine-color-orange-text);
+}
+.project-panel p,
+.project-event time,
+.project-event small,
+.project-muted {
+  color: var(--mantine-color-dimmed);
+  font-size: 13px;
+  margin: 0;
+}
+.project-event + .project-event,
+.project-problem + .project-problem {
+  border-top: 1px solid var(--kmc-border);
+}
+.project-event summary {
+  list-style: none;
+  cursor: pointer;
+  padding-block: 10px;
+}
+.project-event summary::-webkit-details-marker {
+  display: none;
+}
+.project-event summary:hover {
+  background: var(--kmc-subtle);
+}
+.project-event summary > div {
+  flex: 1;
+}
+.project-event summary > svg:last-child {
+  align-self: center;
+}
+.project-event[open] summary > svg:last-child {
+  transform: rotate(90deg);
+}
+.project-event > p {
+  padding: 0 var(--panel-gutter) 12px calc(var(--panel-gutter) + 27px);
+  color: var(--kmc-secondary);
+}
+.project-panel .project-empty {
+  padding: var(--panel-gutter);
+}
+
+@container home (max-width: 52rem) {
+  .project-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container home (max-width: 27rem) {
+  .project-resources {
+    column-gap: 8px;
+  }
+  .project-resources a {
+    font-size: 13px;
+    gap: 5px;
+    padding-inline: 6px;
+  }
+  .project-resources svg {
+    display: none;
+  }
+  .project-meta a {
+    margin-left: 0;
+  }
+}
+
+.kmc-home.project-directory {
+  width: min(100%, 46rem);
+  padding-top: clamp(0rem, 25vh - 11rem, 5rem);
+}
+.project-directory > p {
+  margin: 4px 0 18px;
+  color: var(--mantine-color-dimmed);
+}
+.project-directory .project-panel {
+  padding: var(--panel-gutter);
+  margin-top: 14px;
+}
+.project-directory .mantine-TextInput-root {
+  margin-bottom: 12px;
+}
+.project-directory .project-panel a {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, auto) auto;
+  gap: 12px;
+  padding: 12px 8px;
+  color: var(--kmc-secondary);
+  border-radius: var(--mantine-radius-md);
+}
+.project-directory .project-panel a:hover {
+  color: var(--kmc-accent);
+  background: var(--kmc-accent-soft);
+}
+.project-directory a span {
+  color: var(--mantine-color-dimmed);
+  font: 500 12px var(--mantine-font-family-monospace);
+}
+.project-directory a svg:first-child {
+  color: var(--kmc-accent);
+}
