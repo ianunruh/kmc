@@ -45,7 +45,7 @@
   background: var(--kmc-panel);
   border: 1px solid var(--kmc-border);
   border-radius: var(--mantine-radius-lg);
-  box-shadow: var(--kmc-panel-shadow, 0 2px 0 #10141306);
+  box-shadow: var(--kmc-panel-shadow);
 }
 
 .app-card:is(:hover, :focus-visible) {

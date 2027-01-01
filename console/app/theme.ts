@@ -102,35 +102,71 @@ export const consoleVariables: CSSVariablesResolver = ({ colors }) => {
     "--mantine-color-disabled-color": "var(--mantine-color-dimmed)",
     "--mantine-color-default-border": "var(--kmc-control-border)",
   };
+  // Pair light and dark colors here. Component CSS owns geometry and gradient stops.
+  const surfaces = {
+    "--kmc-bg": ["#f0f0fb", dark[9]],
+    "--kmc-bg-glow": ["#ded7ff", "#201d34"],
+    "--kmc-bg-sky": ["#dfeefa", "#172334"],
+    "--kmc-bg-start": ["#f4f4ff", "#151621"],
+    "--kmc-bg-middle": ["#eeeefb", dark[9]],
+    "--kmc-bg-end": ["#e4e4f8", "#161624"],
+    "--kmc-chrome": ["#fcfbff", dark[8]],
+    "--kmc-chrome-border": ["#cbc8e4", "var(--kmc-border)"],
+    "--kmc-sidebar-start": ["#eeebff", "#201f30"],
+    "--kmc-sidebar-middle": ["#e8e6fa", dark[8]],
+    "--kmc-sidebar-end": ["#dfdef3", "#171722"],
+    "--kmc-subtle": ["#eeecfa", dark[6]],
+    "--kmc-border": ["#d4d1e8", "#383946"],
+    "--kmc-secondary": ["#423c61", dark[1]],
+    "--kmc-control-border": ["#7e7896", dark[3]],
+
+    "--kmc-header-shadow": ["0 2px 8px #2b16670a", "none"],
+    "--kmc-panel-shadow": [
+      "inset 0 1px 0 #fff, 0 2px 3px #2b166710, 0 8px 20px -7px #39237720",
+      "none",
+    ],
+    "--kmc-nav-active-bg": ["var(--kmc-panel)", "var(--kmc-accent-soft)"],
+    "--kmc-nav-active-shadow": [
+      "inset 3px 0 #7150e5, 0 0 0 1px #d7cff4, 0 2px 4px #31266c13",
+      "inset 3px 0 var(--kmc-signal)",
+    ],
+    "--kmc-control-highlight": ["#ffffff20", "#ffffff17"],
+    "--kmc-control-shade": ["#0e042610", "#0e04260a"],
+    "--kmc-button-shadow": [
+      "inset 0 1px 0 #ffffff45, inset 0 -1px 0 #00000030, 0 2px 4px #3c1b9d26",
+      "inset 0 1px 0 #ffffff30, inset 0 -1px 0 #00000024",
+    ],
+    "--kmc-segment-shadow": ["var(--kmc-button-shadow)", "none"],
+
+    "--kmc-shortcut-dot": ["#c9c0ea", "var(--kmc-border)"],
+    "--kmc-shortcut-violet": ["#ede7ff", "#b39dff1a"],
+    "--kmc-shortcut-mint": ["#e2f8f3", "#49cdb619"],
+    "--kmc-shortcut-peach": ["#fff0df", "#ffab7517"],
+    "--kmc-shortcut-filter": ["drop-shadow(0 5px 3px #28136014)", "none"],
+    "--kmc-map-header-start": ["#eeeaff", "#29263d"],
+    "--kmc-map-header-end": ["#faf9ff", "#1e1f29"],
+    "--kmc-map-dot": ["#c6c4e4", "#b39dff33"],
+    "--kmc-map-land": ["#dfdef9", "var(--kmc-subtle)"],
+    "--kmc-map-outline": ["#9d96c9", dark[3]],
+  } satisfies Record<string, [light: string, dark: string]>;
+
   const light: Record<string, string> = {
     ...common,
-    "--kmc-bg": "#f0f0fb",
-    "--kmc-bg-glow": "#ded7ff",
-    "--kmc-chrome": "#fcfbff",
-    "--kmc-chrome-border": "#cbc8e4",
-    "--kmc-sidebar-end": "#dfdef3",
-    "--kmc-subtle": "#eeecfa",
-    "--kmc-border": "#d4d1e8",
-    "--kmc-secondary": "#423c61",
-    "--kmc-control-border": "#7e7896",
     "--mantine-color-text": "#222039",
     "--mantine-color-bright": "#1d153b",
     "--mantine-color-dimmed": "#605c7b",
     "--mantine-color-accent-filled": "#623bd5",
     "--mantine-color-gray-1": "var(--kmc-subtle)",
     "--mantine-color-gray-7": "var(--kmc-secondary)",
-    "--mantine-radius-lg": "0.75rem",
   };
   const night: Record<string, string> = {
     ...common,
-    "--kmc-bg": dark[9],
-    "--kmc-chrome": dark[8],
-    "--kmc-subtle": dark[6],
-    "--kmc-border": "#383946",
-    "--kmc-secondary": dark[1],
-    "--kmc-control-border": dark[3],
     "--mantine-color-accent-filled-hover": accent[3],
   };
+  for (const [key, [dayValue, nightValue]] of Object.entries(surfaces)) {
+    light[key] = dayValue;
+    night[key] = nightValue;
+  }
 
   // A vivid fill needs a separate, higher-contrast ink on pale surfaces.
   for (const [name, shades] of Object.entries(colors)) {

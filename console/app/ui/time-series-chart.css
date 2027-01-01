@@ -20,7 +20,7 @@
   border: 1px solid var(--line);
   border-radius: var(--mantine-radius-lg);
   background: var(--paper);
-  box-shadow: var(--kmc-panel-shadow, none);
+  box-shadow: var(--kmc-panel-shadow);
   overflow: clip;
   font-size: 13px;
   font-variant-numeric: tabular-nums;

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { globSync, readFileSync } from "node:fs";
 import test from "node:test";
 import {
   DEFAULT_THEME,
@@ -7,11 +8,47 @@ import {
   mergeMantineTheme,
   toRgba,
 } from "@mantine/core";
+import { parse } from "postcss";
 import { consoleVariables, theme } from "~/theme";
 
 const resolved = mergeMantineTheme(DEFAULT_THEME, theme);
 const defaults = defaultCssVariablesResolver(resolved);
 const overrides = consoleVariables(resolved);
+
+function variablesFor(mode: "light" | "dark"): Record<string, string> {
+  return {
+    ...defaults.variables,
+    ...overrides.variables,
+    ...defaults[mode],
+    ...overrides[mode],
+  };
+}
+
+// Check both Mantine tokens (e.g. --mantine-radius-lg) and component CSS
+// (e.g. --sc-radius), since either can change a control's shape on toggle.
+void test("light and dark share component geometry and typography", () => {
+  const geometry =
+    /(?:^|-)(?:radius|spacing|gap|padding|margin|size|width|height|font|line-height|letter-spacing)(?:-|$)/;
+  const differences: string[] = [];
+  const light = variablesFor("light");
+  const dark = variablesFor("dark");
+  for (const key of Object.keys({ ...light, ...dark })) {
+    if (geometry.test(key) && light[key] !== dark[key]) differences.push(key);
+  }
+  for (const file of globSync("app/**/*.css")) {
+    const css = parse(readFileSync(file, "utf8"), { from: file });
+    css.walkRules(/data-mantine-color-scheme/, (rule) => {
+      rule.walkDecls(geometry, ({ prop }) => {
+        differences.push(`${file} ${rule.selector} ${prop}`);
+      });
+    });
+  }
+  assert.deepEqual(
+    differences,
+    [],
+    "Keep layout and typography shared across color schemes",
+  );
+});
 
 // Mantine's light variants are translucent on top of the surrounding panel.
 function over(tint: string, surface: string) {
@@ -23,12 +60,7 @@ function over(tint: string, surface: string) {
 
 for (const mode of ["light", "dark"] as const) {
   void test(`${mode} theme keeps text, tinted labels and controls legible`, () => {
-    const variables: Record<string, string> = {
-      ...defaults.variables,
-      ...overrides.variables,
-      ...defaults[mode],
-      ...overrides[mode],
-    };
+    const variables = variablesFor(mode);
     function color(value: string): string {
       return value.startsWith("var(") ? color(variables[value.slice(4, -1)]) : value;
     }
@@ -44,8 +76,19 @@ for (const mode of ["light", "dark"] as const) {
       color: resolved.primaryColor,
       variant: "filled",
     });
-    check(primary.color, primary.background);
-    check(primary.color, primary.hover);
+    for (const fill of [primary.background, primary.hover]) {
+      check(primary.color, fill);
+      check(primary.color, over(variables["--kmc-control-highlight"], color(fill)));
+      check(primary.color, over(variables["--kmc-control-shade"], color(fill)));
+    }
+    for (const tone of ["violet", "mint", "peach"]) {
+      const tint = over(
+        variables[`--kmc-shortcut-${tone}`],
+        color("var(--mantine-color-body)"),
+      );
+      check("var(--mantine-color-text)", tint);
+      check("var(--mantine-color-accent-text)", tint);
+    }
     check("var(--mantine-color-disabled-color)", "var(--mantine-color-disabled)");
 
     for (const surface of [
@@ -53,7 +96,16 @@ for (const mode of ["light", "dark"] as const) {
       "--kmc-chrome",
       "--mantine-color-body",
       "--kmc-subtle",
-      ...(mode === "light" ? ["--kmc-bg-glow", "--kmc-sidebar-end"] : []),
+      "--kmc-bg-glow",
+      "--kmc-bg-sky",
+      "--kmc-bg-start",
+      "--kmc-bg-middle",
+      "--kmc-bg-end",
+      "--kmc-sidebar-start",
+      "--kmc-sidebar-middle",
+      "--kmc-sidebar-end",
+      "--kmc-map-header-start",
+      "--kmc-map-header-end",
     ]) {
       const background = color(variables[surface]);
       check("var(--mantine-color-bright)", background);

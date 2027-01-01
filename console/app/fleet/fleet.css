@@ -178,7 +178,7 @@
   border: 1px solid var(--line);
   border-radius: var(--mantine-radius-lg);
   background: var(--paper);
-  box-shadow: var(--kmc-panel-shadow, none);
+  box-shadow: var(--kmc-panel-shadow);
   overflow: clip;
 }
 .fleet .fl-pad {

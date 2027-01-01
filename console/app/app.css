@@ -9,12 +9,12 @@
   --kmc-accent-soft: var(--mantine-color-accent-light);
   --kmc-success: var(--mantine-color-teal-text);
   --kmc-signal: var(--mantine-primary-color-filled);
+  --kmc-control-gradient: linear-gradient(
+    var(--kmc-control-highlight),
+    var(--kmc-control-shade)
+  );
   --kmc-compact-font-size: 0.8125rem;
   --kmc-title-size: clamp(1.4rem, 2.15vw, 1.75rem);
-}
-
-:root[data-mantine-color-scheme="light"] {
-  --kmc-panel-shadow: inset 0 1px 0 #fff, 0 2px 3px #2b166710, 0 8px 20px -7px #39237720;
 }
 
 html,
@@ -24,12 +24,17 @@ body {
   background: var(--kmc-bg);
 }
 
-[data-mantine-color-scheme="light"] body {
+body {
   min-height: 100dvh;
   background-image:
-    radial-gradient(90% 78% at 103% 4%, #dfeefa, transparent 68%),
+    radial-gradient(90% 78% at 103% 4%, var(--kmc-bg-sky), transparent 68%),
     radial-gradient(68% 80% at 35% -10%, var(--kmc-bg-glow), transparent 86%),
-    linear-gradient(162deg, #f4f4ff 10%, #eeeefb 77%, #e4e4f8);
+    linear-gradient(
+      162deg,
+      var(--kmc-bg-start) 10%,
+      var(--kmc-bg-middle) 77%,
+      var(--kmc-bg-end)
+    );
   background-attachment: fixed;
 }
 
@@ -70,25 +75,19 @@ kbd,
   letter-spacing: -0.01em;
 }
 
-.mantine-Button-root:is(:not([data-variant]), [data-variant="filled"]):not(:disabled) {
-  box-shadow:
-    inset 0 1px 0 #ffffff30,
-    inset 0 -1px 0 #00000024;
-}
-
 /* A translucent highlight keeps each button's own fill and hover color. */
-[data-mantine-color-scheme="light"]
-  .mantine-Button-root:is(:not([data-variant]), [data-variant="filled"]):not(
+.mantine-Button-root:is(:not([data-variant]), [data-variant="filled"]):not(
     :disabled,
     [data-disabled]
-  ),
-[data-mantine-color-scheme="light"] .mantine-SegmentedControl-indicator,
-[data-mantine-color-scheme="light"] .mantine-SegmentedControl-label[data-active]::before {
-  background-image: linear-gradient(#ffffff20, #0e042610);
-  box-shadow:
-    inset 0 1px 0 #ffffff45,
-    inset 0 -1px 0 #00000030,
-    0 2px 4px #3c1b9d26;
+  ) {
+  background-image: var(--kmc-control-gradient);
+  box-shadow: var(--kmc-button-shadow);
+}
+
+.mantine-SegmentedControl-indicator,
+.mantine-SegmentedControl-label[data-active]::before {
+  background-image: var(--kmc-control-gradient);
+  box-shadow: var(--kmc-segment-shadow);
 }
 
 .mantine-Badge-root {
@@ -141,10 +140,6 @@ kbd,
 
 .mantine-SegmentedControl-root {
   --sc-color: var(--kmc-signal);
-}
-
-[data-mantine-color-scheme="light"] .mantine-SegmentedControl-root {
-  --sc-radius: 0.5rem;
 }
 
 .mantine-SegmentedControl-root:has(input:focus-visible) {
@@ -235,7 +230,7 @@ kbd,
   padding: var(--panel-gutter);
   background: var(--kmc-panel);
   border: 1px solid var(--kmc-border);
-  box-shadow: var(--kmc-panel-shadow, 0 2px 0 #10141306);
+  box-shadow: var(--kmc-panel-shadow);
 }
 
 .kmc-section-title {
