@@ -61,9 +61,15 @@ export function vmNetworkAddresses(vm: VmAddresses) {
   return { networks, unassigned: [...allocations.keys()] };
 }
 
-export function vmConnectionAddresses(vm: VmAddresses, tailscale?: string) {
+type ConnectionAddress = { address: string; label: string; pod?: boolean };
+
+export function vmConnectionAddresses(
+  vm: VmAddresses,
+  tailscale?: string,
+  hasConfiguredDns = false,
+): ConnectionAddress[] {
   const { networks, unassigned } = vmNetworkAddresses(vm);
-  const endpoints: { address: string; label: string }[] = [];
+  const endpoints: ConnectionAddress[] = [];
   function add(address: string | undefined, label: string) {
     if (!address || address === tailscale || endpoints.some((e) => e.address === address))
       return;
@@ -77,7 +83,14 @@ export function vmConnectionAddresses(vm: VmAddresses, tailscale?: string) {
     add(live ?? net.allocatedIpv4, `${label} · ${live ? "IPv4" : "Allocated IPv4"}`);
   }
   for (const ip of unassigned) add(ip, "Allocated IPv4");
-  const podIp = firstIpv4(networks.find((net) => net.pod)?.ipAddresses);
-  add(podIp ?? vm.ipv4Address, multus.length && podIp ? "Pod IPv4" : "VM IPv4");
+  // The VMI's first IP can also be the launcher pod. Only fall back to it
+  // when no guest, allocated, Tailscale or configured DNS endpoint is available.
+  if (endpoints.length || tailscale || hasConfiguredDns) return endpoints;
+  const pod = networks.find((net) => net.pod);
+  const address = firstIpv4(pod?.ipAddresses) ?? vm.ipv4Address;
+  if (address && (pod || !networks.length)) {
+    return [{ address, label: "Pod IPv4", pod: true }];
+  }
+  add(address, "VM IPv4");
   return endpoints;
 }

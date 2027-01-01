@@ -15,6 +15,7 @@ import { useVmDetail } from "~/vms/vm-detail-shared";
 import { vmActivitySeconds } from "~/vms/conditions";
 import { useActivityRefresh } from "~/lib/refresh";
 import { VmOverview } from "~/vms/vm-overview";
+import "~/vms/vm-overview.css";
 import { loadDetailVm } from "~/vms/vms.server";
 import { DEVBOX_TEMPLATES, type DevBoxTemplateId } from "~/devboxes/options";
 

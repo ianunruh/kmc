@@ -186,6 +186,11 @@ the hostname directly or use **Manage DNS** to edit it. When the status
 changes from **Publishing** to **Configured**, you can also copy the SSH
 command. DNS caches may still need time to update.
 
+Connection Details shows the pod IPv4 address only when the VM has no
+guest or allocated IPv4 address, Tailscale endpoint, or configured DNS name.
+For a pod-only VM, use **Open SSH terminal** to connect through the console.
+**Networking** lists the individual interfaces and their addresses.
+
 Each binding reserves one hostname across the cluster. Its immutable VM
 reference includes the namespace, name and UID. The target is an `IPAddress`
 or `FloatingIP` object in that namespace. KMC checks ownership and allocation

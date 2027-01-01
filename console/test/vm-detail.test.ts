@@ -3,16 +3,20 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
+import { MantineProvider } from "@mantine/core";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { createMemoryRouter, RouterProvider } from "react-router";
 import { firstIpv4 } from "~/lib/ipam/cidr";
 import { IPAM_ANNOTATION_POOL } from "~/lib/ipam/constants";
 import { getVmMetrics } from "~/lib/prometheus/vm-metrics.server";
+import type { VmDetail } from "~/lib/types";
 import { TimeZoneProvider } from "~/lib/time-zone";
 import { MetricsChart, metricLines, metricPeak } from "~/ui/metrics-chart";
 import { chartTimeTicks } from "~/ui/time-series-chart";
 import { vmConnectionAddresses, vmNetworkAddresses } from "~/vms/vm-addresses";
-import { vmNetworkPlanes } from "~/vms/vm-detail-shared";
+import { VM_DETAIL_ROUTE_ID, vmNetworkPlanes } from "~/vms/vm-detail-shared";
+import { VmOverview } from "~/vms/vm-overview";
 
 const vm = { cluster: "demo", namespace: "dev", name: "atlas" };
 
@@ -32,8 +36,8 @@ void test("a live pod IP does not hide the allocation on an unlabeled Multus bri
   assert.deepEqual(unassigned, []);
   assert.deepEqual(vmConnectionAddresses(dualHome), [
     { address: "192.0.2.3", label: "bridge-external · Allocated IPv4" },
-    { address: "10.0.0.8", label: "Pod IPv4" },
   ]);
+  assert.deepEqual(networks[0].ipAddresses, podNic.ipAddresses);
 });
 
 void test("live Multus IPv4 supersedes the allocation and a Tailscale address appears once", () => {
@@ -45,8 +49,9 @@ void test("live Multus IPv4 supersedes the allocation and a Tailscale address ap
   assert.deepEqual(vmConnectionAddresses(guest, "10.0.0.8"), [
     { address: "192.0.2.3", label: "bridge-external · IPv4" },
   ]);
-  assert.deepEqual(vmConnectionAddresses(guest, "192.0.2.3"), [
-    { address: "10.0.0.8", label: "Pod IPv4" },
+  assert.deepEqual(vmConnectionAddresses(guest, "192.0.2.3"), []);
+  assert.deepEqual(vmConnectionAddresses(guest), [
+    { address: "192.0.2.3", label: "bridge-external · IPv4" },
   ]);
 });
 
@@ -99,7 +104,7 @@ void test("a live match identifies the remaining allocation on unlabeled network
   );
 });
 
-void test("stopped Multus and implicit pod-only VMs keep their IPv4 endpoints", () => {
+void test("stopped Multus VMs keep their allocated IPv4 endpoint", () => {
   assert.deepEqual(
     vmConnectionAddresses({
       ...dualHome,
@@ -108,10 +113,108 @@ void test("stopped Multus and implicit pod-only VMs keep their IPv4 endpoints", 
     }),
     [{ address: "192.0.2.3", label: "bridge-external · Allocated IPv4" }],
   );
-  assert.deepEqual(
-    vmConnectionAddresses({ networks: [], annotations: {}, ipv4Address: "10.0.0.8" }),
-    [{ address: "10.0.0.8", label: "VM IPv4" }],
+});
+
+void test("pod addresses are a fallback, including for implicit pod networks", () => {
+  for (const networks of [[], [podNic], [podNic, externalNic]]) {
+    const guest = { networks, annotations: {}, ipv4Address: "10.0.0.8" };
+    assert.deepEqual(vmConnectionAddresses(guest), [
+      { address: "10.0.0.8", label: "Pod IPv4", pod: true },
+    ]);
+    assert.deepEqual(vmConnectionAddresses(guest, "100.64.0.12"), []);
+    assert.deepEqual(vmConnectionAddresses(guest, undefined, true), []);
+    assert.deepEqual(
+      vmConnectionAddresses({ ...guest, allocatedIpv4: "192.0.2.3/27" }).map(
+        (e) => e.address,
+      ),
+      ["192.0.2.3"],
+    );
+  }
+});
+
+function renderOverview(guest: Partial<VmDetail>) {
+  const router = createMemoryRouter(
+    [
+      {
+        id: VM_DETAIL_ROUTE_ID,
+        path: "/",
+        element: createElement(VmOverview, {
+          user: "ubuntu",
+          bindings: [],
+          alias: "atlas",
+          workspace: "/home/ubuntu",
+          devBox: false,
+          personal: false,
+          browserIde: false,
+        }),
+      },
+    ],
+    {
+      hydrationData: {
+        loaderData: {
+          [VM_DETAIL_ROUTE_ID]: {
+            vm: {
+              ...vm,
+              status: "Running",
+              volumes: [],
+              networks: [],
+              annotations: {},
+              ...guest,
+            },
+            prometheusConfigured: false,
+          },
+        },
+      },
+    },
   );
+  return renderToStaticMarkup(
+    createElement(MantineProvider, null, createElement(RouterProvider, { router })),
+  );
+}
+
+void test("overview keeps configuration and guest SSH visible without metrics", () => {
+  const html = renderOverview({
+    ...dualHome,
+    cpu: "4c",
+    memory: "8192Mi",
+    volumes: [
+      { name: "data", kind: "DataVolume", size: "20Gi" },
+      { name: "root", kind: "DataVolume", isRoot: true, size: "80Gi" },
+    ],
+    nodeName: "worker-1",
+    guestAgent: { connected: true, osPrettyName: "Ubuntu 24.04 LTS" },
+  });
+  assert.match(html, /4 vCPUs · 8 GiB/);
+  assert.match(html, /80 GiB/);
+  assert.match(html, /Ubuntu 24.04 LTS/);
+  assert.match(html, /worker-1/);
+  assert.match(html, /ssh ubuntu@<wbr\s*\/?>192\.0\.2\.3/);
+  assert.doesNotMatch(html, /Pod IPv4|10\.0\.0\.8/);
+});
+
+void test("a pod-only connection offers browser SSH instead of a direct SSH command", () => {
+  const html = renderOverview({ networks: [podNic] });
+  assert.match(html, /Pod IPv4/);
+  assert.match(html, /10\.0\.0\.8/);
+  assert.match(html, /href="\/vms\/demo\/dev\/atlas\/terminal"/);
+  assert.doesNotMatch(html, /ssh ubuntu@|Copy SSH command|Machine configuration/);
+});
+
+void test("inactive VMs show power guidance and available configuration", () => {
+  const stopped = renderOverview({
+    status: "Stopped",
+    instanceType: "standard-2",
+    architecture: "amd64",
+    runStrategy: "Manual",
+  });
+  assert.match(stopped, /standard-2/);
+  assert.match(stopped, /amd64/);
+  assert.match(stopped, /Manual/);
+  assert.match(stopped, /Power → Start/);
+  assert.doesNotMatch(stopped, /Guest OS|Boot disk|No address reported/);
+  const paused = renderOverview({ status: "Paused", networks: [podNic] });
+  assert.match(paused, /Power → Unpause/);
+  assert.doesNotMatch(paused, /Open SSH terminal/);
 });
 
 void test("VM exposure follows the managed VPC and pod attachments independently", () => {

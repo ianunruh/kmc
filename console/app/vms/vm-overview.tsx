@@ -3,21 +3,66 @@ import {
   IconArrowUpRight,
   IconBrandVscode,
   IconCode,
+  IconCpu,
+  IconDatabase,
+  IconDeviceDesktop,
   IconExternalLink,
+  IconServer,
   IconTerminal2,
 } from "@tabler/icons-react";
 import { useId, type ReactNode } from "react";
 import { Link } from "react-router";
 import { sshConfig } from "~/devboxes/codex";
-import { vmTabPath } from "~/lib/format";
+import { canOpenConsole, vmTabPath, vmTerminalPath } from "~/lib/format";
 import type { SeriesPoint, VmMetricsSnapshot } from "~/lib/prometheus/types";
+import { formatQuotaQuantity } from "~/namespaces/quantity";
 import { CopyableBlock, CopyableValue, CopyButton, DetailSection } from "~/ui";
 import { StatusBadge } from "~/ui/status-badge";
 import type { VmDnsBinding } from "./dns.server";
 import { vmConnectionAddresses } from "./vm-addresses";
+import { recoveryActive } from "./recovery";
 import { useVmDetail } from "./vm-detail-shared";
 import { usageLabels, useVmMetrics } from "./vm-metrics";
-import "./vm-overview.css";
+
+function capacity(value: string | undefined) {
+  return formatQuotaQuantity(value, "storage", "").replace(/([KMGTPE]i)$/, " $1B");
+}
+
+function MachineSummary() {
+  const { vm } = useVmDetail();
+  const cpu = vm.cpu?.replace(/^(\d+)c$/, (_, n) => `${n} vCPU${n === "1" ? "" : "s"}`);
+  const size = [cpu, capacity(vm.memory)].filter(Boolean).join(" · ");
+  const disk = vm.volumes.find((v) => v.isRoot)?.size ?? vm.disk;
+  const os = vm.guestAgent?.osPrettyName || vm.guestAgent?.osName;
+  const facts = [
+    { icon: IconCpu, label: "Compute", value: size || vm.instanceType },
+    { icon: IconDatabase, label: "Boot disk", value: capacity(disk) },
+    {
+      icon: IconDeviceDesktop,
+      label: os ? "Guest OS" : "Architecture",
+      value: os || vm.architecture,
+    },
+    {
+      icon: IconServer,
+      label: vm.nodeName ? "Node" : "Run strategy",
+      value: vm.nodeName || vm.runStrategy,
+    },
+  ].filter((fact) => fact.value);
+  if (!facts.length) return null;
+  return (
+    <dl className="kmc-panel vm-summary" aria-label="Machine configuration">
+      {facts.map(({ icon: Icon, label, value }) => (
+        <div key={label}>
+          <dt>
+            <Icon size={16} aria-hidden />
+            {label}
+          </dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 function Sparkline({ points, data }: { points: SeriesPoint[]; data: VmMetricsSnapshot }) {
   const gradient = useId();
@@ -80,7 +125,12 @@ function Usage({ data }: { data: VmMetricsSnapshot }) {
         const value = readings[key];
         if (!value) return null;
         const series = data.charts[key][0];
-        const label = key === "cpu" ? "CPU" : "Memory";
+        const label =
+          key === "cpu"
+            ? "CPU usage"
+            : series?.id === "resident"
+              ? "Resident memory"
+              : "Memory usage";
         return (
           <Link
             key={key}
@@ -88,7 +138,7 @@ function Usage({ data }: { data: VmMetricsSnapshot }) {
             data-series={key}
             to={vmTabPath(vm, "metrics")}
             aria-label={`${label} ${value}. View metrics`}
-            title={`${series?.id === "resident" ? "Resident memory" : label} · Last hour · View metrics`}
+            title={`${label} · Last hour · View metrics`}
           >
             <div>
               <Text size="sm" c="dimmed" fw={500}>
@@ -110,12 +160,15 @@ function Endpoint({
   address,
   user,
   dns,
+  pod,
 }: {
   label: string;
   address: string;
   user: string;
   dns?: VmDnsBinding;
+  pod?: boolean;
 }) {
+  const { vm } = useVmDetail();
   const sshPrefix = `ssh ${user}@`;
   return (
     <div className="vm-endpoint">
@@ -137,7 +190,24 @@ function Endpoint({
           label={dns ? `Copy hostname ${address}` : `Copy ${label} address`}
         />
       </Group>
-      {dns && !dns.configured ? (
+      {pod ? (
+        <Group gap="xs">
+          <Text size="sm" c="dimmed">
+            Internal to the cluster
+          </Text>
+          {canOpenConsole(vm) && vm.status !== "Paused" && (
+            <Button
+              component={Link}
+              to={vmTerminalPath(vm)}
+              size="compact-sm"
+              variant="light"
+              leftSection={<IconTerminal2 size={15} />}
+            >
+              Open SSH terminal
+            </Button>
+          )}
+        </Group>
+      ) : dns && !dns.configured ? (
         <Group>
           <StatusBadge status={dns.status} />
         </Group>
@@ -185,7 +255,12 @@ function ConnectionDetails({
   tailscaleSetup,
 }: ConnectionProps) {
   const { vm } = useVmDetail();
-  const endpoints = vmConnectionAddresses(vm, address);
+  const stopped = vm.status === "Stopped";
+  const endpoints = vmConnectionAddresses(
+    vm,
+    address,
+    bindings.some((b) => b.configured),
+  );
   const config = !devBox && address && sshConfig(alias, address, user);
   const remote = `vscode-remote/ssh-remote+${user}@${address}${workspace.startsWith("/") ? workspace : "/" + workspace}`;
   return (
@@ -206,6 +281,18 @@ function ConnectionDetails({
       }
     >
       <Stack gap="sm">
+        {stopped && (
+          <Text size="sm" c="dimmed">
+            {recoveryActive(vm.annotations)
+              ? "SSH is unavailable during offline recovery."
+              : "Use Power → Start to connect."}
+          </Text>
+        )}
+        {vm.status === "Paused" && (
+          <Text size="sm" c="dimmed">
+            Use Power → Unpause to resume SSH access.
+          </Text>
+        )}
         <div className="vm-endpoints">
           {address && (
             <Endpoint
@@ -231,7 +318,8 @@ function ConnectionDetails({
             <Endpoint key={endpoint.address} {...endpoint} user={user} />
           ))}
         </div>
-        {!bindings.length &&
+        {!stopped &&
+          !bindings.length &&
           !endpoints.length &&
           !address &&
           !tailscaleSetup &&
@@ -241,7 +329,7 @@ function ConnectionDetails({
             </Text>
           )}
         {tailscaleSetup}
-        {devBox && !personal && !address && (
+        {!stopped && devBox && !personal && !address && (
           <Text size="sm" c="dimmed">
             Waiting for a KCloud Tailscale SSH address.
           </Text>
@@ -313,6 +401,7 @@ export function VmOverview(props: ConnectionProps) {
   const { data } = useVmMetrics("summary");
   return (
     <div className="vm-overview">
+      <MachineSummary />
       <div className="vm-glance">
         <ConnectionDetails {...props} />
         {data && !data.empty && <Usage data={data} />}
